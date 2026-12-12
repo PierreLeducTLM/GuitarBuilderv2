@@ -844,7 +844,8 @@
     "shape": {
       "classical": "Classique",
       "orchestra": "Orchestre",
-      "dreadnought": "Dreadnought"
+      "dreadnought": "Dreadnought",
+      "traced": "Tracé"
     },
     "card": {
       "size": "{length} × {width} mm",
@@ -1034,6 +1035,39 @@
         "thickness": "Épaisseur non mesurée"
       },
       "shownDefault": "La vue 3D montre le bois par défaut pour cette pièce."
+    },
+    "trace": {
+      "open": "Tracer depuis une photo",
+      "title": "Tracer un croquis",
+      "description": "Marquez les deux extrémités de la caisse sur la photo d'un dessin. La photo reste sur cet appareil.",
+      "choose": "Choisir une photo",
+      "chooseAnother": "Choisir une autre photo",
+      "hint": "Photographiez le dessin bien à la verticale, avec toute la caisse visible. Un demi-gabarit convient aussi.",
+      "unreadable": "Cette photo ne peut pas être lue. Choisissez une image JPEG, PNG ou WebP.",
+      "loading": "Ouverture de la photo…",
+      "photo": "Photo du croquis",
+      "markNeck": "Touchez l'extrémité de la caisse côté manche",
+      "markTail": "Touchez l'extrémité de la caisse en bas",
+      "marked": "Déplacez un repère avec les flèches du clavier, ou recommencez.",
+      "neck": "Côté manche",
+      "tail": "Bas de caisse",
+      "trace": "Tracer",
+      "tracing": "Traçage…",
+      "startOver": "Recommencer",
+      "use": "Utiliser ce contour",
+      "result": "Résultat",
+      "gap": "Écart maximal : {gap} mm",
+      "half": "Demi-contour, symétrisé",
+      "gapWarning": "Le contour s'écarte du croquis de {gap} mm au plus. Vérifiez les repères, ou ajustez les valeurs après l'avoir utilisé.",
+      "legendTraced": "Ligne tracée",
+      "legendFitted": "Contour ajusté",
+      "value": "{value} mm",
+      "failure": {
+        "noOutline": "Aucune ligne n'a été trouvée en bas de caisse. Placez le repère sur le contour.",
+        "tooShort": "Les repères sont trop proches.",
+        "incomplete": "Le contour n'a pas été trouvé sur une assez grande partie de la caisse. Utilisez une photo plus nette, avec toute la caisse visible.",
+        "noWaist": "Aucune taille n'a été trouvée. Le contour doit avoir des épaules, une taille et des hanches."
+      }
     }
   },
   "parts": {

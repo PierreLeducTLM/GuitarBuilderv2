@@ -73,12 +73,24 @@ export {
   type TypeField,
 } from "./shapes.ts";
 export {
+  fitOutline,
+  type GrayImage,
+  TRACE_MIN_LENGTH,
+  type Trace,
+  type TracedBody,
+  type TraceFailure,
+  type TraceResult,
+  traceSketch,
+} from "./trace.ts";
+export {
   type BodyShapeId,
   type CubicSpan,
   DESIGN_FIELDS,
+  DESIGN_SHAPES,
   type Design,
   type DesignCurve,
   type DesignField,
+  type DesignShape,
   type DesignValues,
   type GuitarType,
   type HandlePair,

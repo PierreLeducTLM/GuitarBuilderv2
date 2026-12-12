@@ -4,6 +4,17 @@ export type GuitarType = "classical" | "steel_string";
 /** The built-in body shapes a design can start from. */
 export type BodyShapeId = "classical" | "orchestra" | "dreadnought";
 
+/** A design's body shape: the built-in shape it started from, or a traced sketch (sketch-tracing). */
+export type DesignShape = BodyShapeId | "traced";
+
+/** Every body shape a design can have. */
+export const DESIGN_SHAPES: readonly DesignShape[] = [
+  "classical",
+  "orchestra",
+  "dreadnought",
+  "traced",
+];
+
 /** A pair of handle lengths, each a fraction of its span's extent. */
 export type HandlePair = readonly [number, number];
 

@@ -265,7 +265,7 @@ The system SHALL accept decimal values (increment 0.1) in every mm input and sho
 - **THEN** the error disappears
 
 ### Requirement: Changing the Body Shape
-The system SHALL let the owner choose another built-in shape for a design from the "Body" group. After the user confirms a dialog titled "Change Body Shape" with the message "This replaces the body dimensions, positions and soundhole with the shape's defaults.", the design takes that shape's defaults and curve constants. Neck, bridge and headstock values are kept. Cancelling changes nothing.
+The system SHALL let the owner choose another built-in shape for a design from the "Body" group. After the user confirms a dialog titled "Change Body Shape" with the message "This replaces the body dimensions, positions and soundhole with the shape's defaults.", the design takes that shape's defaults and curve constants. Neck, bridge and headstock values are kept. Cancelling changes nothing. A traced design (`sketch-tracing`) can take a built-in shape the same way.
 
 #### Scenario: Switching to Dreadnought
 - **GIVEN** an Orchestra design with scale length 632.5
@@ -274,6 +274,11 @@ The system SHALL let the owner choose another built-in shape for a design from t
 - **AND** the depths show 100 at the neck end and 124 at the tail
 - **AND** the scale length is still 632.5
 - **AND** the change is unsaved until "Save" is pressed
+
+#### Scenario: Leaving a traced shape
+- **GIVEN** a traced design, whose select shows "Traced"
+- **WHEN** the owner chooses "Orchestra" and confirms
+- **THEN** the select shows "Orchestra", "Traced" is no longer listed, and the body takes the Orchestra defaults
 
 ### Requirement: Fret Positions
 The system SHALL compute the distance from the nut to fret n as `d(n) = S − S / 2^(n/12)`, where S is the scale length in mm, and SHALL list under "Fret positions" every fret from 1 to the fret count with its distance from the nut and its distance from the previous fret, both in mm with 2 decimals.
@@ -520,7 +525,7 @@ The system SHALL let an administrator open any user's design read-only through a
 - **THEN** only the administrator's design is listed
 
 ### Requirement: Persisted Design Attributes
-The system SHALL store for each design: a system-generated identifier; its owner; its name; its guitar type; the built-in shape it started from; its eight curve constants; every value of the Body, Soundhole, Neck, Bridge and Headstock groups; and its creation and last-change timestamps. The server SHALL refuse a design that breaks any range or rule of this capability.
+The system SHALL store for each design: a system-generated identifier; its owner; its name; its guitar type; its body shape, which is the built-in shape it started from or "Traced"; its eight curve constants; every value of the Body, Soundhole, Neck, Bridge and Headstock groups; and its creation and last-change timestamps. The server SHALL refuse a design that breaks any range or rule of this capability.
 
 #### Scenario: Stored attributes after creation
 - **WHEN** a steel-string design "OM #1" with the Orchestra shape is created
@@ -546,6 +551,11 @@ The system SHALL store for each design: a system-generated identifier; its owner
 #### Scenario: Guitar type cannot be changed
 - **WHEN** a client sends a request to change the guitar type or the owner of a stored design
 - **THEN** the server refuses it
+
+#### Scenario: Body shape values
+- **WHEN** a client saves a design with the body shape "traced"
+- **THEN** the server stores it
+- **AND** a body shape other than "classical", "orchestra", "dreadnought" or "traced" is refused
 
 ### Requirement: Design Keeps Its Own Shape
 The system SHALL keep with each design its own copy of the curve constants and dimensions, so that a later change to a built-in shape does not alter a stored design.

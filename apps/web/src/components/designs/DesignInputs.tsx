@@ -6,9 +6,10 @@ import {
   type BodyShapeId,
   type DesignError,
   type DesignField,
+  type DesignShape,
 } from "@gb/geometry";
-import { SelectField, TextField } from "@gb/ui";
-import { ChevronDown } from "lucide-react";
+import { Button, SelectField, TextField } from "@gb/ui";
+import { ChevronDown, ScanLine } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { FieldErrors, DesignInputs as Inputs } from "@/lib/designs/form";
@@ -41,10 +42,12 @@ export const INPUT_GROUPS = [
 export interface DesignInputsProps {
   inputs: Inputs;
   errors: FieldErrors;
-  bodyShape: BodyShapeId;
+  bodyShape: DesignShape;
   readOnly: boolean;
   onChange: (field: DesignField, value: string) => void;
   onShapeChange: (shape: BodyShapeId) => void;
+  /** Opens the trace dialog (sketch-tracing: Trace Action); not offered when read-only. */
+  onTrace?: () => void;
 }
 
 /** The five input groups, each collapsible, with units, ranges and messages. */
@@ -55,6 +58,7 @@ export function DesignInputs({
   readOnly,
   onChange,
   onShapeChange,
+  onTrace,
 }: DesignInputsProps) {
   const t = useTranslations("designs");
   const format = useFormatter();
@@ -139,12 +143,27 @@ export function DesignInputs({
                 fieldClassName="sm:col-span-2 lg:col-span-1 xl:col-span-2"
                 onChange={(event) => onShapeChange(event.target.value as BodyShapeId)}
               >
-                {BODY_SHAPE_IDS.map((shape) => (
-                  <option key={shape} value={shape}>
+                {/* "Traced" is listed only while the design is traced (sketch-tracing). */}
+                {(bodyShape === "traced"
+                  ? [...BODY_SHAPE_IDS, "traced" as const]
+                  : BODY_SHAPE_IDS
+                ).map((shape) => (
+                  <option key={shape} value={shape} disabled={shape === "traced"}>
                     {t(`shape.${shape}`)}
                   </option>
                 ))}
               </SelectField>
+            ) : null}
+            {group.id === "body" && onTrace && !readOnly ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-fit sm:col-span-2 lg:col-span-1 xl:col-span-2"
+                onClick={onTrace}
+              >
+                <ScanLine aria-hidden="true" className="size-4" />
+                {t("trace.open")}
+              </Button>
             ) : null}
             {group.fields.map(field)}
             {group.id === "body" ? (

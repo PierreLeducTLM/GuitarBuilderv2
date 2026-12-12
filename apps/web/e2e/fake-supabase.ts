@@ -826,7 +826,7 @@ interface Design extends Record<string, unknown> {
   owner_id: string;
   name: string;
   guitar_type: GuitarType;
-  body_shape: BodyShapeId;
+  body_shape: BodyShapeId | "traced";
   curve: unknown;
   created_at: string;
   updated_at: string;
@@ -836,7 +836,7 @@ interface Design extends Record<string, unknown> {
 function designRefusal(row: Record<string, unknown>): string | null {
   if (typeof row.name !== "string" || !/\S/.test(row.name)) return "name";
   if (row.guitar_type !== "classical" && row.guitar_type !== "steel_string") return "guitar_type";
-  if (!["classical", "orchestra", "dreadnought"].includes(String(row.body_shape))) {
+  if (!["classical", "orchestra", "dreadnought", "traced"].includes(String(row.body_shape))) {
     return "body_shape";
   }
   if (!curveIsValid(row.curve)) return "curve";
@@ -875,8 +875,9 @@ function clearSlots(partId: string, category: string | null) {
 /** A design row at the defaults of its type and shape, with `input` over it. */
 function designRow(input: Record<string, unknown>, ownerId: string): Design {
   const guitarType = (input.guitar_type ?? "steel_string") as GuitarType;
-  const shape = (input.body_shape ?? "orchestra") as BodyShapeId;
-  const defaults = newDesignValues(guitarType, shape);
+  const shape = (input.body_shape ?? "orchestra") as BodyShapeId | "traced";
+  // A traced design has no defaults of its own: the Orchestra's stand in, overridden by `input`.
+  const defaults = newDesignValues(guitarType, shape === "traced" ? "orchestra" : shape);
   const created = String(input.created_at ?? new Date().toISOString());
   const values = Object.fromEntries(
     DESIGN_FIELDS.map((field) => [DESIGN_VALUE_COLUMNS[field], defaults[field]]),

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { newDesignValues, validateDesign } from "@gb/geometry";
+import { type DesignShape, newDesignValues, validateDesign } from "@gb/geometry";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -17,7 +17,17 @@ const defaults = inputsFromValues(orchestra);
 
 function renderInputs(
   changes: Partial<Inputs> = {},
-  { readOnly = false, locale = "en" }: { readOnly?: boolean; locale?: TestLocale } = {},
+  {
+    readOnly = false,
+    locale = "en",
+    bodyShape = "orchestra",
+    onTrace,
+  }: {
+    readOnly?: boolean;
+    locale?: TestLocale;
+    bodyShape?: DesignShape;
+    onTrace?: () => void;
+  } = {},
 ) {
   const inputs = { ...defaults, ...changes };
   const onChange = vi.fn();
@@ -26,10 +36,11 @@ function renderInputs(
     <DesignInputs
       inputs={inputs}
       errors={fieldErrors(validateDesign(parseInputs(inputs)).errors)}
-      bodyShape="orchestra"
+      bodyShape={bodyShape}
       readOnly={readOnly}
       onChange={onChange}
       onShapeChange={onShapeChange}
+      onTrace={onTrace}
     />,
     { locale },
   );
@@ -147,8 +158,42 @@ describe("DesignInputs", () => {
     expect(onShapeChange).toHaveBeenCalledWith("dreadnought");
   });
 
+  it("lists Traced only for a traced design", () => {
+    renderInputs();
+    const shape = () => screen.getByRole("combobox", { name: "Body shape" });
+    expect([...shape().querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+      "Classical",
+      "Orchestra",
+      "Dreadnought",
+    ]);
+  });
+
+  it("shows Traced for a traced design, and lets a built-in shape replace it", async () => {
+    const { onShapeChange } = renderInputs({}, { bodyShape: "traced" });
+    const shape = screen.getByRole("combobox", { name: "Body shape" }) as HTMLSelectElement;
+    expect(shape.value).toBe("traced");
+    expect(shape.selectedOptions[0]?.textContent).toBe("Traced");
+    await userEvent.selectOptions(shape, ["orchestra"]);
+    expect(onShapeChange).toHaveBeenCalledWith("orchestra");
+  });
+
+  it("offers Trace from photo in the Body group, not when read-only", async () => {
+    const onTrace = vi.fn();
+    renderInputs({}, { onTrace });
+    await userEvent.click(screen.getByRole("button", { name: "Trace from photo" }));
+    expect(onTrace).toHaveBeenCalledOnce();
+  });
+
+  it("names the traced shape and the action in French", () => {
+    renderInputs({}, { bodyShape: "traced", onTrace: vi.fn(), locale: "fr" });
+    expect(screen.getByRole("button", { name: "Tracer depuis une photo" })).toBeTruthy();
+    const shape = screen.getByRole("combobox", { name: "Forme de caisse" }) as HTMLSelectElement;
+    expect(shape.selectedOptions[0]?.textContent).toBe("Tracé");
+  });
+
   it("is read-only for an administrator viewing another user's design", () => {
-    renderInputs({}, { readOnly: true });
+    renderInputs({}, { readOnly: true, onTrace: vi.fn() });
+    expect(screen.queryByRole("button", { name: "Trace from photo" })).toBeNull();
     expect(screen.getByRole("spinbutton", { name: "Body length" })).toHaveProperty(
       "readOnly",
       true,
