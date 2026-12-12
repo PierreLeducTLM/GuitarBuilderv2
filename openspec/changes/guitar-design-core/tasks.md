@@ -48,7 +48,7 @@
 
 ## 4. Fake Supabase server
 
-- [ ] 4.1 Extend `apps/web/e2e/fake-supabase.ts` with `guitar_designs`: list with owner filter and order, single by id, insert, update and delete returning, the same value checks as the migration through `validateDesign`, and seeding and failure switches under `/__test/*`. Verify the existing end-to-end suite still passes
+- [x] 4.1 Extend `apps/web/e2e/fake-supabase.ts` with `guitar_designs`: list with owner filter and order, single by id, insert, update and delete returning, the same value checks as the migration through `validateDesign`, and seeding and failure switches under `/__test/*`. Verify the existing end-to-end suite still passes
 
 ## 5. Designs library
 

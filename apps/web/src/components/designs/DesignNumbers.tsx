@@ -34,14 +34,18 @@ export function DesignReadouts({ design, id }: { design: Design; id: string }) {
       <h2 id={`${id}-title`} className="text-lg font-semibold text-fg">
         {t("title")}
       </h2>
-      <dl id={id} className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+      <dl id={id} className="grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
         {rows.map(([label, value]) => (
+          // A length or area stays on one line; the sentence of "Saddle to lower bout" wraps.
           <div
             key={label}
             className="flex items-baseline justify-between gap-3 border-b border-line pb-2"
           >
             <dt className="text-sm text-fg-dim">{label}</dt>
-            <dd className="text-right font-mono font-bold text-fg" data-readout>
+            <dd
+              className={`text-right font-mono font-bold text-fg ${label === t("saddleToLowerBout") ? "" : "whitespace-nowrap"}`}
+              data-readout
+            >
               {value}
             </dd>
           </div>
