@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Changing the Body Shape
-The system SHALL let the owner choose another built-in shape for a design from the "Body" group. After the user confirms a dialog titled "Change Body Shape" with the message "This replaces the body dimensions, positions and soundhole with the shape's defaults.", the design takes that shape's defaults and curve constants. Neck, bridge and headstock values are kept. Cancelling changes nothing. A traced design (`sketch-tracing`) shows "Traced" in the select, and choosing a built-in shape replaces its traced body the same way.
+The system SHALL let the owner choose another built-in shape for a design from the "Body" group. After the user confirms a dialog titled "Change Body Shape" with the message "This replaces the body dimensions, positions and soundhole with the shape's defaults.", the design takes that shape's defaults and curve constants. Neck, bridge and headstock values are kept. Cancelling changes nothing. A traced design (`sketch-tracing`) can take a built-in shape the same way.
 
 #### Scenario: Switching to Dreadnought
 - **GIVEN** an Orchestra design with scale length 632.5
@@ -12,7 +12,7 @@ The system SHALL let the owner choose another built-in shape for a design from t
 - **AND** the change is unsaved until "Save" is pressed
 
 #### Scenario: Leaving a traced shape
-- **GIVEN** a traced design
+- **GIVEN** a traced design, whose select shows "Traced"
 - **WHEN** the owner chooses "Orchestra" and confirms
 - **THEN** the select shows "Orchestra", "Traced" is no longer listed, and the body takes the Orchestra defaults
 
