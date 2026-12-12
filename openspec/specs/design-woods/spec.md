@@ -1,0 +1,135 @@
+# design-woods Specification
+
+## Purpose
+A luthier assembles a design from the wood on the bench. This capability lets the owner of a design choose, for each of its seven wood parts, one of their own inventory parts (`parts-inventory`), shows the chosen species on the 3D model (`guitar-3d-view`), and checks that each chosen part is at least the size the design needs.
+
+## Requirements
+
+### Requirement: Wood Slots
+The system SHALL give every design seven wood slots, named and ordered like the wood categories of `parts-inventory`: Top, Back, Sides, Neck, Fretboard, Bridge and Binding. Each slot holds either nothing, which means the default wood, or one part of the slot's category.
+
+#### Scenario: A new design
+- **WHEN** a design is created
+- **THEN** its seven slots are empty and the model shows the default finish
+
+### Requirement: Woods Section
+The system SHALL show the design's owner a collapsible "Woods" group below the designer's inputs, with one choice per slot. Each choice offers "Default (<default wood>)" and then the owner's parts of the slot's category, as "<name> · <species>", or "<name>" when the part has no species. A slot with no part of its category shows "No parts in this category" and a link to `/parts`.
+
+#### Scenario: Choices of the top
+- **GIVEN** the owner has the Top parts "Sitka top" (Spruce) and "Cedar top" (Cedar), and the Back part "EIR back"
+- **WHEN** the owner opens the Top choice
+- **THEN** it lists "Default (Spruce)", "Sitka top · Spruce" and "Cedar top · Cedar", and not "EIR back"
+
+#### Scenario: Default woods
+- **WHEN** the Woods group is shown
+- **THEN** the defaults read Top "Default (Spruce)", Back and Sides "Default (Rosewood)", Neck "Default (Mahogany)", Fretboard and Bridge "Default (Ebony)" and Binding "Default (Ivoroid)"
+
+#### Scenario: No part of the category
+- **GIVEN** the owner has no Binding part
+- **WHEN** the Woods group is shown
+- **THEN** the Binding slot shows "No parts in this category" with a link to `/parts`
+
+#### Scenario: Administrator
+- **WHEN** an administrator opens another user's design
+- **THEN** the Woods group is not shown and the model shows the default finish
+
+### Requirement: Saving Wood Choices
+The system SHALL save the wood choices with "Save", together with the design's values. A changed choice is an unsaved change ("Unsaved changes", "Discard changes?"), and "Duplicate" copies the stored choices.
+
+#### Scenario: Saving a choice
+- **WHEN** the owner chooses "Cedar top · Cedar" for the Top and selects "Save"
+- **THEN** "Design saved" is shown, and reopening the design shows "Cedar top · Cedar" chosen
+
+#### Scenario: Unsaved choice
+- **WHEN** the owner changes the Back choice without saving
+- **THEN** "Unsaved changes" is shown and "Save" is enabled
+
+#### Scenario: Duplicate
+- **GIVEN** a saved design whose Top is "Cedar top"
+- **WHEN** the owner duplicates it
+- **THEN** the copy's Top is "Cedar top"
+
+### Requirement: Wood Needs
+The system SHALL compute for each slot the size, in mm, that a part must at least have for the design. The sizes are listed in the scenarios. L is the body length, B the lower bout width, S the side length (`guitar-design`, Derived Readouts), D the depth at the tail, H the headstock length, N the distance from the nut to the body's neck end, and W the larger of the headstock width and the fretboard width at the neck end.
+
+#### Scenario: Needs of one piece
+- **WHEN** the needs are computed for a one-piece part
+- **THEN** Top and Back need L × B × 2.5, Sides 2 × S × D × 2.0, Neck (H + N) × W × 18, Fretboard F × E × 6, Bridge 152 × 35 × 8.5 for a steel-string design, and Binding a length of S and a thickness of 2.2
+- **AND** F is the distance from the nut to the fretboard's end and E the fretboard width at its end (`guitar-design`, Fretboard Geometry)
+
+#### Scenario: Needs of two pieces
+- **WHEN** the needs are computed for a two-piece part
+- **THEN** each piece of a Top, Back or Neck needs half the width, each piece of Sides needs a length of S, and the Fretboard, Bridge and Binding needs are unchanged
+
+#### Scenario: Orchestra
+- **GIVEN** the Orchestra defaults of a steel-string design
+- **WHEN** the needs are shown
+- **THEN** a two-piece Top reads "Needs 2 pieces of 492 × 190.5 × 2.5 mm", two-piece Sides "Needs 2 pieces of 749.1 × 105 × 2 mm", a one-piece Neck "Needs 532.8 × 76 × 18 mm", the Fretboard "Needs 450 × 61.9 × 6 mm", the Bridge "Needs 152 × 35 × 8.5 mm" and the Binding "Needs 749.1 mm long and 2.2 mm thick"
+
+### Requirement: Fit Check
+The system SHALL compare each chosen part's length, width and thickness with the slot's need and show the result under the choice: "Fits" when every checked dimension is set and at least the need, otherwise one message per dimension that is too small or not measured. The comparison is exact; the values are shown to 0.1 mm, or to 0.01 mm when that is what tells them apart.
+
+#### Scenario: A part that fits
+- **GIVEN** the Orchestra defaults and a two-piece Top of 560 × 215 × 3.5 mm
+- **THEN** the Top shows "Fits"
+
+#### Scenario: Too small
+- **GIVEN** the Orchestra defaults and a two-piece Top of 480 × 180 × 2 mm
+- **THEN** the Top shows "Too short: 480 mm, needs 492 mm", "Too narrow: 180 mm, needs 190.5 mm" and "Too thin: 2 mm, needs 2.5 mm"
+
+#### Scenario: Not measured
+- **GIVEN** a chosen Neck part with only a length of 650 mm
+- **THEN** the Neck shows "Width not measured" and "Thickness not measured", and not "Fits"
+
+#### Scenario: One-piece sides
+- **GIVEN** the Orchestra defaults and a one-piece Sides part of 800 × 110 × 2.2 mm
+- **THEN** the Sides show "Too short: 800 mm, needs 1498.2 mm"
+
+### Requirement: Woods on the Model
+The system SHALL show on the 3D model the species of each chosen part in place of the slot's default wood, on the parts listed in the scenarios. A two-piece Top or Back is bookmatched, a two-piece Back with its centre strip; a one-piece one is not. A part whose species is "Other wood", or not set, keeps the default.
+
+#### Scenario: Parts of the model per slot
+- **WHEN** a wood is chosen for a slot
+- **THEN** Top changes the top, Back the back, Sides the sides, Neck the neck, heel cap and headstock, Fretboard the fretboard, Bridge the bridge, and Binding the top, back and side bindings
+- **AND** the headstock face, the bridge pins and the rosette keep their default materials
+
+#### Scenario: Species finishes
+- **WHEN** the species are shown on the model
+- **THEN** Spruce, Cedar, Mahogany, Rosewood, Maple, Koa, Walnut and Ebony each have their own wood finish from the `finish` tokens
+
+#### Scenario: A choice that changes nothing
+- **WHEN** the chosen species is the slot's default wood, in two pieces for a Top or Back
+- **THEN** the model looks exactly like the default finish
+
+#### Scenario: Live update
+- **WHEN** the owner changes a choice, before saving
+- **THEN** the model shows the new wood without moving the camera
+
+### Requirement: Wood Choice Rules
+The system SHALL enforce on the server that each slot holds only a part owned by the design's owner and in the slot's category. Deleting a part, or changing its category, empties the slots that held it.
+
+#### Scenario: Another user's part
+- **WHEN** a request puts another user's part in a slot of a design
+- **THEN** the server refuses it
+
+#### Scenario: Wrong category
+- **WHEN** a request puts a Back part in the Top slot
+- **THEN** the server refuses it
+
+#### Scenario: Part deleted
+- **GIVEN** a design whose Top is "Cedar top"
+- **WHEN** the owner deletes "Cedar top"
+- **THEN** the design's Top is empty and the model shows the default top
+
+#### Scenario: Category changed
+- **GIVEN** a design whose Top is "Cedar top"
+- **WHEN** the owner changes "Cedar top" to category Back
+- **THEN** the design's Top is empty
+
+### Requirement: Woods Localization
+The system SHALL show every label and message of the Woods group in English and French, with the language's decimal separator.
+
+#### Scenario: French
+- **GIVEN** the language is French and the Orchestra defaults
+- **WHEN** a two-piece Top of 480 mm long is checked
+- **THEN** the group is titled "Bois" and shows "Trop court : 480 mm, il faut 492 mm" and "Il faut 2 pièces de 492 × 190,5 × 2,5 mm"

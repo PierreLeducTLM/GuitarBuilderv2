@@ -4,6 +4,7 @@
 Shows a guitar design as a realistic 3D instrument generated from its exact flat geometry and body depths, so a luthier can judge the design in the round and check the smoothness of its outline before building it.
 
 ## Requirements
+
 ### Requirement: Plan and 3D Switch
 The system SHALL show above the designer's drawing a switch with the options "Plan" and "3D". The designer opens on "Plan". Choosing "3D" replaces the plan with the 3D view and adds `?view=3d` to the address, so that a reload or a shared link reopens the 3D view. Switching SHALL NOT change the design's values or its unsaved state.
 
@@ -101,7 +102,7 @@ The system SHALL build a steel-string guitar with a fixed construction that the 
 - **AND** the soundhole has a rosette with an abalone ring, a pickguard lies beside the soundhole on the treble side, and a strap button sits at the tail
 
 ### Requirement: Default Finish
-The system SHALL show every model in one default finish, listed in the scenarios. The woods and materials SHALL look like the approved reference images (Approved Look).
+The system SHALL show every model in one default finish, listed in the scenarios, except where a design's wood slot holds a part whose species replaces it (`design-woods`, Woods on the Model). The default woods and materials SHALL look like the approved reference images (Approved Look).
 
 #### Scenario: Woods and materials
 - **WHEN** a model is shown
@@ -109,6 +110,11 @@ The system SHALL show every model in one default finish, listed in the scenarios
 - **AND** the neck is mahogany, the fretboard, bridge and pins ebony, the nut and saddle bone, and the binding ivoroid
 - **AND** the pickguard is tortoiseshell, the frets nickel, the tuners chrome, the four wound strings bronze and the two plain strings steel
 - **AND** the wood surfaces have a gloss finish that reflects the surroundings
+
+#### Scenario: A chosen wood
+- **GIVEN** a design whose Top slot holds a Cedar part
+- **WHEN** its model is shown
+- **THEN** the top is cedar and every other part keeps the default finish
 
 ### Requirement: Approved Look
 The system SHALL match the look of the reference images the owner approved, kept in `docs/design/guitar-3d-look/`. The look covers the woods, the lighting, the gloss and the parts visible from the six preset views. A difference SHALL be reviewed with the owner before the reference changes.
