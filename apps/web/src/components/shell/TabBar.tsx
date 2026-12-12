@@ -1,7 +1,7 @@
 import { cx } from "@gb/ui";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { activeTab, destinations } from "@/lib/routes";
+import { GuardedLink as Link } from "./NavigationGuard";
 import { entryIcons } from "./navigation";
 
 const STEP_SCREEN = /^\/builds\/[^/]+\/steps\//;

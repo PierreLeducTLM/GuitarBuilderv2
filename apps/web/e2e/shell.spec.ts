@@ -126,11 +126,12 @@ test.describe("navigation", () => {
     expect(await navLabels(page)).toEqual([
       en.nav.builds,
       en.nav.tools,
+      en.nav.designs,
       en.nav.woodPanels,
       en.nav.simulator,
       en.nav.assistant,
     ]);
-    await expect(mainNav(page).locator("svg")).toHaveCount(5);
+    await expect(mainNav(page).locator("svg")).toHaveCount(6);
     await expect(sidebar(page).getByRole("link", { name: LUTHIER.email })).toBeVisible();
     await expect(page.getByRole("contentinfo")).toHaveCount(0);
   });
@@ -265,6 +266,7 @@ test.describe("admin-only sections", () => {
     expect(await navLabels(page)).toEqual([
       en.nav.builds,
       en.nav.tools,
+      en.nav.designs,
       en.nav.woodPanels,
       en.nav.simulator,
       en.nav.assistant,

@@ -1,0 +1,408 @@
+"use client";
+
+import type { Tables } from "@gb/db";
+import {
+  BODY_SHAPES,
+  type BodyShapeId,
+  type Design,
+  type DesignCurve,
+  type DesignField,
+  type DesignValues,
+  warnings as designWarnings,
+  LIMITS,
+  scalePositions,
+  validateDesign,
+  withinLimit,
+} from "@gb/geometry";
+import {
+  Button,
+  Chip,
+  IconButton,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+  useToast,
+} from "@gb/ui";
+import { Copy, MoreHorizontal, PencilLine, Save, Trash2 } from "lucide-react";
+import type { Route } from "next";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useConfirm, usePrompt } from "@/components/DialogProvider";
+import { useNavigationGuard } from "@/components/shell/NavigationGuard";
+import { PageBar } from "@/components/shell/PageBar";
+import {
+  curveJson,
+  DESIGN_COLUMNS,
+  designInsert,
+  rowToDesign,
+  valueColumns,
+} from "@/lib/designs/columns";
+import {
+  fieldErrors,
+  type DesignInputs as Inputs,
+  inputsFromValues,
+  parseEntry,
+  parseInputs,
+  sameValues,
+} from "@/lib/designs/form";
+import type { StoredDesign } from "@/lib/designs/types";
+import { createClient } from "@/lib/supabase/client";
+import { DesignInputs } from "./DesignInputs";
+import { DesignReadouts, DesignWarnings, FretTable } from "./DesignNumbers";
+import { PlanDrawing } from "./PlanDrawing";
+
+const LIBRARY = "/designs";
+
+type DesignRow = Tables<"guitar_designs">;
+
+/** What "Save" stores: the shape, its curve and the values. */
+interface Saved {
+  bodyShape: BodyShapeId;
+  curve: DesignCurve;
+  values: DesignValues;
+}
+
+const sameCurve = (a: DesignCurve, b: DesignCurve) => JSON.stringify(a) === JSON.stringify(b);
+
+export interface DesignerProps {
+  design: StoredDesign;
+  /** An administrator viewing another user's design (Administrator Access to Designs). */
+  readOnly: boolean;
+}
+
+/**
+ * guitar-design: Designer Page. Holds the inputs as typed strings and the last stored
+ * values; every valid change redraws the plan and recomputes the numbers at once.
+ */
+export function Designer({ design, readOnly }: DesignerProps) {
+  const t = useTranslations("designs");
+  const tNav = useTranslations("nav");
+  const tDialog = useTranslations("dialog");
+  const router = useRouter();
+  const confirm = useConfirm();
+  const prompt = usePrompt();
+  const toast = useToast();
+  const readoutsId = useId();
+
+  const [name, setName] = useState(design.name);
+  const [saved, setSaved] = useState<Saved>({
+    bodyShape: design.bodyShape,
+    curve: design.curve,
+    values: design.values,
+  });
+  const [inputs, setInputs] = useState<Inputs>(() => inputsFromValues(design.values));
+  const [bodyShape, setBodyShape] = useState<BodyShapeId>(design.bodyShape);
+  const [curve, setCurve] = useState<DesignCurve>(design.curve);
+  const [busy, setBusy] = useState<null | "save" | "rename" | "duplicate" | "delete">(null);
+  // Guards against a second request before React re-renders the disabled control.
+  const running = useRef(false);
+  // The last valid body length, from which a new length scales the positions.
+  const lastLength = useRef(design.values.bodyLength);
+
+  const validation = useMemo(() => validateDesign(parseInputs(inputs)), [inputs]);
+  const errors = useMemo(() => fieldErrors(validation.errors), [validation]);
+  const current: Design | null = validation.valid
+    ? { ...validation.values, guitarType: design.guitarType, curve }
+    : null;
+  const lastValid = useRef<Design>({
+    ...design.values,
+    guitarType: design.guitarType,
+    curve: design.curve,
+  });
+  if (current) lastValid.current = current;
+  const shown = lastValid.current;
+  const shownWarnings = useMemo(() => designWarnings(shown), [shown]);
+
+  const dirty =
+    !readOnly &&
+    (bodyShape !== saved.bodyShape ||
+      !sameCurve(curve, saved.curve) ||
+      !sameValues(inputs, saved.values));
+
+  // Closing or reloading the page with unsaved changes: the browser's own warning.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  /** Resolves true when there is nothing to lose, or the user chose "Discard". */
+  async function mayLeave(): Promise<boolean> {
+    if (!dirty) return true;
+    return confirm({
+      title: t("discard.title"),
+      message: t("discard.message"),
+      confirmLabel: t("discard.confirm"),
+      cancelLabel: t("discard.cancel"),
+    });
+  }
+
+  // The page bar's return control and the shell's navigation ask first (Unsaved Changes).
+  useNavigationGuard((href) => {
+    if (!dirty) return false;
+    void mayLeave().then((leave) => {
+      if (leave) router.push(href as Route);
+    });
+    return true;
+  });
+
+  function change(field: DesignField, value: string) {
+    setInputs((before) => {
+      const next = { ...before, [field]: value };
+      if (field !== "bodyLength") return next;
+      // Body Length Keeps Proportions: positions follow a valid new length.
+      const length = parseEntry(value);
+      if (!withinLimit(length, LIMITS.bodyLength) || length === lastLength.current) return next;
+      const upper = parseEntry(before.upperBoutPosition);
+      const waist = parseEntry(before.waistPosition);
+      const lower = parseEntry(before.lowerBoutPosition);
+      const from = lastLength.current;
+      lastLength.current = length;
+      if (upper === null || waist === null || lower === null) return next;
+      const scaled = scalePositions(
+        { upperBoutPosition: upper, waistPosition: waist, lowerBoutPosition: lower },
+        from,
+        length,
+      );
+      return {
+        ...next,
+        upperBoutPosition: String(scaled.upperBoutPosition),
+        waistPosition: String(scaled.waistPosition),
+        lowerBoutPosition: String(scaled.lowerBoutPosition),
+      };
+    });
+  }
+
+  /** Changing the Body Shape: the shape's body, positions, soundhole and curve. */
+  async function changeShape(shape: BodyShapeId) {
+    if (shape === bodyShape) return;
+    const confirmed = await confirm({
+      title: t("shapeChange.title"),
+      message: t("shapeChange.message"),
+      confirmLabel: t("shapeChange.confirm"),
+      cancelLabel: tDialog("cancel"),
+    });
+    if (!confirmed) return;
+    const builtIn = BODY_SHAPES[shape];
+    setBodyShape(shape);
+    setCurve(builtIn.curve);
+    lastLength.current = builtIn.body.bodyLength;
+    setInputs((before) => {
+      const next = { ...before };
+      for (const [field, value] of Object.entries(builtIn.body)) {
+        next[field as keyof typeof builtIn.body] = String(value);
+      }
+      return next;
+    });
+  }
+
+  async function run<T>(
+    kind: NonNullable<typeof busy>,
+    action: () => Promise<T>,
+  ): Promise<T | null> {
+    if (running.current) return null;
+    running.current = true;
+    setBusy(kind);
+    try {
+      return await action();
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
+  }
+
+  /** Saving a Design: the shape, curve and values, by id. Zero rows is a failure. */
+  async function save() {
+    if (!validation.valid || !dirty) return;
+    const { values } = validation;
+    const snapshot: Saved = { bodyShape, curve, values };
+    const ok = await run("save", async () => {
+      const { data, error } = await createClient()
+        .from("guitar_designs")
+        .update({ body_shape: bodyShape, curve: curveJson(curve), ...valueColumns(values) })
+        .eq("id", design.id)
+        .select("id");
+      return !error && (data?.length ?? 0) === 1;
+    });
+    if (ok === null) return;
+    if (ok) {
+      setSaved(snapshot);
+      toast.show({ type: "success", message: t("detail.saved") });
+    } else {
+      toast.show({ type: "error", message: t("detail.saveFailed") });
+    }
+  }
+
+  /** Rename: stores the new name at once, without saving other changes. */
+  async function rename() {
+    const next = await prompt({
+      title: t("rename.title"),
+      inputLabel: t("rename.label"),
+      initialValue: name,
+    });
+    if (next === null || next === "" || next === name) return;
+    const ok = await run("rename", async () => {
+      const { data, error } = await createClient()
+        .from("guitar_designs")
+        .update({ name: next })
+        .eq("id", design.id)
+        .select("id");
+      return !error && (data?.length ?? 0) === 1;
+    });
+    if (ok === null) return;
+    if (ok) {
+      setName(next);
+      router.refresh();
+    } else {
+      toast.show({ type: "error", message: t("rename.failed") });
+    }
+  }
+
+  /** Duplicate: a copy of the stored design, named "<name> (copy)", then open it. */
+  async function duplicate() {
+    if (!(await mayLeave())) return;
+    const id = await run("duplicate", async () => {
+      const supabase = createClient();
+      const { data: row, error } = await supabase
+        .from("guitar_designs")
+        .select(DESIGN_COLUMNS)
+        .eq("id", design.id)
+        .single();
+      const stored = !error && row ? rowToDesign(row as unknown as DesignRow) : null;
+      if (!stored) return false;
+      const { data, error: insertError } = await supabase
+        .from("guitar_designs")
+        .insert(designInsert({ ...stored, name: t("duplicate.name", { name: stored.name }) }))
+        .select("id")
+        .single();
+      return insertError || !data ? false : data.id;
+    });
+    if (id === null) return;
+    if (id) router.push(`${LIBRARY}/${id}` as Route);
+    else toast.show({ type: "error", message: t("duplicate.failed") });
+  }
+
+  /** Delete Design, after the confirmation; back to the library. */
+  async function remove() {
+    const confirmed = await confirm({
+      title: t("deleteDialog.title"),
+      message: t("deleteDialog.message"),
+      confirmLabel: t("deleteDialog.confirm"),
+      cancelLabel: tDialog("cancel"),
+      variant: "danger",
+    });
+    if (!confirmed) return;
+    const ok = await run("delete", async () => {
+      const { data, error } = await createClient()
+        .from("guitar_designs")
+        .delete()
+        .eq("id", design.id)
+        .select("id");
+      return !error && (data?.length ?? 0) === 1;
+    });
+    if (ok === null) return;
+    if (ok) {
+      router.replace(LIBRARY);
+      router.refresh();
+    } else {
+      toast.show({ type: "error", message: t("deleteDialog.failed") });
+    }
+  }
+
+  const canSave = dirty && validation.valid && busy === null;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageBar
+        title={name}
+        back={{ href: LIBRARY, label: tNav("designs") }}
+        actions={
+          readOnly ? null : (
+            <>
+              <Button
+                icon={<Save className="size-4" />}
+                disabled={!canSave}
+                onClick={() => void save()}
+              >
+                {busy === "save" ? t("detail.saving") : t("detail.save")}
+              </Button>
+              <Menu>
+                <MenuTrigger asChild>
+                  <IconButton label={t("detail.more")}>
+                    <MoreHorizontal className="size-5" />
+                  </IconButton>
+                </MenuTrigger>
+                <MenuContent>
+                  <MenuItem disabled={busy !== null} onSelect={() => void rename()}>
+                    <PencilLine aria-hidden="true" className="size-4 text-fg-dim" />
+                    {t("detail.rename")}
+                  </MenuItem>
+                  <MenuItem disabled={busy !== null} onSelect={() => void duplicate()}>
+                    <Copy aria-hidden="true" className="size-4 text-fg-dim" />
+                    {t("detail.duplicate")}
+                  </MenuItem>
+                  <MenuItem
+                    disabled={busy !== null}
+                    onSelect={() => void remove()}
+                    className="mt-1 border-t border-line text-danger-ink data-[highlighted]:bg-danger-soft"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                    {t("detail.delete")}
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
+            </>
+          )
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip>{t(`guitarType.${design.guitarType}`)}</Chip>
+          <Chip>{t(`shape.${bodyShape}`)}</Chip>
+          {dirty ? (
+            <Chip tone="signal" data-testid="unsaved">
+              {t("detail.unsaved")}
+            </Chip>
+          ) : null}
+        </div>
+      </PageBar>
+
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start">
+        <div className="lg:col-start-2 lg:row-start-1">
+          <PlanDrawing
+            name={name}
+            design={shown}
+            warnings={shownWarnings}
+            stale={!current}
+            describedBy={readoutsId}
+          />
+        </div>
+        <section
+          aria-label={t("detail.inputs")}
+          className="lg:col-start-1 lg:row-span-3 lg:row-start-1"
+        >
+          <DesignInputs
+            inputs={inputs}
+            errors={errors}
+            bodyShape={bodyShape}
+            readOnly={readOnly}
+            onChange={change}
+            onShapeChange={(shape) => void changeShape(shape)}
+          />
+        </section>
+        <div className="flex flex-col gap-4 lg:col-start-2">
+          <DesignWarnings warnings={shownWarnings} />
+          <DesignReadouts design={shown} id={readoutsId} />
+        </div>
+        <div className="lg:col-start-2">
+          <FretTable design={shown} />
+        </div>
+      </div>
+    </div>
+  );
+}

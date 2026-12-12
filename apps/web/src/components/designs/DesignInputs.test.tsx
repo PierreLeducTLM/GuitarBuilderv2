@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import { newDesignValues, validateDesign } from "@gb/geometry";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import {
+  fieldErrors,
+  type DesignInputs as Inputs,
+  inputsFromValues,
+  parseInputs,
+} from "@/lib/designs/form";
+import { renderWithIntl, type TestLocale } from "@/test/intl";
+import { DesignInputs } from "./DesignInputs";
+
+const { curve: _, guitarType: __, ...orchestra } = newDesignValues("steel_string", "orchestra");
+const defaults = inputsFromValues(orchestra);
+
+function renderInputs(
+  changes: Partial<Inputs> = {},
+  { readOnly = false, locale = "en" }: { readOnly?: boolean; locale?: TestLocale } = {},
+) {
+  const inputs = { ...defaults, ...changes };
+  const onChange = vi.fn();
+  const onShapeChange = vi.fn();
+  renderWithIntl(
+    <DesignInputs
+      inputs={inputs}
+      errors={fieldErrors(validateDesign(parseInputs(inputs)).errors)}
+      bodyShape="orchestra"
+      readOnly={readOnly}
+      onChange={onChange}
+      onShapeChange={onShapeChange}
+    />,
+    { locale },
+  );
+  return { onChange, onShapeChange };
+}
+
+const messages = () =>
+  [...document.querySelectorAll("p[id$='-error'] span")].map((node) => node.textContent);
+
+describe("DesignInputs", () => {
+  it("shows the five groups with their fields and units", () => {
+    renderInputs();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Body",
+      "Soundhole",
+      "Neck",
+      "Bridge",
+      "Headstock",
+    ]);
+    expect(screen.getByRole("spinbutton", { name: "Scale length" })).toHaveProperty(
+      "value",
+      "645.2",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Scale length" }).getAttribute("step")).toBe(
+      "0.1",
+    );
+    expect(screen.getAllByText("mm").length).toBe(17);
+    expect(screen.getByRole("combobox", { name: "Body shape" })).toHaveProperty(
+      "value",
+      "orchestra",
+    );
+  });
+
+  it("offers exactly 12, 13 and 14 as the body join fret", () => {
+    renderInputs();
+    const select = screen.getByRole("combobox", { name: "Body join fret" });
+    expect([...select.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+      "12",
+      "13",
+      "14",
+    ]);
+  });
+
+  it.each([
+    [{ bodyLength: "250" }, "Body length must be between 300 and 600 mm"],
+    [{ scaleLength: "" }, "Scale length must be between 500 and 700 mm"],
+    [{ compBass: "12" }, "Bass compensation must be between 0 and 10 mm"],
+    [{ soundholeDiameter: "140" }, "Diameter must be between 50 and 130 mm"],
+    [{ fretCount: "19.5" }, "Fret count must be a whole number between 17 and 24"],
+    [
+      { upperBoutWidth: "286", waistWidth: "286" },
+      "Waist width must be less than the upper and lower bout widths",
+    ],
+    [{ waistPosition: "100" }, "Positions must be in order and at least 20 mm apart"],
+    [{ soundholePosition: "40" }, "The soundhole must lie on the body"],
+    [
+      { nutWidth: "52", fretboardWidth12: "50" },
+      "Fretboard width at the 12th fret must be at least the nut width",
+    ],
+    [
+      { nutWidth: "58", fretboardWidth12: "60", headstockWidth: "56" },
+      "Headstock width must be at least the nut width",
+    ],
+  ])("shows %j as “%s”", (changes, message) => {
+    renderInputs(changes);
+    expect(messages()).toEqual([message]);
+  });
+
+  it("marks the fields a rule concerns invalid", () => {
+    renderInputs({ waistPosition: "100" });
+    for (const name of ["Upper bout position", "Waist position", "Lower bout position"]) {
+      expect(screen.getByRole("spinbutton", { name }).getAttribute("aria-invalid")).toBe("true");
+    }
+    expect(
+      screen.getByRole("spinbutton", { name: "Body length" }).getAttribute("aria-invalid"),
+    ).toBeNull();
+  });
+
+  it("shows no message at the defaults", () => {
+    renderInputs();
+    expect(messages()).toEqual([]);
+  });
+
+  it("reports typing and shape choices", async () => {
+    const { onChange, onShapeChange } = renderInputs();
+    await userEvent.type(screen.getByRole("spinbutton", { name: "Nut width" }), "1");
+    expect(onChange).toHaveBeenCalledWith("nutWidth", "44.51");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Body shape" }), [
+      "dreadnought",
+    ]);
+    expect(onShapeChange).toHaveBeenCalledWith("dreadnought");
+  });
+
+  it("is read-only for an administrator viewing another user's design", () => {
+    renderInputs({}, { readOnly: true });
+    expect(screen.getByRole("spinbutton", { name: "Body length" })).toHaveProperty(
+      "readOnly",
+      true,
+    );
+    expect(screen.getByRole("combobox", { name: "Body shape" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("combobox", { name: "Body join fret" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("is in French", () => {
+    renderInputs({ bodyLength: "250" }, { locale: "fr" });
+    expect(screen.getByRole("spinbutton", { name: "Diapason" })).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: "Largeur des épaules" })).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: "Largeur de la taille" })).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: "Largeur des hanches" })).toBeTruthy();
+    expect(messages()).toEqual(["Longueur de caisse doit être entre 300 et 600 mm"]);
+  });
+});

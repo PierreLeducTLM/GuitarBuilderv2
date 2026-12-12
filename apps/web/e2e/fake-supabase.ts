@@ -14,12 +14,14 @@
  *          story page applies too)
  *          GET|POST|PATCH|DELETE /rest/v1/wood_panels, GET /rest/v1/default_wood_panels,
  *          POST /rest/v1/rpc/load_default_wood_panels
+ *          GET|POST|PATCH|DELETE /rest/v1/guitar_designs
  * Storage: POST /storage/v1/object/step-photos/<path> (upload),
  *          DELETE /storage/v1/object/step-photos (remove),
  *          GET|HEAD /storage/v1/object/public/step-photos/<path> (public read)
  * Test control: POST /__test/reset, POST /__test/users, POST /__test/config,
  *          POST /__test/builds, GET /__test/builds, GET /__test/objects,
  *          POST /__test/wood_panels, POST /__test/wood_panels/remove, GET /__test/wood_panels, POST /__test/default_wood_panels
+ *          POST /__test/guitar_designs, POST /__test/guitar_designs/remove, GET /__test/guitar_designs
  *
  * Builds, steps and photos follow the same rules as the database (owner writes,
  * administrators read, one step change at a time, owner-only photo files), and the
@@ -31,6 +33,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { woodProperties } from "@gb/dsp";
+import {
+  type BodyShapeId,
+  curveIsValid,
+  DESIGN_FIELDS,
+  type DesignField,
+  type GuitarType,
+  newDesignValues,
+  validateDesign,
+} from "@gb/geometry";
 
 interface User {
   id: string;
@@ -99,6 +110,18 @@ interface Config {
   failLoadDefaults: boolean;
   /** Delay before answering "Load Default Panels", to observe "Loading...". */
   loadDefaultsDelayMs: number;
+  /** Answer the designs library with a server error (Designs List Loading, Errors). */
+  failDesignList: boolean;
+  /** Refuse new designs and copies (New Design Submission, Rename and Duplicate). */
+  failDesignInsert: boolean;
+  /** Delay before answering a new design, to observe "Creating...". */
+  designInsertDelayMs: number;
+  /** Refuse design saves and renames (Saving a Design, Rename and Duplicate). */
+  failDesignUpdate: boolean;
+  /** Delay before answering a save, to observe "Saving...". */
+  designUpdateDelayMs: number;
+  /** Refuse design deletion (Delete Design). */
+  failDesignDelete: boolean;
 }
 
 const users = new Map<string, User>();
@@ -108,6 +131,7 @@ const builds = new Map<string, Build>();
 const objects = new Map<string, StoredObject>();
 const woodPanels = new Map<string, WoodPanel>();
 const referencePanels = new Map<string, WoodPanel>();
+const designs = new Map<string, Design>();
 const defaults: Config = {
   failLogout: false,
   failBuildList: false,
@@ -128,6 +152,12 @@ const defaults: Config = {
   failWoodDelete: false,
   failLoadDefaults: false,
   loadDefaultsDelayMs: 0,
+  failDesignList: false,
+  failDesignInsert: false,
+  designInsertDelayMs: 0,
+  failDesignUpdate: false,
+  designUpdateDelayMs: 0,
+  failDesignDelete: false,
 };
 let config: Config = { ...defaults };
 
@@ -137,6 +167,7 @@ function reset() {
   objects.clear();
   woodPanels.clear();
   referencePanels.clear();
+  designs.clear();
   accessTokens.clear();
   refreshTokens.clear();
   config = { ...defaults };
@@ -699,6 +730,171 @@ function seededPanel(input: Record<string, unknown>, ownerId: string | null): Wo
 }
 
 // ---------------------------------------------------------------------------
+// Guitar designs (mirrors supabase/migrations/20261212120000_guitar_designs.sql)
+// ---------------------------------------------------------------------------
+
+const DESIGN_VALUE_COLUMNS: Record<DesignField, string> = {
+  bodyLength: "body_length_mm",
+  upperBoutWidth: "upper_bout_width_mm",
+  waistWidth: "waist_width_mm",
+  lowerBoutWidth: "lower_bout_width_mm",
+  upperBoutPosition: "upper_bout_position_mm",
+  waistPosition: "waist_position_mm",
+  lowerBoutPosition: "lower_bout_position_mm",
+  soundholeDiameter: "soundhole_diameter_mm",
+  soundholePosition: "soundhole_position_mm",
+  scaleLength: "scale_length_mm",
+  bodyJoinFret: "body_join_fret",
+  fretCount: "fret_count",
+  nutWidth: "nut_width_mm",
+  fretboardWidth12: "fretboard_width_12_mm",
+  compTreble: "comp_treble_mm",
+  compBass: "comp_bass_mm",
+  saddleSpacing: "saddle_spacing_mm",
+  headstockLength: "headstock_length_mm",
+  headstockWidth: "headstock_width_mm",
+};
+const DESIGN_UPDATABLE: readonly string[] = [
+  "name",
+  "body_shape",
+  "curve",
+  ...Object.values(DESIGN_VALUE_COLUMNS),
+];
+const DESIGN_INSERTABLE: readonly string[] = [...DESIGN_UPDATABLE, "guitar_type"];
+
+interface Design extends Record<string, unknown> {
+  id: string;
+  owner_id: string;
+  name: string;
+  guitar_type: GuitarType;
+  body_shape: BodyShapeId;
+  curve: unknown;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The migration's checks: the name, type, shape, curve, ranges and rules between fields. */
+function designRefusal(row: Record<string, unknown>): string | null {
+  if (typeof row.name !== "string" || !/\S/.test(row.name)) return "name";
+  if (row.guitar_type !== "classical" && row.guitar_type !== "steel_string") return "guitar_type";
+  if (!["classical", "orchestra", "dreadnought"].includes(String(row.body_shape))) {
+    return "body_shape";
+  }
+  if (!curveIsValid(row.curve)) return "curve";
+  const input = Object.fromEntries(
+    DESIGN_FIELDS.map((field) => {
+      const value = row[DESIGN_VALUE_COLUMNS[field]];
+      return [field, typeof value === "number" ? value : null];
+    }),
+  ) as Record<DesignField, number | null>;
+  const result = validateDesign(input);
+  return result.valid ? null : (result.errors[0]?.code ?? "value");
+}
+
+/** A design row at the defaults of its type and shape, with `input` over it. */
+function designRow(input: Record<string, unknown>, ownerId: string): Design {
+  const guitarType = (input.guitar_type ?? "steel_string") as GuitarType;
+  const shape = (input.body_shape ?? "orchestra") as BodyShapeId;
+  const defaults = newDesignValues(guitarType, shape);
+  const created = String(input.created_at ?? new Date().toISOString());
+  const values = Object.fromEntries(
+    DESIGN_FIELDS.map((field) => [DESIGN_VALUE_COLUMNS[field], defaults[field]]),
+  );
+  return {
+    ...values,
+    curve: defaults.curve,
+    ...input,
+    id: String(input.id ?? randomUUID()),
+    owner_id: ownerId,
+    name: String(input.name),
+    guitar_type: guitarType,
+    body_shape: shape,
+    created_at: created,
+    updated_at: String(input.updated_at ?? created),
+  };
+}
+
+async function handleDesigns(request: IncomingMessage, response: ServerResponse, url: URL) {
+  const viewer = bearerUser(request);
+  const params = url.searchParams;
+  const denied = () =>
+    restError(response, 401, "42501", "permission denied for table guitar_designs");
+  if (!viewer) return denied();
+  const readable = [...designs.values()].filter(
+    (design) => design.owner_id === viewer.id || viewer.role === "admin",
+  );
+  const owned = (rows: Design[]) => rows.filter((design) => design.owner_id === viewer.id);
+  switch (request.method) {
+    case "GET": {
+      if (config.failDesignList && params.has("order")) {
+        return restError(response, 500, "XX000", "fake-supabase: design list failure");
+      }
+      const rows = orderRows(eqFilter(readable, params), params);
+      return sendRows(
+        request,
+        response,
+        rows.map((row) => projectColumns(row, params)),
+      );
+    }
+    case "POST": {
+      if (config.designInsertDelayMs > 0) await delay(config.designInsertDelayMs);
+      const input = await body(request);
+      if (Object.keys(input).some((column) => !DESIGN_INSERTABLE.includes(column))) return denied();
+      if (config.failDesignInsert) {
+        return restError(response, 500, "XX000", "fake-supabase: design insert failure");
+      }
+      const refusal = designRefusal(input);
+      if (refusal) {
+        return restError(response, 400, "23514", `violates check constraint ${refusal}`);
+      }
+      const now = new Date().toISOString();
+      const design = designRow({ ...input, created_at: now }, viewer.id);
+      designs.set(design.id, design);
+      return sendRows(request, response, [projectColumns(design, params)], 201);
+    }
+    case "PATCH": {
+      if (config.designUpdateDelayMs > 0) await delay(config.designUpdateDelayMs);
+      const input = await body(request);
+      if (Object.keys(input).some((column) => !DESIGN_UPDATABLE.includes(column))) return denied();
+      if (config.failDesignUpdate) {
+        return restError(response, 500, "XX000", "fake-supabase: design update failure");
+      }
+      const rows = owned(eqFilter(readable, params));
+      for (const row of rows) {
+        const refusal = designRefusal({ ...row, ...input });
+        if (refusal) {
+          return restError(response, 400, "23514", `violates check constraint ${refusal}`);
+        }
+      }
+      const updated = rows.map((row) => {
+        const next: Design = { ...row, ...input, updated_at: new Date().toISOString() };
+        designs.set(next.id, next);
+        return next;
+      });
+      return sendRows(
+        request,
+        response,
+        updated.map((row) => projectColumns(row, params)),
+      );
+    }
+    case "DELETE": {
+      if (config.failDesignDelete) {
+        return restError(response, 500, "XX000", "fake-supabase: design delete failure");
+      }
+      const rows = owned(eqFilter(readable, params));
+      for (const row of rows) designs.delete(row.id);
+      return sendRows(
+        request,
+        response,
+        rows.map((row) => projectColumns(row, params)),
+      );
+    }
+    default:
+      return restError(response, 405, "PGRST000", "method not allowed");
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Storage (step-photos bucket)
 // ---------------------------------------------------------------------------
 
@@ -912,6 +1108,8 @@ const server = createServer(async (request, response) => {
     if (url.pathname === "/rest/v1/builds") return await handleBuilds(request, response, url);
     if (url.pathname === "/rest/v1/wood_panels")
       return await handleWoodPanels(request, response, url);
+    if (url.pathname === "/rest/v1/guitar_designs")
+      return await handleDesigns(request, response, url);
     if (url.pathname.startsWith("/storage/v1/")) return await handleStorage(request, response, url);
 
     switch (route) {
@@ -963,6 +1161,22 @@ const server = createServer(async (request, response) => {
         woodPanels.delete(String(input.id));
         return send(response, 204, null);
       }
+      case "POST /__test/guitar_designs": {
+        const input = await body(request);
+        const owner = users.get(String(input.ownerEmail).toLowerCase());
+        if (!owner) return send(response, 400, { message: "unknown owner" });
+        const { ownerEmail: _, ...columns } = input;
+        const design = designRow(columns, owner.id);
+        designs.set(design.id, design);
+        return send(response, 201, design);
+      }
+      case "POST /__test/guitar_designs/remove": {
+        const input = await body(request);
+        designs.delete(String(input.id));
+        return send(response, 204, null);
+      }
+      case "GET /__test/guitar_designs":
+        return send(response, 200, [...designs.values()]);
       case "GET /__test/wood_panels":
         return send(response, 200, [...woodPanels.values()]);
       case "POST /__test/default_wood_panels": {

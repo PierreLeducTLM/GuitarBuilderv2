@@ -1,0 +1,23 @@
+{
+  "name": "@gb/geometry",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure-TypeScript guitar geometry: built-in body shapes, outline curve, frets, saddle, readouts and design validation. No DOM.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run",
+    "mutation": "stryker run",
+    "mutation:incremental": "stryker run --incremental"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "10.0.0",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

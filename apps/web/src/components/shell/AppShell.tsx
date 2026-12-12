@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { RecentBuild } from "@/lib/builds/types";
 import { AuthListener } from "./AuthListener";
+import { NavigationGuardProvider } from "./NavigationGuard";
 import { Sidebar } from "./Sidebar";
 import { TabBar } from "./TabBar";
 
@@ -25,22 +26,24 @@ export function AppShell({ email, role, recentBuilds, children }: AppShellProps)
   const pathname = usePathname();
 
   return (
-    <div className="min-h-dvh bg-ground">
-      <AuthListener />
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-xl focus:bg-amber focus:px-4 focus:py-3 focus:font-bold focus:text-on-amber"
-      >
-        {t("skipToContent")}
-      </a>
-      <Sidebar pathname={pathname} userRole={role} email={email} recentBuilds={recentBuilds} />
-      <main
-        id="main"
-        className="mx-auto w-full max-w-6xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pr-8 lg:pb-12 lg:pl-72"
-      >
-        {children}
-      </main>
-      <TabBar pathname={pathname} />
-    </div>
+    <NavigationGuardProvider>
+      <div className="min-h-dvh bg-ground">
+        <AuthListener />
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-xl focus:bg-amber focus:px-4 focus:py-3 focus:font-bold focus:text-on-amber"
+        >
+          {t("skipToContent")}
+        </a>
+        <Sidebar pathname={pathname} userRole={role} email={email} recentBuilds={recentBuilds} />
+        <main
+          id="main"
+          className="mx-auto w-full max-w-6xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pr-8 lg:pb-12 lg:pl-72"
+        >
+          {children}
+        </main>
+        <TabBar pathname={pathname} />
+      </div>
+    </NavigationGuardProvider>
   );
 }

@@ -10,6 +10,7 @@ export const destinations = [
     id: "tools",
     href: "/tools",
     sections: [
+      { id: "designs", href: "/designs" },
       { id: "woodPanels", href: "/wood-properties" },
       { id: "simulator", href: "/simulator" },
     ],
@@ -81,6 +82,7 @@ export function classifyPath(pathname: string): RouteKind {
   if (path === "/auth/confirm") return "authCallback";
   if (path === "/references" || path === "/admin") return "adminSection";
   if (BUILD_PATH.test(path)) return "section";
+  if (DESIGN_PATH.test(path)) return "section";
   if (TOP_LEVEL_SECTIONS.has(path)) return "section";
   return "unknown";
 }
@@ -91,6 +93,9 @@ export function classifyPath(pathname: string): RouteKind {
  */
 const BUILD_PATH =
   /^\/builds(\/[^/]+(\/map(\/[a-z-]{1,40})?|\/overview|\/steps\/[A-Za-z0-9]{1,64})?)?$/;
+
+/** `/designs` and one design (guitar-design: Designs Library Access, Designer Page). */
+const DESIGN_PATH = /^\/designs(\/[^/]+)?$/;
 
 const TOP_LEVEL_SECTIONS: ReadonlySet<string> = new Set([
   "/tools",

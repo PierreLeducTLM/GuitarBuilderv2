@@ -14,10 +14,11 @@ This repository is a rewrite of [the original app](https://github.com/PierreLedu
 | Path | What it holds |
 |---|---|
 | `openspec/specs/` | The behavior of every capability, in [OpenSpec](https://github.com/Fission-AI/OpenSpec) format. This is the source of truth. |
-| `apps/web/` | The Next.js app (App Router): shell, sign-in, builds, the build sequence and the wood panel calculator; the assistant and simulator are placeholders |
+| `apps/web/` | The Next.js app (App Router): shell, sign-in, builds, the build sequence, the guitar designer and the wood panel calculator; the assistant and simulator are placeholders |
 | `packages/ui/` | Oscilloscope design tokens (`src/tokens/themes.ts`), Tailwind theme and components |
 | `packages/db/` | Database types for the Supabase schema |
 | `packages/dsp/` | Signal processing shared by the acoustic features (pure TypeScript) |
+| `packages/geometry/` | Guitar design geometry: the built-in body shapes, the outline curve, frets, saddle, readouts and design validation (pure TypeScript) |
 | `supabase/` | Local Supabase config, migrations, pgTAP tests and email templates |
 | `openspec/config.yaml` | Project context: stack, design direction and spec-writing rules |
 | `openspec/changes/` | Work in progress, one folder per change |
@@ -77,7 +78,7 @@ pnpm --filter @gb/web fixtures:tap-tone
 
 ## Mutation tests
 
-`@gb/dsp` runs Stryker through its command runner (the Vitest plugin does not support Vitest 5 yet): `pnpm --filter @gb/dsp mutation`, or `pnpm --filter @gb/dsp exec stryker run --mutate "src/tapTone/peaks.ts"` for one file. `@gb/web` uses the same setup; its suite is large, so narrow the tests to the ones covering the file with `STRYKER_TESTS`: `STRYKER_TESTS="src/components/wood" pnpm --filter @gb/web exec stryker run --mutate "src/components/wood/WoodInputs.tsx"`. The decay Q Monte Carlo check (T18) runs only with `DSP_NIGHTLY=1 pnpm --filter @gb/dsp test`.
+`@gb/dsp` runs Stryker through its command runner (the Vitest plugin does not support Vitest 5 yet): `pnpm --filter @gb/dsp mutation`, or `pnpm --filter @gb/dsp exec stryker run --mutate "src/tapTone/peaks.ts"` for one file. `@gb/geometry` uses the same setup (`pnpm --filter @gb/geometry mutation`). `@gb/web` uses the same setup; its suite is large, so narrow the tests to the ones covering the file with `STRYKER_TESTS`: `STRYKER_TESTS="src/components/wood" pnpm --filter @gb/web exec stryker run --mutate "src/components/wood/WoodInputs.tsx"`. The decay Q Monte Carlo check (T18) runs only with `DSP_NIGHTLY=1 pnpm --filter @gb/dsp test`.
 
 ## Step photos
 
@@ -95,11 +96,15 @@ The app has four destinations (`app-shell`). On screens 1024 px wide or more a s
 | Destination | URLs |
 |---|---|
 | Builds | `/builds`; a build's Steps view `/builds/<id>`, Map `/builds/<id>/map`, a part flow `/builds/<id>/map/<group>`, Overview `/builds/<id>/overview` and a step screen `/builds/<id>/steps/<step key>` |
-| Tools | `/tools`, listing Wood panels (`/wood-properties`) and Simulator (`/simulator`) |
+| Tools | `/tools`, listing Designs (`/designs`, a design `/designs/<id>`), Wood panels (`/wood-properties`) and Simulator (`/simulator`) |
 | Assistant | `/chat` |
 | You | `/you`: account, language, theme, the admin entries for administrators, and Sign Out |
 
 A build's process is shown three ways (`build-sequence`): the Steps checklist (what is ready now, then the 15 template groups), the build map (the 15 groups as tiles, showing which feed which), and one part flow per group, drawn top to bottom. A step opens on its own screen, full screen on a phone and beside the checklist on a desktop, with Previous, Next and "Done, next step". The proxy (`apps/web/src/proxy.ts`) only lets these URL shapes through; the build pages check step and group keys against the template and the build's variant.
+
+## Designs
+
+"Designs" (`/designs`, under Tools) is the guitar designer (`guitar-design`): a library of the user's designs, each started from a built-in body shape (Classical, Orchestra or Dreadnought) and a guitar type, and a designer at `/designs/<id>` with the Body, Soundhole, Neck, Bridge and Headstock inputs, a plan drawing to scale, the readouts, the design warnings and the fret table. All the geometry is in `packages/geometry` (`@gb/geometry`), shared by the app, the fake Supabase server of the end-to-end tests and the drawing. Designs live in `public.guitar_designs` (migration `supabase/migrations/20261212120000_guitar_designs.sql`), which checks every range and rule between fields itself; a unit test (`apps/web/src/lib/designs/limits.test.ts`) fails when the migration's bounds and `LIMITS` in `@gb/geometry` disagree. The browser's Back button leaves the designer without the "Discard changes?" dialog, and unsaved changes are lost (recorded in `apps/web/e2e/designs.spec.ts`); the page bar, the shell navigation, a reload and closing the tab all ask first.
 
 ## Wood panels
 

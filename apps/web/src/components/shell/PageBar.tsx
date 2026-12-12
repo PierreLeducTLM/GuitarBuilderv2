@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { GuardedLink as Link } from "./NavigationGuard";
 
 export interface PageBarProps {
   title: ReactNode;

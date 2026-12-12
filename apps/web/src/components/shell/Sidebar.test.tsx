@@ -35,6 +35,7 @@ describe("Sidebar", () => {
       ["Guitar Builder", "/builds"],
       ["Builds", "/builds"],
       ["Tools", "/tools"],
+      ["Designs", "/designs"],
       ["Wood panels", "/wood-properties"],
       ["Simulator", "/simulator"],
       ["Assistant", "/chat"],
@@ -114,6 +115,8 @@ describe("Sidebar", () => {
   it.each([
     ["/builds/7f3c/steps/TopPanel", "Builds"],
     ["/tools", "Tools"],
+    ["/designs", "Designs"],
+    ["/designs/7f3c-example", "Designs"],
     ["/wood-properties", "Wood panels"],
     ["/simulator", "Simulator"],
     ["/chat", "Assistant"],
@@ -156,6 +159,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("link", { name: "Panneaux de bois" }).getAttribute("href")).toBe(
       "/wood-properties",
     );
+    expect(screen.getByRole("link", { name: "Modèles" }).getAttribute("href")).toBe("/designs");
     expect(screen.getByRole("link", { name: "Constructeur de Guitare" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "luthier@example.com" }).title).toBe("Compte");
   });

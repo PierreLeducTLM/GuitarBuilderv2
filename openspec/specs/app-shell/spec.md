@@ -70,7 +70,7 @@ The system SHALL organize the signed-in application into four destinations, in t
 #### Scenario: Sections under Builds and Tools
 - **WHEN** the URLs of the application are listed
 - **THEN** Builds holds `/builds` and the build URLs of `guitar-builds`
-- **AND** Tools holds Wood panels / Panneaux de bois at `/wood-properties` and Simulator / Simulateur at `/simulator`
+- **AND** Tools holds Designs / Modèles at `/designs` with the design URLs of `guitar-design`, Wood panels / Panneaux de bois at `/wood-properties` and Simulator / Simulateur at `/simulator`
 
 #### Scenario: Administrator sections
 - **WHEN** the URLs available to an administrator are listed
@@ -86,8 +86,12 @@ The system SHALL organize the signed-in application into four destinations, in t
 - **WHEN** a signed-in user opens `/builds/<id of one of their builds>`
 - **THEN** the Builds destination shows that build's page
 
+#### Scenario: Opening a design URL directly
+- **WHEN** a signed-in user opens `/designs/<id of one of their designs>`
+- **THEN** the Tools destination shows that design's designer
+
 ### Requirement: Navigation Entry Presentation
-The system SHALL show each navigation entry with an icon and its label, and SHALL highlight as active the most specific entry that contains the current URL. A destination's tab is active for every URL it holds, so the Tools tab is active on `/tools`, `/wood-properties` and `/simulator`; in the sidebar, the section's own entry is active instead. The browser tab title is "Guitar Build Tracking App".
+The system SHALL show each navigation entry with an icon and its label, and SHALL highlight as active the most specific entry that contains the current URL. A destination's tab is active for every URL it holds, so the Tools tab is active on `/tools`, `/designs`, `/wood-properties` and `/simulator`; in the sidebar, the section's own entry is active instead. The browser tab title is "Guitar Build Tracking App".
 
 #### Scenario: Active section for a nested URL
 - **WHEN** the user is viewing `/builds/7f3c-example/steps/TopPanel`
@@ -98,6 +102,11 @@ The system SHALL show each navigation entry with an icon and its label, and SHAL
 - **WHEN** the user is viewing `/wood-properties`
 - **THEN** the Tools tab is highlighted as active on a narrow viewport
 - **AND** the Wood panels entry is highlighted as active in the sidebar on a wide viewport
+
+#### Scenario: Active entry for a design
+- **WHEN** the user is viewing `/designs/7f3c-example`
+- **THEN** the Tools tab is highlighted as active on a narrow viewport
+- **AND** the Designs entry is highlighted as active in the sidebar on a wide viewport
 
 ### Requirement: Default and Unknown Route Redirects
 The system SHALL redirect `/`, and any URL that does not match a section or page available to the current user, to `/builds`, replacing the current browser-history entry. Selecting the application title or logo in the desktop sidebar SHALL also navigate to `/builds`.
@@ -351,7 +360,7 @@ The system SHALL, on viewports at least 1024 px wide, show a sidebar along the l
 #### Scenario: Sidebar content
 - **GIVEN** a signed-in administrator on a viewport 1280 px wide
 - **WHEN** the shell is displayed
-- **THEN** the sidebar shows, from top to bottom: "Guitar Builder" with the logo; Builds with the recent builds under it; Tools with Wood panels and Simulator; Assistant; References and Admin; and the account entry showing the user's email address
+- **THEN** the sidebar shows, from top to bottom: "Guitar Builder" with the logo; Builds with the recent builds under it; Tools with Designs, Wood panels and Simulator; Assistant; References and Admin; and the account entry showing the user's email address
 - **AND** no bottom tab bar is shown
 
 #### Scenario: Recent builds
@@ -381,13 +390,19 @@ The system SHALL show at the top of every shell page a bar with the page's title
 - **THEN** the bar shows "Tools" and no return control
 
 ### Requirement: Tools Page
-The system SHALL provide at `/tools` a page that lists the tools, each with its icon, name and a one-line description, in this order: Wood panels, Simulator. Selecting a tool opens its section.
+The system SHALL provide at `/tools` a page that lists the tools, each with its icon, name and a one-line description, in this order: Designs, Wood panels, Simulator. Selecting a tool opens its section.
 
 #### Scenario: Open a tool
 - **GIVEN** a signed-in user on `/tools`
 - **WHEN** the user selects "Wood panels"
 - **THEN** the URL becomes `/wood-properties`
 - **AND** the wood panel calculator is displayed
+
+#### Scenario: Open the designs library
+- **GIVEN** a signed-in user on `/tools`
+- **WHEN** the user selects "Designs"
+- **THEN** the URL becomes `/designs`
+- **AND** the designs library is displayed
 
 #### Scenario: Return from a tool on a phone
 - **GIVEN** a signed-in user on a narrow viewport viewing `/wood-properties`
