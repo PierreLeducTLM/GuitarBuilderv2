@@ -15,7 +15,8 @@ context: |
   (Postgres + pgvector, Auth, Storage, Realtime) with every access rule as a tested
   RLS policy (pgTAP); Google Gemini for AI (gemini-embedding-2 at 768 dimensions, a
   current Gemini Flash model set by configuration); Tailwind CSS v4 with custom design
-  tokens, Radix primitives, Motion; next-intl (en, fr); Vitest, Playwright, pgTAP in CI.
+  tokens, Radix primitives, Motion; three.js for the designer's 3D view; next-intl (en,
+  fr); Vitest, Playwright, pgTAP in CI.
   All signal processing lives in packages/dsp (pure TypeScript, no DOM), shared by the
   tap-tone dialog, the build analyzer, the wood calculator and the simulator.
   The visual design is new and bespoke; do not reproduce the legacy look.
