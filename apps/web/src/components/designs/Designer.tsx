@@ -4,12 +4,15 @@ import type { Tables } from "@gb/db";
 import {
   BODY_SHAPES,
   type BodyShapeId,
+  type BridgeShape,
   type Design,
   type DesignCurve,
   type DesignField,
   type DesignShape,
   type DesignValues,
   warnings as designWarnings,
+  type HeadstockShape,
+  type HeadstockTraceResult,
   LIMITS,
   scalePositions,
   type TraceResult,
@@ -39,7 +42,9 @@ import {
   DESIGN_COLUMNS,
   designInsert,
   rowToDesign,
+  sameShapes,
   sameWoods,
+  shapeColumns,
   valueColumns,
   woodColumns,
 } from "@/lib/designs/columns";
@@ -52,7 +57,7 @@ import {
   sameValues,
 } from "@/lib/designs/form";
 import type { WoodChoices } from "@/lib/designs/model3d/woods";
-import type { StoredDesign, DesignWoods as Woods } from "@/lib/designs/types";
+import type { PartShapes, StoredDesign, DesignWoods as Woods } from "@/lib/designs/types";
 import type { WoodPart } from "@/lib/parts/types";
 import { createClient } from "@/lib/supabase/client";
 import { DesignInputs } from "./DesignInputs";
@@ -67,12 +72,13 @@ const LIBRARY = "/designs";
 
 type DesignRow = Tables<"guitar_designs">;
 
-/** What "Save" stores: the shape, its curve, the values and the woods. */
+/** What "Save" stores: the shape, its curve, the values, the woods and the part shapes. */
 interface Saved {
   bodyShape: DesignShape;
   curve: DesignCurve;
   values: DesignValues;
   woods: Woods;
+  shapes: PartShapes;
 }
 
 const NO_PARTS: readonly WoodPart[] = [];
@@ -108,8 +114,10 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
     curve: design.curve,
     values: design.values,
     woods: design.woods,
+    shapes: design.shapes,
   });
   const [woods, setWoods] = useState<Woods>(design.woods);
+  const [shapes, setShapes] = useState<PartShapes>(design.shapes);
   const [inputs, setInputs] = useState<Inputs>(() => inputsFromValues(design.values));
   const [bodyShape, setBodyShape] = useState<DesignShape>(design.bodyShape);
   const [curve, setCurve] = useState<DesignCurve>(design.curve);
@@ -118,20 +126,23 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
   const running = useRef(false);
   // The last valid body length, from which a new length scales the positions.
   const lastLength = useRef(design.values.bodyLength);
-  const [traceOpen, setTraceOpen] = useState(false);
+  const [traceOpen, setTraceOpen] = useState<null | "body" | "headstock">(null);
 
   const validation = useMemo(() => validateDesign(parseInputs(inputs)), [inputs]);
   const errors = useMemo(() => fieldErrors(validation.errors), [validation]);
   // Memoized, so the 3D view rebuilds only when the valid design changes.
   const current: Design | null = useMemo(
     () =>
-      validation.valid ? { ...validation.values, guitarType: design.guitarType, curve } : null,
-    [validation, design.guitarType, curve],
+      validation.valid
+        ? { ...validation.values, guitarType: design.guitarType, curve, ...shapes }
+        : null,
+    [validation, design.guitarType, curve, shapes],
   );
   const lastValid = useRef<Design>({
     ...design.values,
     guitarType: design.guitarType,
     curve: design.curve,
+    ...design.shapes,
   });
   if (current) lastValid.current = current;
   const shown = lastValid.current;
@@ -142,7 +153,8 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
     (bodyShape !== saved.bodyShape ||
       !sameCurve(curve, saved.curve) ||
       !sameValues(inputs, saved.values) ||
-      !sameWoods(woods, saved.woods));
+      !sameWoods(woods, saved.woods) ||
+      !sameShapes(shapes, saved.shapes));
 
   // The species and pieces of each chosen part, for the 3D view (Woods on the Model).
   const modelWoods = useMemo(() => {
@@ -215,7 +227,7 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
 
   /** Using a Trace: the traced shape, curve, body length, widths and positions (sketch-tracing). */
   function applyTrace(result: TraceResult) {
-    setTraceOpen(false);
+    setTraceOpen(null);
     setBodyShape("traced");
     setCurve(result.curve);
     lastLength.current = result.body.bodyLength;
@@ -226,6 +238,43 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
       }
       return next;
     });
+  }
+
+  /**
+   * Tracing a Headstock: the traced outline, with the width and length it was traced at
+   * (sketch-tracing).
+   */
+  function applyHeadstockTrace(result: HeadstockTraceResult) {
+    setTraceOpen(null);
+    setShapes((before) => ({
+      ...before,
+      headstockShape: "traced",
+      headstockOutline: result.outline,
+    }));
+    setInputs((before) => ({
+      ...before,
+      headstockLength: String(result.length),
+      headstockWidth: String(result.width),
+    }));
+  }
+
+  /** Bridge and Headstock Inputs: leaving a traced headstock asks first, as it drops the outline. */
+  async function changeHeadstockShape(shape: Exclude<HeadstockShape, "traced">) {
+    if (shape === shapes.headstockShape) return;
+    if (shapes.headstockShape === "traced") {
+      const confirmed = await confirm({
+        title: t("headstockChange.title"),
+        message: t("headstockChange.message"),
+        confirmLabel: t("headstockChange.confirm"),
+        cancelLabel: tDialog("cancel"),
+      });
+      if (!confirmed) return;
+    }
+    setShapes((before) => ({ ...before, headstockShape: shape, headstockOutline: null }));
+  }
+
+  function changeBridgeShape(shape: BridgeShape) {
+    setShapes((before) => ({ ...before, bridgeShape: shape }));
   }
 
   /** Changing the Body Shape: the shape's body, positions, soundhole and curve. */
@@ -270,13 +319,14 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
   async function save() {
     if (!validation.valid || !dirty) return;
     const { values } = validation;
-    const snapshot: Saved = { bodyShape, curve, values, woods };
+    const snapshot: Saved = { bodyShape, curve, values, woods, shapes };
     const ok = await run("save", async () => {
       const { data, error } = await createClient()
         .from("guitar_designs")
         .update({
           body_shape: bodyShape,
           curve: curveJson(curve),
+          ...shapeColumns(shapes),
           ...valueColumns(values),
           ...woodColumns(woods),
         })
@@ -458,19 +508,36 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
             readOnly={readOnly}
             onChange={change}
             onShapeChange={(shape) => void changeShape(shape)}
-            onTrace={readOnly ? undefined : () => setTraceOpen(true)}
+            onTrace={readOnly ? undefined : () => setTraceOpen("body")}
+            shapes={shapes}
+            onHeadstockShapeChange={(shape) => void changeHeadstockShape(shape)}
+            onBridgeShapeChange={changeBridgeShape}
+            onTraceHeadstock={readOnly ? undefined : () => setTraceOpen("headstock")}
           />
           {readOnly ? null : (
-            <TraceDialog
-              open={traceOpen}
-              onOpenChange={setTraceOpen}
-              bodyLength={
-                withinLimit(parseEntry(inputs.bodyLength), LIMITS.bodyLength)
-                  ? Number(parseEntry(inputs.bodyLength))
-                  : design.values.bodyLength
-              }
-              onUse={applyTrace}
-            />
+            <>
+              <TraceDialog
+                open={traceOpen === "body"}
+                onOpenChange={(open) => setTraceOpen(open ? "body" : null)}
+                bodyLength={
+                  withinLimit(parseEntry(inputs.bodyLength), LIMITS.bodyLength)
+                    ? Number(parseEntry(inputs.bodyLength))
+                    : design.values.bodyLength
+                }
+                onUse={applyTrace}
+              />
+              <TraceDialog
+                target="headstock"
+                open={traceOpen === "headstock"}
+                onOpenChange={(open) => setTraceOpen(open ? "headstock" : null)}
+                headstockLength={
+                  withinLimit(parseEntry(inputs.headstockLength), LIMITS.headstockLength)
+                    ? Number(parseEntry(inputs.headstockLength))
+                    : design.values.headstockLength
+                }
+                onUse={applyHeadstockTrace}
+              />
+            </>
           )}
           {readOnly ? null : (
             <div className="mt-3">

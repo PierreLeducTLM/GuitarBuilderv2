@@ -27,10 +27,13 @@ interface PresetDef {
   readonly frame: (m: GuitarModel) => { centre: Triple; size: number };
 }
 
+/** How far the headstock reaches from the nut along its face, whatever its shape. */
+const headstockReach = (m: GuitarModel) => Math.max(0, ...m.headstock.outline.map(([, u]) => u));
+
 /** The whole instrument, from the tail to the end of the headstock. */
 const whole = (z: number) => (m: GuitarModel) => {
   const tail = m.bodyLength;
-  const head = m.headstockPoint(0, m.headstock.outline[2]?.[1] ?? 0, 0)[1];
+  const head = m.headstockPoint(0, headstockReach(m), 0)[1];
   return { centre: [0, -(tail + head) / 2, z] as Triple, size: (tail - head) * 0.97 };
 };
 
@@ -42,7 +45,7 @@ const PRESETS: Readonly<Record<ViewPreset, PresetDef>> = {
   headstock: {
     direction: [-0.45, -0.15, 0.88],
     frame: (m) => {
-      const reach = m.headstock.outline[2]?.[1] ?? 0;
+      const reach = headstockReach(m);
       const [x, y, z] = m.headstockPoint(0, reach / 2, 0);
       return { centre: [x, -y, z - 20], size: reach * 1.5 };
     },

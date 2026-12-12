@@ -4,6 +4,7 @@ import {
   guitarModel,
   MODEL,
   type Point,
+  PYRAMID_LENGTH,
   type Vec3,
 } from "@gb/geometry";
 import {
@@ -414,8 +415,7 @@ function headstock(model: GuitarModel) {
 }
 
 function bridge(model: GuitarModel) {
-  const { x, y, width, depth } = model.bridge;
-  const rr = MODEL.bridgeCornerRadius;
+  const { x, y, width, depth, shape: kind, cornerRadius: rr } = model.bridge;
   // A rounded rectangle in three.js's frame (Y = −y), from the front edge to the back.
   const shape = new Shape();
   const top = -y;
@@ -437,12 +437,20 @@ function bridge(model: GuitarModel) {
   shape.lineTo(x, top - rr);
   shape.quadraticCurveTo(x, top, x + rr, top);
   const block = slab(shape, 0, MODEL.bridgeHeight, 1.5, 2.5);
-  // The wings slope down beyond the saddle's reach.
+  // A belly bridge's wings slope down beyond the saddle's reach; a pyramid bridge's ends
+  // slope down over their last PYRAMID_LENGTH; a rectangle stays flat.
   const p = block.getAttribute("position");
   const reach = MODEL.bridgeWingStart;
+  const half = width / 2;
   for (let i = 0; i < p.count; i++) {
-    const wing = Math.min(1, Math.max(0, (Math.abs(p.getX(i)) - reach) / reach));
-    p.setZ(i, p.getZ(i) * (1 - (1 - MODEL.bridgeWingEnd) * wing));
+    const from = Math.abs(p.getX(i));
+    if (kind === "belly") {
+      const wing = Math.min(1, Math.max(0, (from - reach) / reach));
+      p.setZ(i, p.getZ(i) * (1 - (1 - MODEL.bridgeWingEnd) * wing));
+    } else if (kind === "pyramid") {
+      const ramp = Math.min(1, Math.max(0, (from - (half - PYRAMID_LENGTH)) / PYRAMID_LENGTH));
+      p.setZ(i, p.getZ(i) * (1 - (1 - MODEL.bridgePyramidEnd) * ramp));
+    }
   }
   block.computeVertexNormals();
   planarUv(block, 160, 60);

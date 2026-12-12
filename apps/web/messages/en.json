@@ -847,6 +847,17 @@
       "dreadnought": "Dreadnought",
       "traced": "Traced"
     },
+    "headstockShape": {
+      "paddle": "Paddle",
+      "tapered": "Tapered",
+      "crowned": "Crowned",
+      "traced": "Traced"
+    },
+    "bridgeShape": {
+      "belly": "Belly",
+      "rectangle": "Rectangle",
+      "pyramid": "Pyramid"
+    },
     "card": {
       "size": "{length} × {width} mm",
       "scale": "Scale {scale} mm"
@@ -902,9 +913,11 @@
       "fretCount": "Fret count",
       "nutWidth": "Nut width",
       "fretboardWidth12": "Fretboard width at the 12th fret",
+      "bridgeShape": "Bridge shape",
       "compTreble": "Treble compensation",
       "compBass": "Bass compensation",
       "saddleSpacing": "String spacing at the saddle",
+      "headstockShape": "Headstock shape",
       "headstockLength": "Headstock length",
       "headstockWidth": "Headstock width"
     },
@@ -927,6 +940,11 @@
       "title": "Change Body Shape",
       "message": "This replaces the body dimensions, positions and soundhole with the shape's defaults.",
       "confirm": "Change shape"
+    },
+    "headstockChange": {
+      "title": "Replace the traced headstock?",
+      "message": "The traced outline is removed. The headstock's width and length are kept.",
+      "confirm": "Replace"
     },
     "discard": {
       "title": "Discard changes?",
@@ -1067,6 +1085,25 @@
         "tooShort": "The marks are too close together.",
         "incomplete": "The outline was not found on enough of the body. Use a sharper photo with the whole body in view.",
         "noWaist": "No waist was found. The outline needs an upper bout, a waist and a lower bout."
+      },
+      "headstock": {
+        "open": "Trace headstock from photo",
+        "title": "Trace a Headstock",
+        "description": "Mark the nut and the tip of the headstock on a photo of a drawing. The photo stays on this device.",
+        "hint": "Photograph the headstock from straight above, with its whole outline in view. Draw the outline only, without the tuners.",
+        "photo": "Photo of the headstock sketch",
+        "markNeck": "Tap the middle of the nut",
+        "markTail": "Tap the tip of the headstock",
+        "neck": "Nut",
+        "tail": "Tip",
+        "use": "Use this headstock",
+        "legendFitted": "Kept outline",
+        "gapWarning": "The headstock differs from the sketch by up to {gap} mm. Check the marks.",
+        "failure": {
+          "noOutline": "No line was found at the tip. Put the mark on the headstock's outline.",
+          "tooShort": "The marks are too close together.",
+          "incomplete": "The outline was not found on enough of the headstock. Use a sharper photo with the whole headstock in view."
+        }
       }
     }
   },

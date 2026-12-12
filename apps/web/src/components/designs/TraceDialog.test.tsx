@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { TraceResult } from "@gb/geometry";
+import type { HeadstockTraceResult, TraceResult } from "@gb/geometry";
 import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,11 @@ import { renderWithIntl, type TestLocale } from "@/test/intl";
 
 // jsdom has no canvas: the photo loader and the tracer are test doubles here. The tracer
 // itself is tested in @gb/geometry, and the whole flow end to end.
-const doubles = vi.hoisted(() => ({ loadPhoto: vi.fn(), traceSketch: vi.fn() }));
+const doubles = vi.hoisted(() => ({
+  loadPhoto: vi.fn(),
+  traceSketch: vi.fn(),
+  traceHeadstock: vi.fn(),
+}));
 vi.mock("@/lib/designs/trace/photo", async (original) => ({
   ...(await original<typeof import("@/lib/designs/trace/photo")>()),
   loadPhoto: doubles.loadPhoto,
@@ -15,6 +19,7 @@ vi.mock("@/lib/designs/trace/photo", async (original) => ({
 vi.mock("@gb/geometry", async (original) => ({
   ...(await original<typeof import("@gb/geometry")>()),
   traceSketch: doubles.traceSketch,
+  traceHeadstock: doubles.traceHeadstock,
 }));
 
 const { TraceDialog } = await import("./TraceDialog");
@@ -242,5 +247,118 @@ describe("TraceDialog", () => {
     const result = await screen.findByTestId("trace-result");
     expect(result.textContent).toContain("Écart maximal : 1,2 mm");
     expect(result.textContent).toContain("380,6 mm");
+  });
+});
+
+describe("Trace a Headstock", () => {
+  const HEADSTOCK: HeadstockTraceResult = {
+    ok: true,
+    length: 175,
+    width: 76.2,
+    outline: [
+      [0.62, 0.005],
+      [1, 0.14],
+      [1, 1],
+      [0, 1],
+    ],
+    gap: 0.24,
+    sides: "both",
+    points: [
+      [24, 1],
+      [38, 25],
+      [38, 175],
+      [0, 175],
+    ],
+  };
+
+  function renderHeadstock(locale: TestLocale = "en") {
+    const onUse = vi.fn();
+    renderWithIntl(
+      <TraceDialog
+        target="headstock"
+        open
+        onOpenChange={vi.fn()}
+        headstockLength={175}
+        onUse={onUse}
+      />,
+      { locale },
+    );
+    return { onUse };
+  }
+
+  beforeEach(() => {
+    doubles.loadPhoto.mockResolvedValue(PHOTO);
+    doubles.traceHeadstock.mockReset();
+    doubles.traceSketch.mockReset();
+  });
+
+  it("uses the headstock's wording, marks and length", async () => {
+    renderHeadstock();
+    expect(screen.getByRole("dialog", { name: "Trace a Headstock" })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Photograph the headstock from straight above, with its whole outline in view. Draw the outline only, without the tuners.",
+      ),
+    ).toBeTruthy();
+    await choosePhoto();
+    expect(screen.getByText("Tap the middle of the nut")).toBeTruthy();
+    tap(400, 900);
+    expect(screen.getByText("Tap the tip of the headstock")).toBeTruthy();
+    tap(400, 200);
+    expect(screen.getByRole("button", { name: "Nut" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tip" })).toBeTruthy();
+    const length = screen.getByRole("spinbutton", { name: "Headstock length" });
+    expect(length).toHaveProperty("value", "175");
+    await userEvent.clear(length);
+    await userEvent.type(length, "100");
+    expect(screen.getByText("Headstock length must be between 120 and 250 mm")).toBeTruthy();
+    expect(traceButton()).toHaveProperty("disabled", true);
+  });
+
+  it("traces the headstock, shows its length and width, and uses it", async () => {
+    doubles.traceHeadstock.mockReturnValue(HEADSTOCK);
+    const { onUse } = renderHeadstock();
+    await choosePhoto();
+    tap(400, 900);
+    tap(400, 200);
+    await userEvent.click(traceButton());
+    const result = await screen.findByTestId("trace-result");
+    expect(doubles.traceHeadstock).toHaveBeenCalledWith(PHOTO.image, [400, 900], [400, 200], 175);
+    expect(doubles.traceSketch).not.toHaveBeenCalled();
+    expect(result.textContent).toContain("Headstock length175 mm");
+    expect(result.textContent).toContain("Headstock width76.2 mm");
+    expect(result.textContent).toContain("Largest gap: 0.2 mm");
+    expect(result.textContent).toContain("Kept outline");
+    expect(document.querySelectorAll("[data-overlay='traced']")).toHaveLength(2);
+    expect(document.querySelectorAll("[data-overlay='fitted']")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Use this headstock" }));
+    expect(onUse).toHaveBeenCalledWith(HEADSTOCK);
+  });
+
+  it("shows the headstock's failure messages", async () => {
+    renderHeadstock();
+    await choosePhoto();
+    tap(400, 900);
+    tap(400, 200);
+    for (const [reason, message] of [
+      ["noOutline", "No line was found at the tip. Put the mark on the headstock's outline."],
+      [
+        "incomplete",
+        "The outline was not found on enough of the headstock. Use a sharper photo with the whole headstock in view.",
+      ],
+      ["tooShort", "The marks are too close together."],
+    ] as const) {
+      doubles.traceHeadstock.mockReturnValue({ ok: false, reason });
+      await userEvent.click(traceButton());
+      expect((await screen.findByRole("alert")).textContent).toBe(message);
+      expect(screen.getByRole("button", { name: "Nut" })).toBeTruthy();
+    }
+  });
+
+  it("speaks French", async () => {
+    renderHeadstock("fr");
+    expect(screen.getByRole("dialog", { name: "Tracer une tête" })).toBeTruthy();
+    await choosePhoto("Choisir une photo");
+    expect(screen.getByText("Touchez le milieu du sillet")).toBeTruthy();
   });
 });

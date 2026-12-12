@@ -4,15 +4,20 @@ import {
   BODY_JOIN_FRETS,
   BODY_SHAPE_IDS,
   type BodyShapeId,
+  BRIDGE_SHAPES,
+  type BridgeShape,
   type DesignError,
   type DesignField,
   type DesignShape,
+  HEADSTOCK_SHAPES,
+  type HeadstockShape,
 } from "@gb/geometry";
 import { Button, SelectField, TextField } from "@gb/ui";
 import { ChevronDown, ScanLine } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { FieldErrors, DesignInputs as Inputs } from "@/lib/designs/form";
+import type { PartShapes } from "@/lib/designs/types";
 
 /** The input groups and their fields (guitar-design: Body, Soundhole, Neck, Bridge, Headstock). */
 export const INPUT_GROUPS = [
@@ -48,7 +53,15 @@ export interface DesignInputsProps {
   onShapeChange: (shape: BodyShapeId) => void;
   /** Opens the trace dialog (sketch-tracing: Trace Action); not offered when read-only. */
   onTrace?: () => void;
+  /** The headstock and bridge shapes (guitar-design: Bridge and Headstock Inputs). */
+  shapes: PartShapes;
+  onHeadstockShapeChange: (shape: Exclude<HeadstockShape, "traced">) => void;
+  onBridgeShapeChange: (shape: BridgeShape) => void;
+  /** Opens the trace dialog for the headstock (sketch-tracing: Tracing a Headstock). */
+  onTraceHeadstock?: () => void;
 }
+
+const WIDE = "sm:col-span-2 lg:col-span-1 xl:col-span-2";
 
 /** The five input groups, each collapsible, with units, ranges and messages. */
 export function DesignInputs({
@@ -59,6 +72,10 @@ export function DesignInputs({
   onChange,
   onShapeChange,
   onTrace,
+  shapes,
+  onHeadstockShapeChange,
+  onBridgeShapeChange,
+  onTraceHeadstock,
 }: DesignInputsProps) {
   const t = useTranslations("designs");
   const format = useFormatter();
@@ -140,7 +157,7 @@ export function DesignInputs({
                 label={t("fields.bodyShape")}
                 value={bodyShape}
                 disabled={readOnly}
-                fieldClassName="sm:col-span-2 lg:col-span-1 xl:col-span-2"
+                fieldClassName={WIDE}
                 onChange={(event) => onShapeChange(event.target.value as BodyShapeId)}
               >
                 {/* "Traced" is listed only while the design is traced (sketch-tracing). */}
@@ -158,16 +175,62 @@ export function DesignInputs({
               <Button
                 type="button"
                 variant="secondary"
-                className="w-fit sm:col-span-2 lg:col-span-1 xl:col-span-2"
+                className={`w-fit ${WIDE}`}
                 onClick={onTrace}
               >
                 <ScanLine aria-hidden="true" className="size-4" />
                 {t("trace.open")}
               </Button>
             ) : null}
+            {group.id === "bridge" ? (
+              <SelectField
+                label={t("fields.bridgeShape")}
+                value={shapes.bridgeShape}
+                disabled={readOnly}
+                fieldClassName={WIDE}
+                onChange={(event) => onBridgeShapeChange(event.target.value as BridgeShape)}
+              >
+                {BRIDGE_SHAPES.map((shape) => (
+                  <option key={shape} value={shape}>
+                    {t(`bridgeShape.${shape}`)}
+                  </option>
+                ))}
+              </SelectField>
+            ) : null}
+            {group.id === "headstock" ? (
+              <SelectField
+                label={t("fields.headstockShape")}
+                value={shapes.headstockShape}
+                disabled={readOnly}
+                fieldClassName={WIDE}
+                onChange={(event) =>
+                  onHeadstockShapeChange(event.target.value as Exclude<HeadstockShape, "traced">)
+                }
+              >
+                {/* "Traced" is listed only while the headstock is traced. */}
+                {HEADSTOCK_SHAPES.filter(
+                  (shape) => shape !== "traced" || shapes.headstockShape === "traced",
+                ).map((shape) => (
+                  <option key={shape} value={shape} disabled={shape === "traced"}>
+                    {t(`headstockShape.${shape}`)}
+                  </option>
+                ))}
+              </SelectField>
+            ) : null}
+            {group.id === "headstock" && onTraceHeadstock && !readOnly ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className={`w-fit ${WIDE}`}
+                onClick={onTraceHeadstock}
+              >
+                <ScanLine aria-hidden="true" className="size-4" />
+                {t("trace.headstock.open")}
+              </Button>
+            ) : null}
             {group.fields.map(field)}
             {group.id === "body" ? (
-              <p className="text-sm text-fg-dim sm:col-span-2 lg:col-span-1 xl:col-span-2">
+              <p className={`text-sm text-fg-dim ${WIDE}`}>
                 {t("hints.positions")} {t("hints.depths")}
               </p>
             ) : null}

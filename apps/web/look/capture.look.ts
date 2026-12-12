@@ -112,3 +112,45 @@ for (const set of WOOD_SETS) {
     }
   });
 }
+
+/** headstocks-bridges: each headstock and bridge shape, in the plan and the 3D view. */
+const SHAPE_SETS = [
+  { file: "shapes-tapered-rectangle", headstock_shape: "tapered", bridge_shape: "rectangle" },
+  { file: "shapes-crowned-pyramid", headstock_shape: "crowned", bridge_shape: "pyramid" },
+  {
+    file: "shapes-traced-belly",
+    headstock_shape: "traced",
+    headstock_outline: [
+      [0.62, 0.01],
+      [0.95, 0.16],
+      [1, 0.55],
+      [0.92, 0.86],
+      [0.55, 0.97],
+      [0, 1],
+    ],
+    bridge_shape: "belly",
+  },
+] as const;
+
+for (const { file, ...shapes } of SHAPE_SETS) {
+  test(`captures ${file}`, async ({ page }) => {
+    await seedAccounts();
+    const design = await fakeSupabase.seedDesign({
+      ownerEmail: LUTHIER.email,
+      name: "OM #1",
+      ...shapes,
+    });
+    await signIn(page, LUTHIER, `/designs/${design.id}`);
+    await page
+      .getByRole("img", { name: /Plan of OM #1/ })
+      .screenshot({ path: `${OUT}/${file}-plan.png` });
+    await page.goto(`/designs/${design.id}?view=3d`);
+    await expect(model(page, "OM #1")).toBeVisible({ timeout: 30_000 });
+    const presets = page.getByRole("group", { name: v.views });
+    for (const preset of ["threeQuarter", "headstock", "bridge"] as const) {
+      await presets.getByRole("button", { name: v.presets[preset], exact: true }).click();
+      await settled(page, "OM #1");
+      await model(page, "OM #1").screenshot({ path: `${OUT}/${file}-${preset}.png` });
+    }
+  });
+}

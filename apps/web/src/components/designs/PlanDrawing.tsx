@@ -113,11 +113,24 @@ export function PlanDrawing({ name, design, warnings, stale, describedBy }: Plan
               y={p.bridge.y}
               width={p.bridge.width}
               height={p.bridge.height}
-              rx={4}
+              rx={p.bridgeCorner}
               className={stroke("bridge", warned("bridge"))}
               vectorEffect="non-scaling-stroke"
               data-part="bridge"
+              data-shape={p.bridgeShape}
             />
+            {p.bridgeLines.map((ridge) => (
+              <line
+                key={ridge.from[0]}
+                x1={ridge.from[0]}
+                y1={ridge.from[1]}
+                x2={ridge.to[0]}
+                y2={ridge.to[1]}
+                className={stroke("bridge", warned("bridge"))}
+                vectorEffect="non-scaling-stroke"
+                data-part="bridge-ridge"
+              />
+            ))}
             <line
               x1={p.saddle.from[0]}
               y1={p.saddle.from[1]}

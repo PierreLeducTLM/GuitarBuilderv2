@@ -17,6 +17,19 @@ describe("plan", () => {
     expect(p.bridge).toEqual(bridgeRect(d));
     expect(p.saddle).toEqual(saddleLine(d));
     expect(p.headstock).toEqual(headstock(d));
+    expect(p.bridgeShape).toBe("belly");
+    expect(p.bridgeCorner).toBe(8);
+    expect(p.bridgeLines).toEqual([]);
+  });
+
+  it("draws the chosen headstock and a pyramid bridge's ridges", () => {
+    const crowned = orchestra({ headstockShape: "crowned", bridgeShape: "pyramid" });
+    const q = plan(crowned);
+    expect(q.headstock).toEqual(headstock(crowned));
+    expect(q.bridgeShape).toBe("pyramid");
+    expect(q.bridgeLines).toHaveLength(2);
+    // The centreline starts at the crown's tip.
+    expect(q.centreline.from[1]).toBeCloseTo(-357.8 - 175, 1);
   });
 
   it("runs the nut across the fretboard's top and the centreline from headstock to tail", () => {

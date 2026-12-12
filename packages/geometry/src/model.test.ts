@@ -318,6 +318,35 @@ describe("Construction of the Model", () => {
     ]);
   });
 
+  it("insets the tuners from the edge of a tapered headstock", () => {
+    const tapered = guitarModel(orchestra({ headstockShape: "tapered" }));
+    for (const t of tapered.headstock.tuners) {
+      const half = 0.86 * 38 + ((38 - 0.86 * 38) * (t.u - 25)) / 150;
+      expect(Math.abs(t.x)).toBeCloseTo(half - MODEL.tunerInset, 10);
+    }
+    expect(tapered.headstock.outline).toHaveLength(6);
+  });
+
+  it("keeps the tuners on the face of a narrow traced headstock", () => {
+    const narrow = guitarModel(
+      orchestra({
+        headstockShape: "traced",
+        headstockOutline: [
+          [0.3, 0.1],
+          [0.3, 0.9],
+          [0, 1],
+        ],
+      }),
+    );
+    for (const t of narrow.headstock.tuners) expect(Math.abs(t.x)).toBeCloseTo(0.3 * 38 * 0.5, 10);
+  });
+
+  it("carries the bridge's shape and corner radius", () => {
+    expect(m.bridge).toMatchObject({ shape: "belly", cornerRadius: 8 });
+    const pyramid = guitarModel(orchestra({ bridgeShape: "pyramid" }));
+    expect(pyramid.bridge).toMatchObject({ shape: "pyramid", cornerRadius: 3, x: -76, width: 152 });
+  });
+
   it("runs six strings from the pins over the saddle and the nut to the posts", () => {
     expect(m.strings).toHaveLength(6);
     expect(m.strings.map((s) => s.wound)).toEqual([true, true, true, true, false, false]);

@@ -164,6 +164,43 @@ describe("guitar meshes", () => {
     expect(wound.max.y).toBeGreaterThan(-model.nut.y);
   });
 
+  it("builds each bridge shape on the same footprint, with its own ends", () => {
+    const H = MODEL.bridgeHeight;
+    const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+    // The height of each shape's top at |x| from the centreline.
+    const profiles = {
+      belly: (x: number) => H * (1 - (1 - MODEL.bridgeWingEnd) * clamp01((x - 38) / 38)),
+      rectangle: () => H,
+      pyramid: (x: number) => H * (1 - (1 - MODEL.bridgePyramidEnd) * clamp01((x - 60) / 16)),
+    } as const;
+    for (const [bridgeShape, profile] of Object.entries(profiles)) {
+      const g = buildGeometries(orchestra({ bridgeShape: bridgeShape as keyof typeof profiles }));
+      const box = new Box3().setFromBufferAttribute(g.bridge.getAttribute("position") as never);
+      expect(box.min.x).toBeCloseTo(-76, 3);
+      expect(box.max.x).toBeCloseTo(76, 3);
+      expect(box.max.z).toBeCloseTo(H, 3);
+      // No vertex rises above the profile, and the top follows it out to the ends.
+      const vs = vertices(g.bridge);
+      for (const v of vs) expect(v.z).toBeLessThanOrEqual(profile(Math.abs(v.x)) + 1e-4);
+      const ends = vs.filter((v) => Math.abs(v.x) > 66 && Math.abs(v.x) < 72);
+      const closest = Math.max(...ends.map((v) => v.z / profile(Math.abs(v.x))));
+      expect(closest).toBeGreaterThan(0.97);
+      disposeGeometries(g);
+    }
+  });
+
+  it("builds the headstock of each shape", () => {
+    for (const headstockShape of ["tapered", "crowned"] as const) {
+      const g = buildGeometries(orchestra({ headstockShape }));
+      const box = new Box3().setFromBufferAttribute(
+        g.headstockFace.getAttribute("position") as never,
+      );
+      expect(box.max.x).toBeCloseTo(38, 1);
+      for (const v of vertices(g.headstockFace)) expect(Number.isFinite(v.z)).toBe(true);
+      disposeGeometries(g);
+    }
+  });
+
   it("follows every built-in steel-string shape", () => {
     for (const shape of ["orchestra", "dreadnought"] as const) {
       const d = { ...newDesignValues("steel_string", shape), curve: BODY_SHAPES[shape].curve };

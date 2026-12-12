@@ -185,6 +185,7 @@ export type Database = {
           back_part_id: string | null;
           binding_part_id: string | null;
           bridge_part_id: string | null;
+          bridge_shape: string;
           fretboard_part_id: string | null;
           neck_part_id: string | null;
           sides_part_id: string | null;
@@ -202,6 +203,8 @@ export type Database = {
           fretboard_width_12_mm: number;
           guitar_type: string;
           headstock_length_mm: number;
+          headstock_outline: Json | null;
+          headstock_shape: string;
           headstock_width_mm: number;
           id: string;
           lower_bout_position_mm: number;
@@ -224,6 +227,7 @@ export type Database = {
           back_part_id?: string | null;
           binding_part_id?: string | null;
           bridge_part_id?: string | null;
+          bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
           sides_part_id?: string | null;
@@ -241,6 +245,8 @@ export type Database = {
           fretboard_width_12_mm: number;
           guitar_type: string;
           headstock_length_mm: number;
+          headstock_outline?: Json | null;
+          headstock_shape?: string;
           headstock_width_mm: number;
           id?: string;
           lower_bout_position_mm: number;
@@ -262,6 +268,7 @@ export type Database = {
           back_part_id?: string | null;
           binding_part_id?: string | null;
           bridge_part_id?: string | null;
+          bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
           sides_part_id?: string | null;
@@ -279,6 +286,8 @@ export type Database = {
           fretboard_width_12_mm?: number;
           guitar_type?: string;
           headstock_length_mm?: number;
+          headstock_outline?: Json | null;
+          headstock_shape?: string;
           headstock_width_mm?: number;
           id?: string;
           lower_bout_position_mm?: number;
@@ -416,6 +425,7 @@ export type Database = {
       build_share_token: { Args: { p_build_id: string }; Returns: string };
       can_follow_story: { Args: { p_topic: string }; Returns: boolean };
       design_curve_is_valid: { Args: { p_curve: Json }; Returns: boolean };
+      headstock_outline_is_valid: { Args: { p_outline: Json }; Returns: boolean };
       get_build_story: { Args: { p_token: string }; Returns: Json };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_own_part_photo_path: { Args: { p_name: string }; Returns: boolean };
