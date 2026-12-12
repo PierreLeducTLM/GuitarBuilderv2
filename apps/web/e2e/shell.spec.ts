@@ -127,11 +127,12 @@ test.describe("navigation", () => {
       en.nav.builds,
       en.nav.tools,
       en.nav.designs,
+      en.nav.parts,
       en.nav.woodPanels,
       en.nav.simulator,
       en.nav.assistant,
     ]);
-    await expect(mainNav(page).locator("svg")).toHaveCount(6);
+    await expect(mainNav(page).locator("svg")).toHaveCount(7);
     await expect(sidebar(page).getByRole("link", { name: LUTHIER.email })).toBeVisible();
     await expect(page.getByRole("contentinfo")).toHaveCount(0);
   });
@@ -267,6 +268,7 @@ test.describe("admin-only sections", () => {
       en.nav.builds,
       en.nav.tools,
       en.nav.designs,
+      en.nav.parts,
       en.nav.woodPanels,
       en.nav.simulator,
       en.nav.assistant,

@@ -1004,5 +1004,140 @@
       "fromNut": "Depuis le sillet (mm)",
       "fromPrevious": "Depuis la frette précédente (mm)"
     }
+  },
+  "parts": {
+    "title": "Pièces ({count})",
+    "titlePlain": "Pièces",
+    "loading": "Chargement des pièces...",
+    "loadingPart": "Chargement de la pièce...",
+    "newPart": "Nouvelle pièce",
+    "empty": "Aucune pièce pour l’instant",
+    "emptyHint": "Ajoutez le bois et la quincaillerie de votre atelier, avec des photos.",
+    "loadFailed": "Échec du chargement des pièces",
+    "filter": {
+      "label": "Catégorie",
+      "all": "Toutes les catégories",
+      "none": "Aucune pièce dans cette catégorie"
+    },
+    "card": {
+      "pieces": "{count, plural, one {# pièce} other {# pièces}}",
+      "noPhoto": "Aucune photo"
+    },
+    "dims": {
+      "all": "{length} × {width} × {thickness} mm",
+      "length": "L {value}",
+      "width": "l {value}",
+      "thickness": "ép. {value}",
+      "partial": "{dims} mm"
+    },
+    "category": {
+      "top": "Table",
+      "back": "Fond",
+      "sides": "Éclisses",
+      "neck": "Manche",
+      "fretboard": "Touche",
+      "bridge": "Chevalet",
+      "binding": "Filets",
+      "tuners": "Mécaniques",
+      "nut": "Sillet de tête",
+      "saddle": "Sillet de chevalet",
+      "pins": "Chevilles de chevalet",
+      "pickguard": "Plaque de protection",
+      "rosette": "Rosace",
+      "strings": "Cordes",
+      "other": "Autre"
+    },
+    "species": {
+      "spruce": "Épicéa",
+      "cedar": "Cèdre",
+      "mahogany": "Acajou",
+      "rosewood": "Palissandre",
+      "maple": "Érable",
+      "koa": "Koa",
+      "walnut": "Noyer",
+      "ebony": "Ébène",
+      "other": "Autre essence"
+    },
+    "create": {
+      "title": "Nouvelle pièce",
+      "nameLabel": "Nom",
+      "namePlaceholder": "Table Sitka",
+      "nameRequired": "Le nom est obligatoire",
+      "categoryLabel": "Catégorie",
+      "categoryPlaceholder": "Choisissez une catégorie",
+      "categoryRequired": "La catégorie est obligatoire",
+      "submit": "Créer la pièce",
+      "submitting": "Création...",
+      "failed": "Échec de la création de la pièce. Veuillez réessayer."
+    },
+    "detail": {
+      "save": "Enregistrer",
+      "saving": "Enregistrement...",
+      "saved": "Pièce enregistrée",
+      "saveFailed": "Échec de l’enregistrement de la pièce. Veuillez réessayer.",
+      "unsaved": "Modifications non enregistrées",
+      "more": "Plus d’actions",
+      "delete": "Supprimer la pièce",
+      "inputs": "Détails de la pièce"
+    },
+    "fields": {
+      "name": "Nom",
+      "category": "Catégorie",
+      "species": "Essence",
+      "speciesNone": "Non renseignée",
+      "length": "Longueur",
+      "width": "Largeur",
+      "widthHint": "Pour deux pièces, la largeur d’une pièce.",
+      "thickness": "Épaisseur",
+      "pieces": "Pièces",
+      "panel": "Panneau de bois",
+      "panelNone": "Aucun",
+      "notes": "Notes",
+      "optional": "Facultatif"
+    },
+    "errors": {
+      "nameRequired": "Le nom est obligatoire",
+      "length": "La longueur doit être comprise entre 1 et 1500",
+      "width": "La largeur doit être comprise entre 1 et 600",
+      "thickness": "L’épaisseur doit être comprise entre 0,1 et 150",
+      "notes": "Les notes doivent faire au plus 2000 caractères"
+    },
+    "panel": {
+      "target": "Épaisseur cible {value} mm",
+      "open": "Ouvrir les panneaux de bois",
+      "none": "Aucun panneau de bois lié.",
+      "noPanels": "Vous n’avez pas encore de panneau de bois."
+    },
+    "photos": {
+      "title": "Photos ({count} sur {max})",
+      "add": "Ajouter des photos",
+      "camera": "Appareil photo",
+      "uploading": "Envoi...",
+      "empty": "Aucune photo pour l’instant",
+      "limit": "Une pièce contient au plus 8 photos",
+      "kind": "Uniquement des images JPEG, PNG ou WebP de 10 Mo au plus",
+      "uploadFailed": "Échec de l’envoi de la photo",
+      "open": "Ouvrir la photo {index}",
+      "alt": "Photo {index} de {name}",
+      "delete": "Supprimer la photo {index}",
+      "deleteTitle": "Supprimer cette photo ?",
+      "deleteMessage": "La photo sera supprimée. Cette action est irréversible.",
+      "deleteConfirm": "Supprimer",
+      "deleteFailed": "Échec de la suppression de la photo",
+      "close": "Fermer la photo"
+    },
+    "deleteDialog": {
+      "title": "Supprimer « {name} » ?",
+      "message": "La pièce et ses photos seront supprimées. Cette action est irréversible.",
+      "confirm": "Supprimer",
+      "deleted": "Pièce supprimée",
+      "failed": "Échec de la suppression de la pièce. Veuillez réessayer."
+    },
+    "discard": {
+      "title": "Abandonner les modifications ?",
+      "message": "Cette pièce a des modifications non enregistrées.",
+      "confirm": "Abandonner",
+      "cancel": "Continuer l’édition"
+    }
   }
 }

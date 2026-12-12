@@ -1,4 +1,4 @@
-import { PART_LIMITS } from "./catalog";
+import { PART_LIMITS } from "./catalog.ts";
 
 // parts-inventory: Private Photo Storage and Part Photo Limits.
 

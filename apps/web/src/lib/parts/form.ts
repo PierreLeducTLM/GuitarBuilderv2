@@ -8,7 +8,7 @@ import {
   PART_LIMITS,
   type PartCategory,
   type Species,
-} from "./catalog";
+} from "./catalog.ts";
 
 /** A stored part (parts-inventory: Persisted Part Attributes). */
 export interface StoredPart {

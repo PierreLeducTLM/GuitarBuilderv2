@@ -35,30 +35,30 @@
 
 ## 4. Fake Supabase server
 
-- [ ] 4.1 Extend `apps/web/e2e/fake-supabase.ts` with `parts` and the `part-photos` bucket (decision 9), seeding and failure switches. Verify the existing end-to-end suite still passes
+- [x] 4.1 Extend `apps/web/e2e/fake-supabase.ts` with `parts` and the `part-photos` bucket (decision 9), seeding and failure switches. Verify the existing end-to-end suite still passes
 
 ## 5. Library
 
-- [ ] 5.1 Build `/parts` with `loading.tsx`, the heading and count, the cards with their cover, the category filter, the empty state, "No parts in this category" and the load failure. Verify component tests for the card content, partial dimensions, the filter, and both themes' contrast. Verify end-to-end tests for the order, the empty state, the failure and an administrator seeing only their own parts
-- [ ] 5.2 Build the "New Part" dialog. Verify end-to-end tests for a creation landing on the part page, the required fields, a double click creating one part, and a refused creation keeping the values
+- [x] 5.1 Build `/parts` with `loading.tsx`, the heading and count, the cards with their cover, the category filter, the empty state, "No parts in this category" and the load failure. Verify component tests for the card content, partial dimensions, the filter, and both themes' contrast. Verify end-to-end tests for the order, the empty state, the failure and an administrator seeing only their own parts
+- [x] 5.2 Build the "New Part" dialog. Verify end-to-end tests for a creation landing on the part page, the required fields, a double click creating one part, and a refused creation keeping the values
 
 ## 6. Part page
 
-- [ ] 6.1 Build `/parts/[id]` with `loading.tsx` and the redirect for a missing or foreign part. Verify end-to-end tests for another user's part and a deleted part
-- [ ] 6.2 Build the inputs, "Save" and the unsaved guard. Verify:
+- [x] 6.1 Build `/parts/[id]` with `loading.tsx` and the redirect for a missing or foreign part. Verify end-to-end tests for another user's part and a deleted part
+- [x] 6.2 Build the inputs, "Save" and the unsaved guard. Verify:
   - component tests for every message, the wood-only inputs and clearing them on a non-wood category;
   - end-to-end tests for saving, a disabled "Save", a refused save keeping the values, and "Keep editing" and "Discard"
-- [ ] 6.3 Build the wood panel picker and summary. Verify an end-to-end test linking a panel, the summary with its target thickness, and the link cleared after the panel is deleted
-- [ ] 6.4 Build the photos: upload, count, limits, gallery, lightbox, confirm and delete, signed links. Verify:
+- [x] 6.3 Build the wood panel picker and summary. Verify an end-to-end test linking a panel, the summary with its target thickness, and the link cleared after the panel is deleted
+- [x] 6.4 Build the photos: upload, count, limits, gallery, lightbox, confirm and delete, signed links. Verify:
   - component tests for the limits and messages;
   - end-to-end tests for adding two photos and seeing them as cover and gallery, an upload failure, a ninth photo refused, a PDF refused, and deleting a photo removing its file
-- [ ] 6.5 Build "Delete Part". Verify end-to-end tests for confirmed deletion removing the files, cancelling, and the failure message
-- [ ] 6.6 Check the phone layout. Verify the parts end-to-end tests pass on the phone viewport, and that no control is hidden behind the bottom tab bar
+- [x] 6.5 Build "Delete Part". Verify end-to-end tests for confirmed deletion removing the files, cancelling, and the failure message
+- [x] 6.6 Check the phone layout. Verify the parts end-to-end tests pass on the phone viewport, and that no control is hidden behind the bottom tab bar
 
 ## 7. Integration
 
-- [ ] 7.1 Update `README.md` (the "Where things are" table, the Tools row of "Navigation and URLs", a "Parts" section with the bucket, the signed links and the orphan cleanup). Verify every path written there exists
-- [ ] 7.2 Run `pnpm check`, `pnpm test:db`, `pnpm build` and `pnpm test:e2e`, and `openspec validate parts-inventory --strict`. Verify all pass
+- [x] 7.1 Update `README.md` (the "Where things are" table, the Tools row of "Navigation and URLs", a "Parts" section with the bucket, the signed links and the orphan cleanup). Verify every path written there exists
+- [x] 7.2 Run `pnpm check`, `pnpm test:db`, `pnpm build` and `pnpm test:e2e`, and `openspec validate parts-inventory --strict`. Verify all pass
 
 ## Workflow follow-up
 
