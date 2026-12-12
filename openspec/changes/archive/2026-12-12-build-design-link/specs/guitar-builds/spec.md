@@ -10,17 +10,17 @@ The system SHALL show on the Overview tab a "Construction" section with the buil
 - **AND** the Design section and then the acoustic analysis tools are shown below the construction section
 
 ### Requirement: Persisted Build Attributes
-The system SHALL store these attributes for each build:
+Each build SHALL store:
 - identifier: a system-generated UUID;
-- owner: a reference to a user; required;
+- owner: a user; required;
 - name: text; required;
 - guitar type: classical, steel-string or not set (only for migrated builds);
 - BOBO neck: a boolean; required;
 - design: one of the owner's designs; optional;
-- sequence state: a structured document (`build-sequence`); absent means no step started;
+- sequence state: a structured document (`build-sequence`); absent: no step started;
 - share token: a UUID; optional;
 - share-enabled flag: a boolean; default false;
-- created-at and updated-at: timestamps with time zone.
+- created-at, updated-at: timestamps with time zone.
 
 #### Scenario: Stored attributes after creation
 - **WHEN** a build named "Build #7" is created
