@@ -118,6 +118,12 @@ pnpm --filter @gb/web look
 
 It also saves an Orchestra in each set of chosen species (see below); `docs/design/design-woods/` holds a contact sheet of them.
 
+### Tracing a sketch
+
+"Trace from photo" in the Body group (`sketch-tracing`) turns a photo of a drawing into the design's body shape: a small sketch, a full-size template, a half outline or a tracing of a real guitar. The user marks the neck end and the tail end of the body on the photo and gives the body length, which sets the scale. A fixed algorithm, not AI, traces the ink line through the marks and fits it to the designer's outline model. `traceSketch` and `fitOutline` in `@gb/geometry` give three widths, three positions and eight curve constants. The dialog shows the traced line and the fitted outline over the photo, the values, and the largest gap between them. "Use this outline" sets the shape to "Traced" (`body_shape = 'traced'`, migration `supabase/migrations/20261216120000_traced_shape.sql`) as an unsaved change; the soundhole, depths, neck, bridge, headstock and woods are kept.
+
+The photo is read in the browser (`apps/web/src/lib/designs/trace/photo.ts`), scaled to at most 1200 px and turned grey; it is never uploaded or stored. The tracer's accuracy is tested on drawn sketches of the three built-in shapes, a half outline, a thick line, a broken line, a dark table edge and an upside-down photo (`packages/geometry/src/trace.test.ts`, drawn with `src/test-support/sketch.ts`); the end-to-end tests upload such a drawing (`apps/web/e2e/sketch-tracing.spec.ts`).
+
 ### Woods
 
 The "Woods" group below the designer's inputs (`design-woods`) puts the owner's own parts on the design, one per wood slot: Top, Back, Sides, Neck, Fretboard, Bridge and Binding, the wood categories of Parts. An empty slot is the default wood. Under each choice the designer shows the size a part must at least have for the design (`woodNeed` in `@gb/geometry`, from the body length, the lower bout width, the side length, the depth at the tail, the headstock and the fretboard) and whether the part's measured length, width and thickness reach it (`checkFit`). The 3D view shows the chosen species, bookmatched for a two-piece top or back. Choices are saved with "Save", count as unsaved changes and are copied by "Duplicate"; administrators viewing someone else's design see no Woods group, and the page loads no parts for them.

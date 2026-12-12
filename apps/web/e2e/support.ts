@@ -246,7 +246,7 @@ export interface SeedDesign extends Record<string, unknown> {
   ownerEmail: string;
   name: string;
   guitar_type?: "classical" | "steel_string";
-  body_shape?: "classical" | "orchestra" | "dreadnought";
+  body_shape?: "classical" | "orchestra" | "dreadnought" | "traced";
   created_at?: string;
   updated_at?: string;
   id?: string;
@@ -257,7 +257,7 @@ export interface StoredDesign extends Record<string, unknown> {
   owner_id: string;
   name: string;
   guitar_type: "classical" | "steel_string";
-  body_shape: "classical" | "orchestra" | "dreadnought";
+  body_shape: "classical" | "orchestra" | "dreadnought" | "traced";
   created_at: string;
   updated_at: string;
 }

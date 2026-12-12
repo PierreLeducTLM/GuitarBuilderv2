@@ -11,9 +11,9 @@
 - [x] 3.1 Add the "Traced" shape to the app: the shape type, the row check, the library card, the bar and the "Body shape" select (listed only for a traced design), in English and French. Verify component tests for the select, leaving a traced shape, and the card
 - [x] 3.2 Add the photo loader (file to grey image, long side at most 1200 px) and the "Trace a Sketch" dialog: choosing, marking with pointer and keys, the body length, tracing, the result over the photo, the warning and the failures. Verify component tests for every scenario of "Choosing a Photo", "Marking the Ends", "Trace Result", "Trace Failures" and "Tracing Localization", with the loader and the tracer replaced by test doubles where a canvas is needed
 - [x] 3.3 Wire "Trace from photo" into the Body group and "Use this outline" into the designer as an unsaved change. Verify component tests for "Trace Action" and "Using a Trace"
-- [ ] 3.4 Let the fake Supabase server accept the traced shape. Write end-to-end tests with a drawn sketch: trace, use and save, a failure, cancel, the administrator view, French, and the phone layout; and check that no request carries the photo
+- [x] 3.4 Let the fake Supabase server accept the traced shape. Write end-to-end tests with a drawn sketch: trace, use and save, a failure, cancel, the administrator view, French, and the phone layout; and check that no request carries the photo
 
 ## 4. Integration
 
-- [ ] 4.1 Update `README.md` (the Designs section: tracing a sketch)
-- [ ] 4.2 Run `pnpm check`, `pnpm test:db`, `pnpm build`, `pnpm test:e2e` and `openspec validate sketch-tracing --strict`. Verify all pass
+- [x] 4.1 Update `README.md` (the Designs section: tracing a sketch)
+- [x] 4.2 Run `pnpm check`, `pnpm test:db`, `pnpm build`, `pnpm test:e2e` and `openspec validate sketch-tracing --strict`. Verify all pass
