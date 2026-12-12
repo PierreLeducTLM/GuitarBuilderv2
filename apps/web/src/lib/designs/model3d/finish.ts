@@ -92,7 +92,7 @@ export function withAlpha(hex: string, alpha: number): string {
 }
 
 /** Deterministic pseudo-random numbers (mulberry32), so the grain is the same every time. */
-function random(seed: number) {
+export function random(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -103,7 +103,7 @@ function random(seed: number) {
   };
 }
 
-interface GrainLines {
+export interface GrainLines {
   color: string;
   count: number;
   minWidth: number;
@@ -111,10 +111,10 @@ interface GrainLines {
   alpha: number;
 }
 
-type Draw = (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
+export type Draw = (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
 
 /** Grain running along the board's length, mirrored for a bookmatched pair. */
-function grain(
+export function grain(
   wood: WoodFinish,
   lines: GrainLines[],
   options: { bookmatch: boolean; wave: number; seed: number },
@@ -150,7 +150,7 @@ function grain(
   };
 }
 
-function mirror(ctx: CanvasRenderingContext2D, width: number, height: number) {
+export function mirror(ctx: CanvasRenderingContext2D, width: number, height: number) {
   const half = width / 2;
   ctx.save();
   ctx.translate(width, 0);

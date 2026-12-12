@@ -9,13 +9,22 @@ import { createFinish, type Finish } from "@/lib/designs/model3d/finish";
 import { createStage, type Stage } from "@/lib/designs/model3d/stage";
 import { supportsWebGL } from "@/lib/designs/model3d/support";
 import { DEFAULT_VIEW, VIEW_PRESETS, type ViewPreset } from "@/lib/designs/model3d/views";
+import {
+  createWoodMaterials,
+  type WoodChoices,
+  type WoodMaterials,
+} from "@/lib/designs/model3d/woods";
 import { ModelMessage, STAGE_CLASSES } from "./ModelMessage";
 
 export interface ModelViewerProps {
   name: string;
   design: Design;
+  /** The woods chosen for the design's slots (design-woods). */
+  woods?: WoodChoices;
   describedBy: string;
 }
+
+const NO_WOODS: WoodChoices = {};
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -33,13 +42,15 @@ const reducedMotion = () =>
  * finish, rebuilds the guitar on every valid design with the camera kept, and renders
  * on demand. Loaded with `React.lazy` only when the 3D view is chosen.
  */
-export function ModelViewer({ name, design, describedBy }: ModelViewerProps) {
+export function ModelViewer({ name, design, woods = NO_WOODS, describedBy }: ModelViewerProps) {
   const t = useTranslations("designs.view3d");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage | null>(null);
   const designRef = useRef(design);
   designRef.current = design;
+  const woodsRef = useRef(woods);
+  woodsRef.current = woods;
   /** The design the stage last built, so a render with the same design builds nothing. */
   const builtRef = useRef<Design | null>(null);
   const [supported] = useState(supportsWebGL);
@@ -54,16 +65,24 @@ export function ModelViewer({ name, design, describedBy }: ModelViewerProps) {
     const canvas = canvasRef.current;
     if (!supported || !canvas) return;
     let finish: Finish | null = null;
+    let woodMaterials: WoodMaterials | null = null;
     let stage: Stage | null = null;
     try {
       finish = createFinish();
-      stage = createStage(canvas, { finish, reducedMotion: reducedMotion() });
+      woodMaterials = createWoodMaterials();
+      stage = createStage(canvas, {
+        finish,
+        woods: woodMaterials,
+        reducedMotion: reducedMotion(),
+      });
     } catch {
       finish?.dispose();
+      woodMaterials?.dispose();
       setLost(true);
       return;
     }
     stageRef.current = stage;
+    stage.setWoods(woodsRef.current);
     stage.setDesign(designRef.current);
     builtRef.current = designRef.current;
     stage.setReflection(reflectionRef.current);
@@ -96,6 +115,7 @@ export function ModelViewer({ name, design, describedBy }: ModelViewerProps) {
       stage?.controls.removeEventListener("start", leavePreset);
       stage?.dispose();
       finish?.dispose();
+      woodMaterials?.dispose();
       stageRef.current = null;
       builtRef.current = null;
     };
@@ -107,6 +127,11 @@ export function ModelViewer({ name, design, describedBy }: ModelViewerProps) {
     stageRef.current.setDesign(design);
     builtRef.current = design;
   }, [design]);
+
+  // A changed choice of woods repaints the model; the geometry and the camera stay.
+  useEffect(() => {
+    stageRef.current?.setWoods(woods);
+  }, [woods]);
 
   if (!supported) return <ModelMessage messageKey="unavailable" />;
 

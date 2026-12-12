@@ -16,7 +16,17 @@ export interface WoodFinish {
   readonly grain: readonly string[];
 }
 
-export const woodNames = ["spruce", "rosewood", "mahogany", "ebony"] as const;
+/** The four woods of the default finish, then the species a design can choose (design-woods). */
+export const woodNames = [
+  "spruce",
+  "rosewood",
+  "mahogany",
+  "ebony",
+  "cedar",
+  "maple",
+  "koa",
+  "walnut",
+] as const;
 export type WoodName = (typeof woodNames)[number];
 
 export const solidNames = [
@@ -59,6 +69,14 @@ export const finish: FinishTokens = {
     rosewood: { base: ["#4B2014", "#5E2A19"], grain: ["#1C0905", "#8A4426", "#2A0F08"] },
     mahogany: { base: ["#7A3A1E", "#8D4727"], grain: ["#4A1E0C", "#A85A32"] },
     ebony: { base: ["#17120F", "#1D1612"], grain: ["#2C231D", "#0A0807"] },
+    // Western red cedar: warm honey brown with darker, wider rings.
+    cedar: { base: ["#B5734A", "#C4865A"], grain: ["#7A4226", "#DDA676"] },
+    // Hard maple: pale cream with a faint flame.
+    maple: { base: ["#E4D0AA", "#EEDDBC"], grain: ["#C0A276", "#FAF1DE"] },
+    // Koa: golden brown with dark curl.
+    koa: { base: ["#9C5E2A", "#B47439"], grain: ["#5A3014", "#D49752"] },
+    // Black walnut: chocolate brown with grey-brown streaks.
+    walnut: { base: ["#4C3423", "#5B402E"], grain: ["#2C1C11", "#7A5A40"] },
   },
   solid: {
     bone: "#F2EAD8",

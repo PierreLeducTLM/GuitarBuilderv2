@@ -24,7 +24,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { type Finish, linearColor, PART_MATERIAL, partMaterial } from "./finish";
+import { type Finish, linearColor, PART_MATERIAL } from "./finish";
 import {
   BODY_PARTS,
   buildGeometries,
@@ -34,6 +34,7 @@ import {
   type PartName,
 } from "./geometry";
 import { presetCamera, type ViewPreset } from "./views";
+import { slotOf, slotWood, type WoodChoices, type WoodMaterials } from "./woods";
 
 /**
  * The 3D stage: renderer, studio lighting, camera and controls, and the guitar group
@@ -100,6 +101,8 @@ export interface StageOptions {
   reducedMotion: boolean;
   /** The striped environment for the reflection lines, drawn by the finish. */
   finish: Finish;
+  /** The species materials of chosen woods (design-woods); without it, the default finish. */
+  woods?: WoodMaterials;
 }
 
 export interface Stage {
@@ -109,6 +112,8 @@ export interface Stage {
   /** Rebuilds the guitar for a design; the camera stays where it is. */
   setDesign(design: Design): void;
   setReflection(on: boolean): void;
+  /** Shows the chosen woods; the geometry and the camera stay. */
+  setWoods(choices: WoodChoices): void;
   setView(preset: ViewPreset, instant?: boolean): void;
   resize(width: number, height: number): void;
   /** Turns the camera around the target by whole key steps. */
@@ -159,8 +164,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
 
   let guitar: Group | null = null;
   let geometries: GuitarGeometries | null = null;
-  let bodyMeshes: Mesh[] = [];
+  let meshes: Mesh[] = [];
   let reflection = false;
+  let woods: WoodChoices = {};
   let design: Design | null = null;
   let tween: { from: [Vector3, Vector3]; to: [Vector3, Vector3]; start: number } | null = null;
   let frame = 0;
@@ -192,32 +198,41 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
   }
   controls.addEventListener("change", requestRender);
 
-  function applyReflection() {
-    for (const m of bodyMeshes)
-      m.material = partMaterial(options.finish, m.name as PartName, reflection);
+  /** The material of a mesh: the mirror, a chosen wood or the default finish. */
+  function materialOf(name: PartName) {
+    // While the reflection lines are on, the body is a mirror whatever its wood.
+    if (reflection && BODY_PARTS.includes(name)) return options.finish.mirror;
+    const slot = slotOf(name);
+    const wood = slot ? slotWood(slot, woods[slot]) : null;
+    if (!slot || !wood || !options.woods) return options.finish.materials[PART_MATERIAL[name]];
+    return options.woods.material(slot, wood, woods[slot]?.pieces ?? 1);
+  }
+
+  function applyMaterials() {
+    for (const m of meshes) m.material = materialOf(m.name as PartName);
+    requestRender();
   }
 
   function setDesign(next: Design) {
     design = next;
     const built = buildGeometries(next);
     const group = new Group();
-    const body: Mesh[] = [];
+    const made: Mesh[] = [];
     for (const name of PART_NAMES) {
       const mesh = new Mesh(built[name], options.finish.materials[PART_MATERIAL[name]]);
       mesh.name = name;
       mesh.castShadow = name !== "interior";
       mesh.receiveShadow = true;
       group.add(mesh);
-      if (BODY_PARTS.includes(name)) body.push(mesh);
+      made.push(mesh);
     }
     if (guitar) scene.remove(guitar);
     if (geometries) disposeGeometries(geometries);
     guitar = group;
     geometries = built;
-    bodyMeshes = body;
+    meshes = made;
     scene.add(group);
-    applyReflection();
-    requestRender();
+    applyMaterials();
   }
 
   function setView(preset: ViewPreset, instant = false) {
@@ -264,9 +279,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     camera,
     controls,
     setDesign,
+    setWoods(choices) {
+      woods = choices;
+      applyMaterials();
+    },
     setReflection(on) {
       reflection = on;
-      applyReflection();
+      applyMaterials();
       requestRender();
     },
     setView,

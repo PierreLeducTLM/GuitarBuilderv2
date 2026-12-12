@@ -9,8 +9,8 @@
 
 ## 3. Finish
 
-- [ ] 3.1 Add the cedar, maple, koa and walnut wood tokens to `@gb/ui`. Verify the finish token tests list them
-- [ ] 3.2 Add `model3d/woods.ts`: species to finish, slot to meshes, and the cached materials per slot, species and pieces; add `setWoods` to the stage and a `woods` prop to the viewer. Verify unit tests for the mapping, for a default choice that keeps the default material, for bookmatching per pieces, and for the cache
+- [x] 3.1 Add the cedar, maple, koa and walnut wood tokens to `@gb/ui`. Verify the finish token tests list them
+- [x] 3.2 Add `model3d/woods.ts`: species to finish, slot to meshes, and the cached materials per slot, species and pieces; add `setWoods` to the stage and a `woods` prop to the viewer. Verify unit tests for the mapping, for a default choice that keeps the default material, for bookmatching per pieces, and for the cache
 
 ## 4. Designer
 
