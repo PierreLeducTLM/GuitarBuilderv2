@@ -40,7 +40,8 @@ async function expectPainted(page: Page) {
         const corner = pixels.at(4, 4);
         return centre.slice(0, 3).reduce((sum, c, i) => sum + Math.abs(c - (corner[i] ?? 0)), 0);
       },
-      { timeout: 15_000 },
+      // CI's software WebGL (SwiftShader) can take well over 15 s for the first frame.
+      { timeout: 45_000 },
     )
     .toBeGreaterThan(30);
 }
@@ -48,6 +49,9 @@ async function expectPainted(page: Page) {
 async function screenshotOfModel(page: Page) {
   return (await model(page).screenshot()).toString("base64");
 }
+
+// Drawing on the CPU is slow on shared CI runners: give these tests room.
+test.describe.configure({ timeout: 90_000 });
 
 test.beforeEach(async () => {
   await seedAccounts();

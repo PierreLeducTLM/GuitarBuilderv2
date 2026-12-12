@@ -715,7 +715,10 @@ test.describe("administrator", () => {
     await expect(field(page, "bodyLength")).toHaveAttribute("readonly", "");
     await expect(select(page, "bodyShape")).toBeDisabled();
     await expect(saveButton(page)).toHaveCount(0);
-    await expect(moreActions(page)).toHaveCount(0);
+    // The only action of a read-only designer is printing (design-outputs).
+    await moreActions(page).click();
+    await expect(page.getByRole("menuitem")).toHaveText([d.detail.print]);
+    await page.keyboard.press("Escape");
 
     const update = await fakeSupabase.rest(ADMIN, "PATCH", `guitar_designs?id=eq.${design.id}`, {
       waist_width_mm: 240,

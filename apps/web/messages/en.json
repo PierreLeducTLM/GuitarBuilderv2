@@ -886,7 +886,8 @@
       "rename": "Rename",
       "duplicate": "Duplicate",
       "delete": "Delete Design",
-      "inputs": "Inputs"
+      "inputs": "Inputs",
+      "print": "Print and templates"
     },
     "groups": {
       "body": "Body",
@@ -1104,6 +1105,56 @@
           "tooShort": "The marks are too close together.",
           "incomplete": "The outline was not found on enough of the headstock. Use a sharper photo with the whole headstock in view."
         }
+      }
+    },
+    "print": {
+      "title": "Print and templates",
+      "pageTitle": "{name}: print and templates",
+      "print": "Print",
+      "options": "Print options",
+      "paper": "Paper",
+      "papers": {
+        "a4": "A4",
+        "letter": "Letter"
+      },
+      "outputs": "Print",
+      "fretTable": "Fret table",
+      "bodyTemplate": "Body template",
+      "neckTemplate": "Neck and headstock template",
+      "bodyHalf": "Body template",
+      "whole": "Whole",
+      "half": "Half",
+      "instructions": "Print at 100 % (Actual size), not Fit to page. Check the 100 mm bar with a ruler before cutting.",
+      "pages": "{count, plural, one {# page} other {# pages}} ({columns} × {rows})",
+      "orientation": {
+        "portrait": "portrait",
+        "landscape": "landscape"
+      },
+      "summary": "{pages}, {paper} {orientation}",
+      "download": "Download SVG",
+      "preview": "{title} of {name}, full size {width} × {height} mm",
+      "sheet": {
+        "label": "Page {page} of {total} · {title} · {name}",
+        "paper": "Paper: {paper} {orientation}",
+        "map": "Page map",
+        "calibration": "100 mm",
+        "calibrationHint": "This bar must measure exactly 100 mm.",
+        "assembly": "Lay each page over its neighbours, matching the registration crosses in the overlaps, then tape them together."
+      },
+      "values": {
+        "title": "Neck values",
+        "compensation": "Saddle compensation (treble / bass)",
+        "mm": "{value} mm",
+        "pair": "{treble} / {bass} mm"
+      },
+      "labels": {
+        "upperBoutWidth": "Upper bout {value} mm",
+        "waistWidth": "Waist {value} mm",
+        "lowerBoutWidth": "Lower bout {value} mm",
+        "centreline": "Centreline",
+        "flip": "Centreline: flip here",
+        "body": "Body",
+        "saddle": "Saddle"
       }
     }
   },

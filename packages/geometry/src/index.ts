@@ -84,6 +84,26 @@ export {
   type TypeField,
 } from "./shapes.ts";
 export {
+  type BodyTemplate,
+  type Box,
+  bodyTemplate,
+  CALIBRATION_LENGTH,
+  columnLetter,
+  markOnTile,
+  type NeckTemplate,
+  neckTemplate,
+  PAPER_SIZES,
+  PAPERS,
+  type Paper,
+  SHEET_MARGIN,
+  type Station,
+  TEMPLATE_PAD,
+  TILE_OVERLAP,
+  type Tile,
+  type Tiling,
+  tileSheets,
+} from "./templates.ts";
+export {
   fitOutline,
   type GrayImage,
   type HeadstockTrace,

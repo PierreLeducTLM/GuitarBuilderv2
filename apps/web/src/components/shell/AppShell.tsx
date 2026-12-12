@@ -27,7 +27,7 @@ export function AppShell({ email, role, recentBuilds, children }: AppShellProps)
 
   return (
     <NavigationGuardProvider>
-      <div className="min-h-dvh bg-ground">
+      <div className="min-h-dvh bg-ground print:min-h-0 print:bg-transparent">
         <AuthListener />
         <a
           href="#main"
@@ -38,7 +38,7 @@ export function AppShell({ email, role, recentBuilds, children }: AppShellProps)
         <Sidebar pathname={pathname} userRole={role} email={email} recentBuilds={recentBuilds} />
         <main
           id="main"
-          className="mx-auto w-full max-w-6xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pr-8 lg:pb-12 lg:pl-72"
+          className="mx-auto w-full max-w-6xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pr-8 lg:pb-12 lg:pl-72 print:m-0 print:max-w-none print:p-0!"
         >
           {children}
         </main>

@@ -96,8 +96,11 @@ export function classifyPath(pathname: string): RouteKind {
 const BUILD_PATH =
   /^\/builds(\/[^/]+(\/map(\/[a-z-]{1,40})?|\/overview|\/steps\/[A-Za-z0-9]{1,64})?)?$/;
 
-/** `/designs` and one design (guitar-design: Designs Library Access, Designer Page). */
-const DESIGN_PATH = /^\/designs(\/[^/]+)?$/;
+/**
+ * `/designs`, one design and its print page (guitar-design: Designs Library Access,
+ * Designer Page; design-outputs: Print Page).
+ */
+const DESIGN_PATH = /^\/designs(\/[^/]+(\/print)?)?$/;
 
 /** `/parts` and one part (parts-inventory: Parts Library Access, Part Page). */
 const PART_PATH = /^\/parts(\/[^/]+)?$/;

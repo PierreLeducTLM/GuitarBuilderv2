@@ -8,7 +8,8 @@ function declarations(tokens: ThemeTokens, indent: string): string {
 
 /**
  * Renders the themes as CSS custom properties. `data-theme` on `<html>` is set before
- * first paint by the app; without it (no JavaScript) the OS preference decides.
+ * first paint by the app; without it (no JavaScript) the OS preference decides. Paper is
+ * white whatever the theme: printing always uses the light theme.
  */
 export function renderTokensCss(): string {
   return `/* Generated from src/tokens/themes.ts by scripts/build-tokens.ts. Do not edit. */
@@ -26,6 +27,14 @@ ${declarations(themes.light, "  ")}
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
+    color-scheme: light;
+${declarations(themes.light, "    ")}
+  }
+}
+
+@media print {
+  :root,
+  :root[data-theme] {
     color-scheme: light;
 ${declarations(themes.light, "    ")}
   }

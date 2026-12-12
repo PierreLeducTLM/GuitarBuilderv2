@@ -886,7 +886,8 @@
       "rename": "Renommer",
       "duplicate": "Dupliquer",
       "delete": "Supprimer le modèle",
-      "inputs": "Saisies"
+      "inputs": "Saisies",
+      "print": "Impression et gabarits"
     },
     "groups": {
       "body": "Caisse",
@@ -1104,6 +1105,56 @@
           "tooShort": "Les repères sont trop proches.",
           "incomplete": "Le contour n'a pas été trouvé sur une assez grande partie de la tête. Utilisez une photo plus nette, avec toute la tête visible."
         }
+      }
+    },
+    "print": {
+      "title": "Impression et gabarits",
+      "pageTitle": "{name} : impression et gabarits",
+      "print": "Imprimer",
+      "options": "Options d’impression",
+      "paper": "Papier",
+      "papers": {
+        "a4": "A4",
+        "letter": "Lettre"
+      },
+      "outputs": "Imprimer",
+      "fretTable": "Table des frettes",
+      "bodyTemplate": "Gabarit de caisse",
+      "neckTemplate": "Gabarit de manche et de tête",
+      "bodyHalf": "Gabarit de caisse",
+      "whole": "Entier",
+      "half": "Moitié",
+      "instructions": "Imprimez à 100 % (taille réelle), sans ajuster à la page. Vérifiez la barre de 100 mm avec une règle avant de découper.",
+      "pages": "{count, plural, one {# page} other {# pages}} ({columns} × {rows})",
+      "orientation": {
+        "portrait": "portrait",
+        "landscape": "paysage"
+      },
+      "summary": "{pages}, {paper} {orientation}",
+      "download": "Télécharger le SVG",
+      "preview": "{title} de {name}, taille réelle {width} × {height} mm",
+      "sheet": {
+        "label": "Page {page} sur {total} · {title} · {name}",
+        "paper": "Papier : {paper} {orientation}",
+        "map": "Plan des pages",
+        "calibration": "100 mm",
+        "calibrationHint": "Cette barre doit mesurer exactement 100 mm.",
+        "assembly": "Posez chaque page sur ses voisines en faisant coïncider les croix de repérage dans les chevauchements, puis assemblez-les avec du ruban adhésif."
+      },
+      "values": {
+        "title": "Valeurs du manche",
+        "compensation": "Compensation du sillet de chevalet (aigus / graves)",
+        "mm": "{value} mm",
+        "pair": "{treble} / {bass} mm"
+      },
+      "labels": {
+        "upperBoutWidth": "Épaules {value} mm",
+        "waistWidth": "Taille {value} mm",
+        "lowerBoutWidth": "Hanches {value} mm",
+        "centreline": "Axe central",
+        "flip": "Axe central : retourner ici",
+        "body": "Caisse",
+        "saddle": "Sillet"
       }
     }
   },
