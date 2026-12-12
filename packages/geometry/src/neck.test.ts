@@ -1,16 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  bridgeCornerRadius,
+  bridgeLines,
   bridgeRect,
+  bridgeShapeOf,
   fretboard,
   fretboardWidthAt,
   fretDistance,
   headstock,
+  headstockHalfWidth,
+  headstockOutlineIsValid,
+  headstockShapeOf,
   nutPosition,
   saddleLine,
   scaleLinePosition,
 } from "./neck.ts";
 import { roundHalfAway } from "./readouts.ts";
 import { classical, orchestra } from "./test-support/designs.ts";
+import type { Point } from "./types.ts";
 
 const r1 = (v: number) => roundHalfAway(v, 1);
 const r2 = (v: number) => roundHalfAway(v, 2);
@@ -126,5 +133,142 @@ describe("Generic Bridge and Headstock", () => {
       [38, nut - 25],
       [22.25, nut],
     ]);
+  });
+});
+
+describe("Headstock Shapes", () => {
+  /** A traced outline: flaring to the full width, then narrowing to a point at the tip. */
+  const traced: readonly Point[] = [
+    [0.7, 0.05],
+    [1, 0.2],
+    [0.8, 0.9],
+    [0, 1],
+  ];
+
+  it("is a paddle when no shape is set", () => {
+    expect(headstockShapeOf(orchestra())).toBe("paddle");
+    expect(headstock(orchestra({ headstockShape: "paddle" }))).toEqual(headstock(orchestra()));
+  });
+
+  it("tapers from 86 % of the width after the flare to the full width at the end", () => {
+    const d = orchestra({ headstockShape: "tapered" });
+    const nut = nutPosition(d);
+    const outline = headstock(d);
+    expect(outline[0]).toEqual([-22.25, nut]);
+    expect(outline[1]?.[0]).toBeCloseTo(-32.68, 10);
+    expect(outline[1]?.[1]).toBe(nut - 25);
+    expect(outline[2]).toEqual([-38, nut - 175]);
+    expect(outline[3]).toEqual([38, nut - 175]);
+    expect(outline).toHaveLength(6);
+    expect(headstockHalfWidth(d, 100)).toBeCloseTo(32.68 + ((38 - 32.68) * 75) / 150, 10);
+  });
+
+  it("never tapers narrower than the nut", () => {
+    const d = orchestra({ headstockShape: "tapered", nutWidth: 52, headstockWidth: 56 });
+    expect(headstock(d)[1]?.[0]).toBe(-26);
+  });
+
+  it("crowns the end: corners 10 mm short of the length and an arc to the centre", () => {
+    const d = orchestra({ headstockShape: "crowned" });
+    const nut = nutPosition(d);
+    const outline = headstock(d);
+    expect(outline[2]).toEqual([-38, nut - 165]);
+    const tip = outline.find((p) => p[0] === 0);
+    expect(tip?.[1]).toBeCloseTo(nut - 175, 10);
+    expect(outline.filter((p) => p[0] === 0)).toHaveLength(1);
+    // Every arc point is on the circle through the corners and the tip.
+    const radius = (38 * 38 + 100) / 20;
+    for (const [x, y] of outline.slice(3, -3)) {
+      expect(Math.hypot(x, y - (nut - 175 + radius))).toBeCloseTo(radius, 6);
+    }
+    // Symmetric.
+    const xs = outline.map((p) => p[0]);
+    expect(xs.map((x) => 0 - x).reverse()).toEqual(xs.map((x) => x + 0));
+  });
+
+  it("follows a traced outline, scaled by the headstock width and length", () => {
+    const d = orchestra({ headstockShape: "traced", headstockOutline: traced });
+    const nut = nutPosition(d);
+    expect(headstock(d)).toEqual([
+      [-22.25, nut],
+      [-0.7 * 38, nut - 8.75],
+      [-38, nut - 35],
+      [-0.8 * 38, nut - 157.5],
+      [0, nut - 175],
+      [0.8 * 38, nut - 157.5],
+      [38, nut - 35],
+      [0.7 * 38, nut - 8.75],
+      [22.25, nut],
+    ]);
+    expect(headstockHalfWidth(d, 35)).toBeCloseTo(38, 10);
+    expect(headstockHalfWidth(d, 166.25)).toBeCloseTo(0.4 * 38, 10);
+  });
+
+  it("keeps both tip points of an outline that does not end on the centreline", () => {
+    const d = orchestra({
+      headstockShape: "traced",
+      headstockOutline: [
+        [1, 0.1],
+        [1, 1],
+        [0.5, 1],
+      ],
+    });
+    expect(headstock(d)).toHaveLength(8);
+  });
+
+  it("falls back to the paddle when a traced shape has no valid outline", () => {
+    expect(headstockShapeOf({ headstockShape: "traced", headstockOutline: null })).toBe("paddle");
+    expect(headstockShapeOf({ headstockShape: "traced", headstockOutline: [[0.5, 1]] })).toBe(
+      "paddle",
+    );
+  });
+
+  it("accepts outlines of 2 to 64 points with coordinates from 0 to 1", () => {
+    expect(headstockOutlineIsValid(traced)).toBe(true);
+    expect(headstockOutlineIsValid(traced.slice(0, 1))).toBe(false);
+    expect(headstockOutlineIsValid(Array.from({ length: 65 }, () => [0.5, 0.5]))).toBe(false);
+    expect(headstockOutlineIsValid([...traced, [1.01, 1]])).toBe(false);
+    expect(headstockOutlineIsValid([...traced, [-0.01, 1]])).toBe(false);
+    expect(headstockOutlineIsValid([...traced, [Number.NaN, 1]])).toBe(false);
+    expect(headstockOutlineIsValid([...traced, [1]])).toBe(false);
+    expect(headstockOutlineIsValid("1,2")).toBe(false);
+  });
+
+  it("gives the paddle's half width along its length, and 0 beyond it", () => {
+    const d = orchestra();
+    expect(headstockHalfWidth(d, 0)).toBe(22.25);
+    expect(headstockHalfWidth(d, 12.5)).toBeCloseTo((22.25 + 38) / 2, 10);
+    expect(headstockHalfWidth(d, 100)).toBe(38);
+    expect(headstockHalfWidth(d, 176)).toBe(0);
+  });
+});
+
+describe("Bridge Shapes", () => {
+  it("is a belly bridge on steel strings and a rectangle on a classical by default", () => {
+    expect(bridgeShapeOf(orchestra())).toBe("belly");
+    expect(bridgeShapeOf(classical())).toBe("rectangle");
+    expect(bridgeShapeOf(classical({ bridgeShape: "pyramid" }))).toBe("pyramid");
+  });
+
+  it("keeps the footprint whatever the shape", () => {
+    for (const bridgeShape of ["belly", "rectangle", "pyramid"] as const) {
+      expect(bridgeRect(orchestra({ bridgeShape }))).toEqual(bridgeRect(orchestra()));
+    }
+  });
+
+  it("rounds a belly bridge's corners by 8 mm and the others by 3", () => {
+    expect(bridgeCornerRadius(orchestra())).toBe(8);
+    expect(bridgeCornerRadius(orchestra({ bridgeShape: "rectangle" }))).toBe(3);
+    expect(bridgeCornerRadius(orchestra({ bridgeShape: "pyramid" }))).toBe(3);
+  });
+
+  it("draws a pyramid bridge's ridges 16 mm from each end", () => {
+    const d = orchestra({ bridgeShape: "pyramid" });
+    const b = bridgeRect(d);
+    expect(bridgeLines(d)).toEqual([
+      { from: [-60, b.y], to: [-60, b.y + b.height] },
+      { from: [60, b.y], to: [60, b.y + b.height] },
+    ]);
+    expect(bridgeLines(orchestra())).toEqual([]);
   });
 });

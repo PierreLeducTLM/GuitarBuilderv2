@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  type HeadstockTraceResult,
   LIMITS,
   outlinePolyline,
   outlineSpans,
   type Point,
   type TraceFailure,
   type TraceResult,
+  traceHeadstock,
   traceSketch,
   withinLimit,
 } from "@gb/geometry";
@@ -17,20 +19,32 @@ import { type KeyboardEvent, type MouseEvent, useEffect, useId, useRef, useState
 import { parseEntry } from "@/lib/designs/form";
 import { loadPhoto, type Photo, planToPhoto } from "@/lib/designs/trace/photo";
 
-export interface TraceDialogProps {
+export type TraceDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The design's body length: the default scale of the trace. */
-  bodyLength: number;
-  onUse: (result: TraceResult) => void;
-}
+} & (
+  | {
+      /** A body (sketch-tracing: Trace Action), the default. */
+      target?: "body";
+      /** The design's body length: the default scale of the trace. */
+      bodyLength: number;
+      onUse: (result: TraceResult) => void;
+    }
+  | {
+      /** A headstock (sketch-tracing: Tracing a Headstock). */
+      target: "headstock";
+      /** The design's headstock length: the default scale of the trace. */
+      headstockLength: number;
+      onUse: (result: HeadstockTraceResult) => void;
+    }
+);
 
 type Mark = "neck" | "tail";
 type Marks = Readonly<Record<Mark, Point | null>>;
 type Status =
   | { kind: "idle" }
   | { kind: "tracing" }
-  | { kind: "done"; result: TraceResult }
+  | { kind: "done"; result: TraceResult | HeadstockTraceResult }
   | { kind: "failed"; reason: TraceFailure };
 
 const NO_MARKS: Marks = { neck: null, tail: null };
@@ -46,12 +60,45 @@ const RESULT_FIELDS = [
   "lowerBoutPosition",
 ] as const;
 
+/** The values a result shows, by field. */
+function resultValues(
+  result: TraceResult | HeadstockTraceResult,
+): [(typeof RESULT_FIELDS)[number] | "headstockLength" | "headstockWidth", number][] {
+  if ("body" in result) return RESULT_FIELDS.map((field) => [field, result.body[field]]);
+  return [
+    ["headstockLength", result.length],
+    ["headstockWidth", result.width],
+  ];
+}
+
 const polyline = (points: readonly Point[]) =>
   points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
-/** sketch-tracing: the "Trace a Sketch" dialog, from choosing a photo to using the result. */
-export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDialogProps) {
+/**
+ * sketch-tracing: the "Trace a Sketch" dialog, from choosing a photo to using the result,
+ * and its headstock mode, "Trace a Headstock".
+ */
+export function TraceDialog(props: TraceDialogProps) {
+  const { open, onOpenChange } = props;
+  const headstock = props.target === "headstock";
+  const defaultLength = props.target === "headstock" ? props.headstockLength : props.bodyLength;
+  const limit = headstock ? LIMITS.headstockLength : LIMITS.bodyLength;
+  const lengthField = headstock ? "headstockLength" : "bodyLength";
   const t = useTranslations("designs");
+  /** The headstock mode's own wording, where it differs. */
+  const say = (
+    key:
+      | "title"
+      | "description"
+      | "hint"
+      | "photo"
+      | "markNeck"
+      | "markTail"
+      | "neck"
+      | "tail"
+      | "use"
+      | "legendFitted",
+  ) => (headstock ? t(`trace.headstock.${key}`) : t(`trace.${key}`));
   const tDialog = useTranslations("dialog");
   const format = useFormatter();
   const inputId = useId();
@@ -59,17 +106,17 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
   const [loading, setLoading] = useState(false);
   const [unreadable, setUnreadable] = useState(false);
   const [marks, setMarks] = useState<Marks>(NO_MARKS);
-  const [length, setLength] = useState(String(bodyLength));
+  const [length, setLength] = useState(String(defaultLength));
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const urlRef = useRef<string | null>(null);
 
-  // A new opening starts afresh, at the design's current body length.
+  // A new opening starts afresh, at the design's current length.
   useEffect(() => {
     if (!open) return;
     setMarks(NO_MARKS);
     setStatus({ kind: "idle" });
-    setLength(String(bodyLength));
-  }, [open, bodyLength]);
+    setLength(String(defaultLength));
+  }, [open, defaultLength]);
 
   // The photo's URL lives as long as the photo is shown.
   useEffect(
@@ -80,7 +127,7 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
   );
 
   const parsedLength = parseEntry(length);
-  const lengthValid = withinLimit(parsedLength, LIMITS.bodyLength);
+  const lengthValid = withinLimit(parsedLength, limit);
   const mm = (value: number) => format.number(value, { maximumFractionDigits: 1 });
   const traced = status.kind === "done" ? status.result : null;
 
@@ -156,26 +203,38 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
     setStatus({ kind: "tracing" });
     // Let "Tracing…" paint before the work, which runs on this thread.
     await new Promise((resolve) => setTimeout(resolve, 20));
-    const result = traceSketch(photo.image, marks.neck, marks.tail, parsedLength);
+    const result = headstock
+      ? traceHeadstock(photo.image, marks.neck, marks.tail, parsedLength)
+      : traceSketch(photo.image, marks.neck, marks.tail, parsedLength);
     setStatus(result.ok ? { kind: "done", result } : { kind: "failed", reason: result.reason });
   }
 
-  const prompt = !marks.neck
-    ? t("trace.markNeck")
-    : !marks.tail
-      ? t("trace.markTail")
-      : t("trace.marked");
+  const prompt = !marks.neck ? say("markNeck") : !marks.tail ? say("markTail") : t("trace.marked");
 
-  // The trace and the fitted outline over the photo, both sides.
+  function use() {
+    if (!traced) return;
+    if (props.target === "headstock") {
+      if ("outline" in traced) props.onUse(traced);
+    } else if ("body" in traced) {
+      props.onUse(traced);
+    }
+  }
+
+  // The trace and the fitted (or kept) outline over the photo, both sides.
   const overlay = (() => {
     if (!traced || !marks.neck || !marks.tail || !photo) return null;
-    const toPhoto = planToPhoto(marks.neck, marks.tail, traced.body.bodyLength);
+    const scale = "body" in traced ? traced.body.bodyLength : traced.length;
+    const toPhoto = planToPhoto(marks.neck, marks.tail, scale);
     const both = (side: readonly Point[]) => [
       polyline(side.map(toPhoto)),
       polyline(side.map(([x, y]) => toPhoto([-x, y]))),
     ];
-    const fitted = outlinePolyline(outlineSpans({ ...traced.body, curve: traced.curve }), 2);
-    return { traced: both(traced.profile), fitted: both(fitted) };
+    if ("body" in traced) {
+      const fitted = outlinePolyline(outlineSpans({ ...traced.body, curve: traced.curve }), 2);
+      return { traced: both(traced.profile), fitted: both(fitted) };
+    }
+    const kept = traced.outline.map(([x, u]): Point => [(x * traced.width) / 2, u * traced.length]);
+    return { traced: both(traced.points), fitted: both(kept) };
   })();
 
   const canTrace =
@@ -189,8 +248,8 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
     <DialogFrame
       open={open}
       onOpenChange={onOpenChange}
-      title={t("trace.title")}
-      description={t("trace.description")}
+      title={say("title")}
+      description={say("description")}
       closeLabel={tDialog("close")}
       size="xl"
       dismissOnOutsideClick={false}
@@ -200,8 +259,8 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
             {tDialog("cancel")}
           </Button>
           {traced ? (
-            <Button type="button" onClick={() => onUse(traced)}>
-              {t("trace.use")}
+            <Button type="button" onClick={use}>
+              {say("use")}
             </Button>
           ) : null}
         </>
@@ -232,7 +291,7 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
             </p>
           ) : null}
         </div>
-        {!photo ? <p className="text-sm text-fg-dim">{t("trace.hint")}</p> : null}
+        {!photo ? <p className="text-sm text-fg-dim">{say("hint")}</p> : null}
         {unreadable ? (
           <p role="alert" className="text-sm text-danger-ink">
             {t("trace.unreadable")}
@@ -248,7 +307,7 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
             <div
               role="button"
               tabIndex={0}
-              aria-label={t("trace.photo")}
+              aria-label={say("photo")}
               data-testid="trace-photo"
               onClick={onPhotoClick}
               onKeyDown={onPhotoKey}
@@ -312,7 +371,7 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
                   <button
                     key={mark}
                     type="button"
-                    aria-label={t(`trace.${mark}`)}
+                    aria-label={say(mark)}
                     data-mark={mark}
                     onKeyDown={(event) => onMarkKey(mark, event)}
                     className="absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-amber-ink bg-panel/70 font-mono text-xs font-bold text-fg focus-visible:outline-2 focus-visible:outline-focus"
@@ -329,7 +388,7 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
 
             <div className="flex flex-wrap items-end gap-3">
               <TextField
-                label={t("fields.bodyLength")}
+                label={t(`fields.${lengthField}`)}
                 type="number"
                 inputMode="decimal"
                 unit="mm"
@@ -343,9 +402,9 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
                   lengthValid
                     ? undefined
                     : t("validation.range", {
-                        field: t("fields.bodyLength"),
-                        min: format.number(LIMITS.bodyLength.min),
-                        max: format.number(LIMITS.bodyLength.max),
+                        field: t(`fields.${lengthField}`),
+                        min: format.number(limit.min),
+                        max: format.number(limit.max),
                       })
                 }
               />
@@ -364,7 +423,9 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
         {status.kind === "failed" ? (
           <p role="alert" className="flex items-start gap-1.5 text-sm text-danger-ink">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            {t(`trace.failure.${status.reason}`)}
+            {headstock && status.reason !== "noWaist"
+              ? t(`trace.headstock.failure.${status.reason}`)
+              : t(`trace.failure.${status.reason}`)}
           </p>
         ) : null}
 
@@ -382,16 +443,14 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
               </li>
               <li className="flex items-center gap-2 text-fg-dim">
                 <span aria-hidden="true" className="h-0.5 w-6 bg-teal-ink" />
-                {t("trace.legendFitted")}
+                {say("legendFitted")}
               </li>
             </ul>
             <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_auto_auto_auto]">
-              {RESULT_FIELDS.map((field) => (
+              {resultValues(traced).map(([field, value]) => (
                 <div key={field} className="contents">
                   <dt className="text-fg-dim">{t(`fields.${field}`)}</dt>
-                  <dd className="font-mono text-fg">
-                    {t("trace.value", { value: mm(traced.body[field]) })}
-                  </dd>
+                  <dd className="font-mono text-fg">{t("trace.value", { value: mm(value) })}</dd>
                 </div>
               ))}
             </dl>
@@ -402,7 +461,9 @@ export function TraceDialog({ open, onOpenChange, bodyLength, onUse }: TraceDial
             {traced.gap > GAP_WARNING ? (
               <p role="status" className="flex items-start gap-1.5 text-sm text-danger-ink">
                 <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                {t("trace.gapWarning", { gap: mm(traced.gap) })}
+                {headstock
+                  ? t("trace.headstock.gapWarning", { gap: mm(traced.gap) })
+                  : t("trace.gapWarning", { gap: mm(traced.gap) })}
               </p>
             ) : null}
           </section>

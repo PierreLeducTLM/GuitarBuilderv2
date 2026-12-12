@@ -37,6 +37,27 @@ describe("preset views", () => {
     expect(distance(bridge)).toBeLessThan(whole / 2);
   });
 
+  it("frames every headstock shape by its full length", () => {
+    const paddle = presetCamera(model, "headstock", fov, 1.5);
+    for (const shape of [
+      { headstockShape: "crowned" as const },
+      {
+        headstockShape: "traced" as const,
+        headstockOutline: [
+          [0.6, 0.01],
+          [1, 0.16],
+          [0.9, 0.9],
+          [0, 1],
+        ] as [number, number][],
+      },
+    ]) {
+      const other = guitarModel({ ...newDesignValues("steel_string", "orchestra"), ...shape });
+      const camera = presetCamera(other, "headstock", fov, 1.5);
+      expect(distance(camera)).toBeCloseTo(distance(paddle), 6);
+      expect(camera.target[1]).toBeCloseTo(paddle.target[1], 6);
+    }
+  });
+
   it("moves back on a narrow (phone) view so the guitar still fits", () => {
     const wide = distance(presetCamera(model, "front", fov, 1.5));
     const narrow = distance(presetCamera(model, "front", fov, 0.3));

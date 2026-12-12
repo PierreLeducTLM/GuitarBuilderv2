@@ -3,7 +3,14 @@ import { outlinePolyline } from "./model.ts";
 import { outlineSpans, pointOnSpan } from "./outline.ts";
 import { roundHalfAway } from "./readouts.ts";
 import type { BodyField } from "./shapes.ts";
-import type { CubicSpan, DesignCurve, HandlePair, Point } from "./types.ts";
+import {
+  type CubicSpan,
+  type DesignCurve,
+  type HandlePair,
+  HEADSTOCK_OUTLINE_MAX,
+  type HeadstockOutline,
+  type Point,
+} from "./types.ts";
 
 /**
  * Tracing a photographed sketch (spec: sketch-tracing). A fixed algorithm, no AI:
@@ -206,11 +213,24 @@ export type TracedPoints =
   | { ok: true; points: Point[]; length: number; sides: TraceResult["sides"] }
   | { ok: false; reason: TraceFailure };
 
+type LineScanner =
+  | {
+      ok: true;
+      /** Distance between the marks, px. */
+      length: number;
+      /**
+       * The outermost crossing of the line from (from, 0), in the direction (du, dn) of
+       * (along, across), or null.
+       */
+      scan: (from: number, du: number, dn: number) => Crossing | null;
+    }
+  | { ok: false; reason: "tooShort" | "noOutline" };
+
 /**
- * The points of the outline, one per row across the centreline and one per ray from two
- * points on it at the ends, or a failure.
+ * The ink line through the mark at `tail` (and the one at `neck` when there is ink there),
+ * kept between the two marks, with scans from the line between them.
  */
-export function traceOutlinePoints(image: GrayImage, neck: Point, tail: Point): TracedPoints {
+function lineScanner(image: GrayImage, neck: Point, tail: Point): LineScanner {
   const { width: w, height: h } = image;
   const length = Math.hypot(tail[0] - neck[0], tail[1] - neck[1]);
   if (length < TRACE_MIN_LENGTH) return { ok: false, reason: "tooShort" };
@@ -257,6 +277,18 @@ export function traceOutlinePoints(image: GrayImage, neck: Point, tail: Point): 
     }
     return end < 0 ? null : { outer: end, run: end - start + 1 };
   };
+
+  return { ok: true, length, scan };
+}
+
+/**
+ * The points of the outline, one per row across the centreline and one per ray from two
+ * points on it at the ends, or a failure.
+ */
+export function traceOutlinePoints(image: GrayImage, neck: Point, tail: Point): TracedPoints {
+  const scanner = lineScanner(image, neck, tail);
+  if (!scanner.ok) return scanner;
+  const { length, scan } = scanner;
 
   type Scan = { from: number; du: number; dn: number; middle: boolean };
   const scans: Scan[] = [];
@@ -518,4 +550,183 @@ export function traceSketch(image: GrayImage, neck: Point, tail: Point, bodyLeng
     bodyLength,
   );
   return fit.ok ? { ...fit, sides: traced.sides } : fit;
+}
+
+/** A traced headstock (spec: Tracing a Headstock). */
+export interface HeadstockTraceResult {
+  readonly ok: true;
+  /** The headstock length the trace was scaled to, mm. */
+  readonly length: number;
+  /** Twice the widest half width, mm, rounded to 0.1. */
+  readonly width: number;
+  /** The half outline as a design stores it (HeadstockOutline). */
+  readonly outline: HeadstockOutline;
+  /** The largest distance, in mm, between the traced line and the stored outline. */
+  readonly gap: number;
+  readonly sides: "both" | "half";
+  /** The traced half outline (mm): x across, y from the nut towards the tip. */
+  readonly points: readonly Point[];
+}
+
+export type HeadstockTrace =
+  | HeadstockTraceResult
+  | { readonly ok: false; readonly reason: Exclude<TraceFailure, "noWaist"> };
+
+/** Rows across the headstock at which its half width is measured. */
+const HEADSTOCK_ROWS = 200;
+/** Where the rays towards the tip start, as a fraction of the headstock length. */
+const HEADSTOCK_RAY_ORIGIN = 0.7;
+/** Rows give the outline up to this fraction of the length; the rays beyond it. */
+const HEADSTOCK_ROWS_END = 0.85;
+
+/**
+ * Traces a headstock drawn in `image` from the nut to the tip the user marked (pixels),
+ * scaled so that it is `length` mm long: its half widths at 20 stations, as fractions of
+ * the widest, and that width (spec: Tracing a Headstock).
+ */
+export function traceHeadstock(
+  image: GrayImage,
+  nut: Point,
+  tip: Point,
+  length: number,
+): HeadstockTrace {
+  const scanner = lineScanner(image, nut, tip);
+  if (!scanner.ok) return scanner;
+  const { length: px, scan } = scanner;
+  const mm = length / px;
+
+  type Scan = { from: number; du: number; dn: number; row: boolean; middle: boolean };
+  const scans: Scan[] = [];
+  for (let i = 1; i <= HEADSTOCK_ROWS; i++) {
+    const t = i / HEADSTOCK_ROWS;
+    scans.push({ from: t * px, du: 0, dn: 1, row: true, middle: t >= 0.1 && t <= 0.9 });
+  }
+  // Rays from the centreline towards the tip, from across the headstock to straight along it.
+  for (const angle of [...RAY_ANGLES].reverse()) {
+    scans.push({
+      from: HEADSTOCK_RAY_ORIGIN * px,
+      du: Math.cos(angle),
+      dn: Math.sin(angle),
+      row: false,
+      middle: false,
+    });
+  }
+  const crossings = {
+    right: scans.map((s) => scan(s.from, s.du, s.dn)),
+    left: scans.map((s) => scan(s.from, s.du, -s.dn)),
+  };
+  // A row crossing next to the centreline is a drawn centreline.
+  const real = (c: Crossing | null | undefined, s: Scan) =>
+    c !== null && c !== undefined && (!s.row || c.outer >= 0.02 * px);
+  const coverage = (side: "right" | "left") => {
+    let rows = 0;
+    let hits = 0;
+    scans.forEach((s, i) => {
+      if (!s.middle) return;
+      rows += 1;
+      if (real(crossings[side][i], s)) hits += 1;
+    });
+    return hits / rows;
+  };
+  const right = coverage("right");
+  const left = coverage("left");
+  if (right < 0.8 && left < 0.8) return { ok: false, reason: "incomplete" };
+  const sides: HeadstockTraceResult["sides"] = right >= 0.8 && left >= 0.8 ? "both" : "half";
+  const used =
+    sides === "both" ? (["right", "left"] as const) : ([right >= 0.8 ? "right" : "left"] as const);
+  const runs: number[] = [];
+  for (const side of used) {
+    scans.forEach((s, i) => {
+      const c = crossings[side][i];
+      if (c && s.middle && real(c, s)) runs.push(c.run);
+    });
+  }
+  const half = median(runs) / 2;
+
+  // The outer edge of the line, then its middle: half the line's width is taken off
+  // across the line, which along a row is longer where the outline slopes.
+  const edges = smoothRuns(
+    scans.map((s, i) => {
+      const values = used
+        .map((side) => crossings[side][i])
+        .filter((c): c is Crossing => c !== null && c !== undefined && real(c, s))
+        .map((c) => c.outer + 0.5);
+      return values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : null;
+    }),
+  );
+  const step = px / HEADSTOCK_ROWS;
+  const points: Point[] = [];
+  scans.forEach((s, i) => {
+    const edge = edges[i];
+    if (edge === null || edge === undefined) return;
+    if (s.row) {
+      if (s.from > HEADSTOCK_ROWS_END * px) return;
+      const before = edges[i - 2] ?? edge;
+      const after = edges[i + 2] ?? edge;
+      const slope = (after - before) / (4 * step);
+      const d = Math.max(0, edge - half * Math.min(4, Math.sqrt(1 + slope * slope)));
+      points.push([d * mm, s.from * mm]);
+    } else {
+      const d = Math.max(0, edge - half);
+      const u = s.from + s.du * d;
+      if (u > HEADSTOCK_ROWS_END * px) points.push([s.dn * d * mm, u * mm]);
+    }
+  });
+  const reached = Math.max(...points.map((p) => p[1]));
+  if (points.length < 2 || reached < 0.95 * length) return { ok: false, reason: "incomplete" };
+  // The width from the rows, every one to the tip: where a ray crosses a corner the
+  // line's width along it is more than across it, and the ray overshoots.
+  let widest = 0;
+  scans.forEach((s, i) => {
+    const edge = edges[i];
+    if (s.row && edge !== null && edge !== undefined) {
+      widest = Math.max(widest, (edge - half) * mm);
+    }
+  });
+  if (widest <= 0) return { ok: false, reason: "incomplete" };
+  const line = points.map(([x, u]): Point => [Math.min(x, widest), u]);
+
+  // The stored outline: the fewest points within OUTLINE_TOLERANCE of the traced line,
+  // as fractions of the widest half width and of the length.
+  let simple = simplify(line, OUTLINE_TOLERANCE);
+  for (let t = OUTLINE_TOLERANCE * 1.5; simple.length > HEADSTOCK_OUTLINE_MAX; t *= 1.5) {
+    simple = simplify(line, t);
+  }
+  const width = tenth(2 * widest);
+  const fraction = (v: number) => Math.min(1, Math.max(0, roundHalfAway(v, 3)));
+  const outline = simple.map(([x, u]): Point => [fraction(x / widest), fraction(u / length)]);
+
+  const stored = outline.map(([x, u]): Point => [(x * width) / 2, u * length]);
+  let gap = 0;
+  for (const point of line) gap = Math.max(gap, distanceToPolyline(point, stored));
+  return { ok: true, length, width, outline, gap, sides, points: line };
+}
+
+/** How far, in mm, the stored outline of a traced headstock may stray from the trace. */
+const OUTLINE_TOLERANCE = 0.25;
+
+/** The polyline's points within `tolerance` of it, ends kept (Douglas–Peucker). */
+function simplify(line: readonly Point[], tolerance: number): Point[] {
+  if (line.length <= 2) return [...line];
+  const keep = new Uint8Array(line.length);
+  keep[0] = 1;
+  keep[line.length - 1] = 1;
+  const stack: [number, number][] = [[0, line.length - 1]];
+  while (stack.length > 0) {
+    const [a, b] = stack.pop() as [number, number];
+    let worst = -1;
+    let at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = distanceToPolyline(line[i] as Point, [line[a] as Point, line[b] as Point]);
+      if (d > worst) {
+        worst = d;
+        at = i;
+      }
+    }
+    if (at >= 0 && worst > tolerance) {
+      keep[at] = 1;
+      stack.push([a, at], [at, b]);
+    }
+  }
+  return line.filter((_, i) => keep[i]);
 }

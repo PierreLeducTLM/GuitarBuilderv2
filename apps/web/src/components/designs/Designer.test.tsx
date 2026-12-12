@@ -50,22 +50,44 @@ const TRACED = vi.hoisted(() => ({
   sides: "both" as const,
   profile: [],
 }));
+const HEADSTOCK_TRACED = vi.hoisted(() => ({
+  ok: true as const,
+  length: 190,
+  width: 80,
+  outline: [
+    [0.7, 0.05],
+    [1, 0.2],
+    [0.8, 0.9],
+    [0, 1],
+  ] as [number, number][],
+  gap: 0.2,
+  sides: "both" as const,
+  points: [],
+}));
 vi.mock("./TraceDialog", () => ({
   TraceDialog: ({
     open,
+    target,
     bodyLength,
+    headstockLength,
     onOpenChange,
     onUse,
   }: {
     open: boolean;
-    bodyLength: number;
+    target?: "headstock";
+    bodyLength?: number;
+    headstockLength?: number;
     onOpenChange: (open: boolean) => void;
-    onUse: (result: typeof TRACED) => void;
+    onUse: (result: unknown) => void;
   }) =>
     open ? (
-      <div role="dialog" aria-label="Trace a Sketch" data-length={bodyLength}>
-        <button type="button" onClick={() => onUse(TRACED)}>
-          Use this outline
+      <div
+        role="dialog"
+        aria-label={target ? "Trace a Headstock" : "Trace a Sketch"}
+        data-length={target ? headstockLength : bodyLength}
+      >
+        <button type="button" onClick={() => onUse(target ? HEADSTOCK_TRACED : TRACED)}>
+          {target ? "Use this headstock" : "Use this outline"}
         </button>
         <button type="button" onClick={() => onOpenChange(false)}>
           Cancel
@@ -89,6 +111,7 @@ const design: StoredDesign = {
   curve: BODY_SHAPES.orchestra.curve,
   values: newDesignValues("steel_string", "orchestra"),
   woods: { ...NO_WOODS, back: "p3" },
+  shapes: { headstockShape: "paddle", headstockOutline: null, bridgeShape: "belly" },
   createdAt: "2026-12-01T10:00:00Z",
   updatedAt: "2026-12-01T10:00:00Z",
 };
@@ -323,5 +346,114 @@ describe("Tracing", () => {
   it("is not offered to a read-only viewer", () => {
     renderDesigner(true);
     expect(screen.queryByRole("button", { name: "Trace from photo" })).toBeNull();
+  });
+});
+
+describe("Headstock and bridge shapes", () => {
+  const updates: Record<string, unknown>[] = [];
+  beforeEach(() => {
+    updates.length = 0;
+    vi.mocked(createClient).mockReturnValue({
+      from: () => ({
+        update: (values: Record<string, unknown>) => {
+          updates.push(values);
+          return { eq: () => ({ select: async () => ({ data: [{ id: "d1" }], error: null }) }) };
+        },
+      }),
+    } as unknown as ReturnType<typeof createClient>);
+  });
+
+  const select = (name: string) => screen.getByRole("combobox", { name }) as HTMLSelectElement;
+
+  it("offers the shapes, redraws the plan and saves them", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    expect([...select("Headstock shape").options].map((o) => o.textContent)).toEqual([
+      "Paddle",
+      "Tapered",
+      "Crowned",
+    ]);
+    expect([...select("Bridge shape").options].map((o) => o.textContent)).toEqual([
+      "Belly",
+      "Rectangle",
+      "Pyramid",
+    ]);
+    await user.selectOptions(select("Headstock shape"), "crowned");
+    await user.selectOptions(select("Bridge shape"), "pyramid");
+    expect(screen.getByTestId("unsaved")).toBeTruthy();
+    expect(document.querySelectorAll("[data-part='bridge-ridge']")).toHaveLength(2);
+    expect(document.querySelector("[data-part='bridge']")?.getAttribute("data-shape")).toBe(
+      "pyramid",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Design saved")).toBeTruthy();
+    expect(updates).toEqual([
+      expect.objectContaining({
+        headstock_shape: "crowned",
+        headstock_outline: null,
+        bridge_shape: "pyramid",
+      }),
+    ]);
+    expect(screen.queryByTestId("unsaved")).toBeNull();
+  });
+
+  it("uses a headstock trace as an unsaved Traced headstock, and saves its outline", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.click(screen.getByRole("button", { name: "Trace headstock from photo" }));
+    expect(screen.getByRole("dialog", { name: "Trace a Headstock" }).dataset.length).toBe("175");
+    await user.click(screen.getByRole("button", { name: "Use this headstock" }));
+    expect(screen.queryByRole("dialog", { name: "Trace a Headstock" })).toBeNull();
+    expect(select("Headstock shape").selectedOptions[0]?.textContent).toBe("Traced");
+    expect(screen.getByRole("spinbutton", { name: "Headstock length" })).toHaveProperty(
+      "value",
+      "190",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Headstock width" })).toHaveProperty(
+      "value",
+      "80",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Design saved")).toBeTruthy();
+    expect(updates).toEqual([
+      expect.objectContaining({
+        headstock_shape: "traced",
+        headstock_outline: HEADSTOCK_TRACED.outline,
+        headstock_length_mm: 190,
+        headstock_width_mm: 80,
+        bridge_shape: "belly",
+      }),
+    ]);
+  });
+
+  it("asks before leaving a traced headstock, and cancelling keeps it", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.click(screen.getByRole("button", { name: "Trace headstock from photo" }));
+    await user.click(screen.getByRole("button", { name: "Use this headstock" }));
+
+    await user.selectOptions(select("Headstock shape"), "paddle");
+    const dialog = await screen.findByRole("dialog", { name: "Replace the traced headstock?" });
+    expect(dialog.textContent).toContain(
+      "The traced outline is removed. The headstock's width and length are kept.",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(select("Headstock shape").value).toBe("traced");
+
+    await user.selectOptions(select("Headstock shape"), "paddle");
+    await user.click(await screen.findByRole("button", { name: "Replace" }));
+    expect(select("Headstock shape").value).toBe("paddle");
+    expect([...select("Headstock shape").options].map((o) => o.value)).not.toContain("traced");
+    expect(screen.getByRole("spinbutton", { name: "Headstock width" })).toHaveProperty(
+      "value",
+      "80",
+    );
+  });
+
+  it("shows the shapes but no trace action to an administrator", () => {
+    renderDesigner(true);
+    expect(select("Headstock shape").disabled).toBe(true);
+    expect(select("Bridge shape").disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Trace headstock from photo" })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import type { BodyShapeId, DesignCurve, DesignField, GuitarType } from "./types.ts";
+import type { BodyShapeId, BridgeShape, DesignCurve, DesignField, GuitarType } from "./types.ts";
 
 /** The body fields a built-in shape gives a design (spec: Built-in Body Shapes). */
 export type BodyField = Extract<
@@ -148,6 +148,25 @@ export const BRIDGE_FRONT_OFFSET = 10;
 
 /** The paddle headstock reaches its full width this far above the nut, in mm. */
 export const HEADSTOCK_FLARE = 25;
+
+/** The bridge shape a new design gets: a belly bridge on steel strings, a rectangle on a classical. */
+export const BRIDGE_DEFAULT: Readonly<Record<GuitarType, BridgeShape>> = {
+  classical: "rectangle",
+  steel_string: "belly",
+};
+
+/** A tapered headstock's width at the end of the flare, as a fraction of its full width. */
+export const TAPER_START = 0.86;
+/** How far a crowned headstock's corners sit below its centre, mm. */
+export const CROWN_RISE = 10;
+/** The corner radius of a bridge's footprint, mm. */
+export const BRIDGE_CORNER: Readonly<Record<BridgeShape, number>> = {
+  belly: 8,
+  rectangle: 3,
+  pyramid: 3,
+};
+/** Where the pyramids of a pyramid bridge start, from each end, mm. */
+export const PYRAMID_LENGTH = 16;
 
 /** A new design's values: the shape's body and curve, and the type's neck, bridge and headstock. */
 export function newDesignValues(guitarType: GuitarType, shape: BodyShapeId) {

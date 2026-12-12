@@ -41,6 +41,9 @@ function renderInputs(
       onChange={onChange}
       onShapeChange={onShapeChange}
       onTrace={onTrace}
+      shapes={{ headstockShape: "paddle", headstockOutline: null, bridgeShape: "belly" }}
+      onHeadstockShapeChange={vi.fn()}
+      onBridgeShapeChange={vi.fn()}
     />,
     { locale },
   );

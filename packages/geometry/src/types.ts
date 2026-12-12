@@ -59,10 +59,38 @@ export type DesignField = (typeof DESIGN_FIELDS)[number];
 /** Every numeric input of a design. Lengths are in mm. */
 export type DesignValues = Readonly<Record<DesignField, number>>;
 
+/** The headstock outlines (headstocks-bridges); "traced" follows a traced sketch. */
+export type HeadstockShape = "paddle" | "tapered" | "crowned" | "traced";
+export const HEADSTOCK_SHAPES: readonly HeadstockShape[] = [
+  "paddle",
+  "tapered",
+  "crowned",
+  "traced",
+];
+
+/** The bridge shapes (headstocks-bridges). */
+export type BridgeShape = "belly" | "rectangle" | "pyramid";
+export const BRIDGE_SHAPES: readonly BridgeShape[] = ["belly", "rectangle", "pyramid"];
+
+/**
+ * A traced headstock's half outline, from beside the nut round to the middle of the tip:
+ * points [x, u], x across as a fraction of half the headstock width, u from the nut as a
+ * fraction of the headstock length, each from 0 to 1. The other half mirrors it.
+ */
+export type HeadstockOutline = readonly Point[];
+/** A traced headstock outline has from 2 to this many points. */
+export const HEADSTOCK_OUTLINE_MAX = 64;
+
 /** Everything the geometry needs to draw a design and compute its numbers. */
 export interface Design extends DesignValues {
   readonly guitarType: GuitarType;
   readonly curve: DesignCurve;
+  /** Paddle when not given. */
+  readonly headstockShape?: HeadstockShape;
+  /** Set exactly when the headstock shape is "traced". */
+  readonly headstockOutline?: HeadstockOutline | null;
+  /** The guitar type's default (BRIDGE_DEFAULT) when not given. */
+  readonly bridgeShape?: BridgeShape;
 }
 
 /** A point in plan coordinates: x from the centreline, y from the body's neck end, in mm. */

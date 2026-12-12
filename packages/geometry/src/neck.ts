@@ -1,10 +1,21 @@
 import {
+  BRIDGE_CORNER,
+  BRIDGE_DEFAULT,
   BRIDGE_FRONT_OFFSET,
   BRIDGE_SIZE,
+  CROWN_RISE,
   FRETBOARD_EXTENSION,
   HEADSTOCK_FLARE,
+  PYRAMID_LENGTH,
+  TAPER_START,
 } from "./shapes.ts";
-import type { Design, Point } from "./types.ts";
+import {
+  type BridgeShape,
+  type Design,
+  HEADSTOCK_OUTLINE_MAX,
+  type HeadstockShape,
+  type Point,
+} from "./types.ts";
 
 /** Distance from the nut to fret n, in mm: d(n) = S − S / 2^(n/12) (spec: Fret Positions). */
 export function fretDistance(scale: number, n: number): number {
@@ -123,28 +134,144 @@ export function bridgeRect(
   return { x: -width / 2, y: front, width, height: depth };
 }
 
+type HeadstockDesign = Pick<
+  Design,
+  | "scaleLength"
+  | "bodyJoinFret"
+  | "nutWidth"
+  | "headstockLength"
+  | "headstockWidth"
+  | "headstockShape"
+  | "headstockOutline"
+>;
+
+/** The design's headstock shape: paddle unless another is set, and never traced without a profile. */
+export function headstockShapeOf(
+  design: Pick<Design, "headstockShape" | "headstockOutline">,
+): HeadstockShape {
+  const shape = design.headstockShape ?? "paddle";
+  if (shape === "traced" && !headstockOutlineIsValid(design.headstockOutline)) return "paddle";
+  return shape;
+}
+
+/** The design's bridge shape: the guitar type's default unless another is set. */
+export function bridgeShapeOf(design: Pick<Design, "guitarType" | "bridgeShape">): BridgeShape {
+  return design.bridgeShape ?? BRIDGE_DEFAULT[design.guitarType];
+}
+
 /**
- * The paddle headstock as a closed polygon, clockwise from the nut's left end: nut
- * width at the nut, widening in straight lines to the headstock width 25 mm above it,
- * then straight to a square end at the headstock length.
+ * A traced headstock outline holds 2 to 64 points [x, u], each coordinate a finite number
+ * from 0 to 1 (spec: Headstock Shapes).
  */
-export function headstock(
-  design: Pick<
-    Design,
-    "scaleLength" | "bodyJoinFret" | "nutWidth" | "headstockLength" | "headstockWidth"
-  >,
-): readonly Point[] {
-  const nutY = nutPosition(design);
+export function headstockOutlineIsValid(outline: unknown): outline is readonly Point[] {
+  return (
+    Array.isArray(outline) &&
+    outline.length >= 2 &&
+    outline.length <= HEADSTOCK_OUTLINE_MAX &&
+    outline.every(
+      (p) =>
+        Array.isArray(p) &&
+        p.length === 2 &&
+        p.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1),
+    )
+  );
+}
+
+/** Points of the crown's arc, from the left corner to the right, without the corners. */
+const CROWN_STEPS = 16;
+
+/**
+ * One side of the headstock (x ≤ 0), from the nut to the centreline or the end's
+ * corner, as [x, u] with u the distance from the nut. The other side mirrors it.
+ */
+function headstockSide(design: HeadstockDesign): Point[] {
   const halfNut = design.nutWidth / 2;
   const half = design.headstockWidth / 2;
-  const flareY = nutY - HEADSTOCK_FLARE;
-  const endY = nutY - design.headstockLength;
-  return [
-    [-halfNut, nutY],
-    [-half, flareY],
-    [-half, endY],
-    [half, endY],
-    [half, flareY],
-    [halfNut, nutY],
-  ];
+  const length = design.headstockLength;
+  switch (headstockShapeOf(design)) {
+    case "tapered":
+      return [
+        [-halfNut, 0],
+        [-Math.max(halfNut, TAPER_START * half), HEADSTOCK_FLARE],
+        [-half, length],
+      ];
+    case "crowned": {
+      // A circular arc through both corners, CROWN_RISE below the centre of the end.
+      const radius = (half * half + CROWN_RISE * CROWN_RISE) / (2 * CROWN_RISE);
+      const reach = Math.asin(half / radius);
+      const arc: Point[] = [];
+      for (let i = 1; i < CROWN_STEPS / 2; i++) {
+        const angle = reach * (1 - (2 * i) / CROWN_STEPS);
+        arc.push([-radius * Math.sin(angle), length - radius + radius * Math.cos(angle)]);
+      }
+      return [
+        [-halfNut, 0],
+        [-half, HEADSTOCK_FLARE],
+        [-half, length - CROWN_RISE],
+        ...arc,
+        [0, length],
+      ];
+    }
+    case "traced": {
+      const outline = design.headstockOutline as readonly Point[];
+      return [[-halfNut, 0], ...outline.map(([x, u]): Point => [0 - x * half, u * length])];
+    }
+    default:
+      return [
+        [-halfNut, 0],
+        [-half, HEADSTOCK_FLARE],
+        [-half, length],
+      ];
+  }
+}
+
+/**
+ * The headstock as a closed polygon in plan coordinates, clockwise from the nut's left
+ * end (spec: Headstock Shapes). The paddle is nut width at the nut, widening in straight
+ * lines to the headstock width 25 mm above it, then straight to a square end at the
+ * headstock length; the others are described in the spec.
+ */
+export function headstock(design: HeadstockDesign): readonly Point[] {
+  const nutY = nutPosition(design);
+  const side = headstockSide(design);
+  const left = side.map(([x, u]): Point => [x, nutY - u]);
+  // A side that ends on the centreline shares that point with the other side.
+  const last = side[side.length - 1] as Point;
+  const mirrored = last[0] === 0 ? side.slice(0, -1) : side;
+  const right = [...mirrored].reverse().map(([x, u]): Point => [0 - x, nutY - u]);
+  return [...left, ...right];
+}
+
+/** Half the headstock's width at distance u from the nut: its widest there (0 beyond its ends). */
+export function headstockHalfWidth(design: HeadstockDesign, u: number): number {
+  const side = headstockSide(design);
+  let best = 0;
+  for (let i = 1; i < side.length; i++) {
+    const [x0, u0] = side[i - 1] as Point;
+    const [x1, u1] = side[i] as Point;
+    if (u < Math.min(u0, u1) || u > Math.max(u0, u1)) continue;
+    const x = u1 === u0 ? Math.min(x0, x1) : x0 + ((x1 - x0) * (u - u0)) / (u1 - u0);
+    best = Math.max(best, -x);
+  }
+  return best;
+}
+
+/**
+ * Lines drawn across a bridge of the given shape in the plan: the ridges of a pyramid
+ * bridge's two pyramids, PYRAMID_LENGTH from each end.
+ */
+export function bridgeLines(
+  design: Pick<Design, "guitarType" | "scaleLength" | "bodyJoinFret" | "bridgeShape">,
+): readonly Segment[] {
+  if (bridgeShapeOf(design) !== "pyramid") return [];
+  const r = bridgeRect(design);
+  return [r.x + PYRAMID_LENGTH, r.x + r.width - PYRAMID_LENGTH].map((x) => ({
+    from: [x, r.y] as Point,
+    to: [x, r.y + r.height] as Point,
+  }));
+}
+
+/** The corner radius of the bridge's footprint, mm: a belly bridge is rounder. */
+export function bridgeCornerRadius(design: Pick<Design, "guitarType" | "bridgeShape">): number {
+  return BRIDGE_CORNER[bridgeShapeOf(design)];
 }

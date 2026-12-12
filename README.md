@@ -124,6 +124,30 @@ It also saves an Orchestra in each set of chosen species (see below); `docs/desi
 
 The photo is read in the browser (`apps/web/src/lib/designs/trace/photo.ts`), scaled to at most 1200 px and turned grey; it is never uploaded or stored. The tracer's accuracy is tested on drawn sketches of the three built-in shapes, a half outline, a thick line, a broken line, a dark table edge and an upside-down photo (`packages/geometry/src/trace.test.ts`, drawn with `src/test-support/sketch.ts`); the end-to-end tests upload such a drawing (`apps/web/e2e/sketch-tracing.spec.ts`).
 
+### Headstock and bridge shapes
+
+The Headstock group has a "Headstock shape" (`headstocks-bridges`):
+- Paddle, the default;
+- Tapered, narrower towards the nut;
+- Crowned, with an arched end;
+- Traced.
+
+The Bridge group has a "Bridge shape":
+- Belly, the steel-string default;
+- Rectangle, the classical default;
+- Pyramid.
+
+The shapes change the outline in the plan and in the 3D view. The headstock's width and length, and the bridge's footprint, stay the inputs, so readouts and warnings do not change. The shapes are in `@gb/geometry`: `headstock`, `headstockHalfWidth`, `bridgeShapeOf`, `bridgeLines` and `bridgeCornerRadius`.
+
+"Trace headstock from photo" opens the trace dialog in a headstock mode. The marks are the middle of the nut and the tip, and the headstock length sets the scale. `traceHeadstock` uses the body tracer's line finding: rows up to 85 % of the length, rays to the tip. It keeps the half outline as at most 64 points, within 0.25 mm of the trace, as fractions of half the width and of the length. "Use this headstock" sets the shape to "Traced", with that outline, width and length.
+
+The shapes are the columns `headstock_shape`, `headstock_outline` and `bridge_shape` of `guitar_designs` (migration `supabase/migrations/20261217120000_part_shapes.sql`). The server refuses:
+- an unknown shape;
+- an invalid outline;
+- an outline without the traced shape, or the reverse.
+
+Existing designs were given a paddle headstock and their type's bridge, keeping their last-change time; `scripts/test-db/part-shapes-backfill.sh` replays that backfill. Captures of every shape are in `docs/design/headstocks-bridges/`.
+
 ### Woods
 
 The "Woods" group below the designer's inputs (`design-woods`) puts the owner's own parts on the design, one per wood slot: Top, Back, Sides, Neck, Fretboard, Bridge and Binding, the wood categories of Parts. An empty slot is the default wood. Under each choice the designer shows the size a part must at least have for the design (`woodNeed` in `@gb/geometry`, from the body length, the lower bout width, the side length, the depth at the tail, the headstock and the fretboard) and whether the part's measured length, width and thickness reach it (`checkFit`). The 3D view shows the chosen species, bookmatched for a two-piece top or back. Choices are saved with "Save", count as unsaved changes and are copied by "Duplicate"; administrators viewing someone else's design see no Woods group, and the page loads no parts for them.

@@ -1,5 +1,8 @@
 import type { Tables, TablesInsert } from "@gb/db";
 import {
+  BRIDGE_DEFAULT,
+  BRIDGE_SHAPES,
+  type BridgeShape,
   curveIsValid,
   DESIGN_FIELDS,
   DESIGN_SHAPES,
@@ -9,10 +12,13 @@ import {
   type DesignValues,
   GUITAR_TYPES,
   type GuitarType,
+  HEADSTOCK_SHAPES,
+  type HeadstockShape,
+  headstockOutlineIsValid,
   WOOD_SLOTS,
   type WoodSlot,
 } from "@gb/geometry";
-import type { DesignWoods, StoredDesign } from "./types";
+import type { DesignWoods, PartShapes, StoredDesign } from "./types";
 
 type DesignRow = Tables<"guitar_designs">;
 
@@ -89,6 +95,9 @@ export const DESIGN_COLUMNS = [
   "guitar_type",
   "body_shape",
   "curve",
+  "headstock_shape",
+  "headstock_outline",
+  "bridge_shape",
   ...DESIGN_FIELDS.map((f) => FIELD_COLUMNS[f]),
   ...WOOD_SLOTS.map((slot) => SLOT_COLUMNS[slot]),
   "created_at",
@@ -101,6 +110,55 @@ export function isGuitarType(value: unknown): value is GuitarType {
 
 export function isDesignShape(value: unknown): value is DesignShape {
   return (DESIGN_SHAPES as readonly unknown[]).includes(value);
+}
+
+export function isHeadstockShape(value: unknown): value is HeadstockShape {
+  return (HEADSTOCK_SHAPES as readonly unknown[]).includes(value);
+}
+
+export function isBridgeShape(value: unknown): value is BridgeShape {
+  return (BRIDGE_SHAPES as readonly unknown[]).includes(value);
+}
+
+/** The shapes a new design of `guitarType` gets: a paddle, and the type's bridge. */
+export function defaultShapes(guitarType: GuitarType): PartShapes {
+  return {
+    headstockShape: "paddle",
+    headstockOutline: null,
+    bridgeShape: BRIDGE_DEFAULT[guitarType],
+  };
+}
+
+/** The part shapes of a row, or null when they are not valid. */
+export function rowShapes(
+  row: Pick<DesignRow, "headstock_shape" | "headstock_outline" | "bridge_shape">,
+): PartShapes | null {
+  if (!isHeadstockShape(row.headstock_shape) || !isBridgeShape(row.bridge_shape)) return null;
+  const traced = row.headstock_shape === "traced";
+  const outline = row.headstock_outline ?? null;
+  if (traced !== (outline !== null)) return null;
+  if (outline !== null && !headstockOutlineIsValid(outline)) return null;
+  return {
+    headstockShape: row.headstock_shape,
+    headstockOutline: outline,
+    bridgeShape: row.bridge_shape,
+  };
+}
+
+/** The shape columns, for an insert or an update. */
+export function shapeColumns(shapes: PartShapes) {
+  return {
+    headstock_shape: shapes.headstockShape,
+    headstock_outline: shapes.headstockOutline
+      ? shapes.headstockOutline.map(([x, u]) => [x, u])
+      : null,
+    bridge_shape: shapes.bridgeShape,
+  };
+}
+
+/** True when two choices of shapes are the same. */
+export function sameShapes(a: PartShapes, b: PartShapes): boolean {
+  return JSON.stringify(shapeColumns(a)) === JSON.stringify(shapeColumns(b));
 }
 
 /** The designer values of a row. */
@@ -121,10 +179,12 @@ export function valueColumns(values: DesignValues): Record<ValueColumn, number> 
 
 /** A stored row as the designer reads it, or null when the row does not hold a valid design. */
 export function rowToDesign(row: DesignRow): StoredDesign | null {
+  const shapes = rowShapes(row);
   if (
     !isGuitarType(row.guitar_type) ||
     !isDesignShape(row.body_shape) ||
-    !curveIsValid(row.curve)
+    !curveIsValid(row.curve) ||
+    !shapes
   ) {
     return null;
   }
@@ -137,6 +197,7 @@ export function rowToDesign(row: DesignRow): StoredDesign | null {
     curve: row.curve as DesignCurve,
     values: rowValues(row),
     woods: rowWoods(row),
+    shapes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -150,12 +211,14 @@ export function designInsert(design: {
   curve: DesignCurve;
   values: DesignValues;
   woods?: DesignWoods;
+  shapes?: PartShapes;
 }): TablesInsert<"guitar_designs"> {
   return {
     name: design.name,
     guitar_type: design.guitarType,
     body_shape: design.bodyShape,
     curve: curveJson(design.curve),
+    ...shapeColumns(design.shapes ?? defaultShapes(design.guitarType)),
     ...valueColumns(design.values),
     ...(design.woods ? woodColumns(design.woods) : {}),
   };

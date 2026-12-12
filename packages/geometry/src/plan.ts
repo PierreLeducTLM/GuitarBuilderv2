@@ -1,5 +1,8 @@
 import {
+  bridgeCornerRadius,
+  bridgeLines,
   bridgeRect,
+  bridgeShapeOf,
   type Fret,
   fretboard,
   headstock,
@@ -9,7 +12,7 @@ import {
   saddleLine,
 } from "./neck.ts";
 import { outlinePath } from "./outline.ts";
-import type { Design, Point } from "./types.ts";
+import type { BridgeShape, Design, Point } from "./types.ts";
 
 export interface DimensionLine {
   readonly which: "bodyLength" | "upperBoutWidth" | "waistWidth" | "lowerBoutWidth";
@@ -27,6 +30,11 @@ export interface Plan {
   readonly frets: readonly Fret[];
   readonly nut: Segment;
   readonly bridge: Rect;
+  readonly bridgeShape: BridgeShape;
+  /** Corner radius of the bridge, mm. */
+  readonly bridgeCorner: number;
+  /** Lines across the bridge: a pyramid bridge's ridges. */
+  readonly bridgeLines: readonly Segment[];
   readonly saddle: Segment;
   readonly headstock: readonly Point[];
   readonly dimensions: readonly DimensionLine[];
@@ -74,6 +82,9 @@ export function plan(design: Design): Plan {
     frets: board.frets,
     nut: { from: board.corners[0], to: [board.corners[1][0], nutY] },
     bridge: bridgeRect(design),
+    bridgeShape: bridgeShapeOf(design),
+    bridgeCorner: bridgeCornerRadius(design),
+    bridgeLines: bridgeLines(design),
     saddle: saddleLine(design),
     headstock: head,
     dimensions: [

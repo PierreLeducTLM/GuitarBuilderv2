@@ -40,10 +40,14 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { woodProperties } from "@gb/dsp";
 import {
   type BodyShapeId,
+  BRIDGE_DEFAULT,
+  BRIDGE_SHAPES,
   curveIsValid,
   DESIGN_FIELDS,
   type DesignField,
   type GuitarType,
+  HEADSTOCK_SHAPES,
+  headstockOutlineIsValid,
   newDesignValues,
   validateDesign,
   WOOD_SLOTS,
@@ -816,6 +820,9 @@ const DESIGN_UPDATABLE: readonly string[] = [
   "name",
   "body_shape",
   "curve",
+  "headstock_shape",
+  "headstock_outline",
+  "bridge_shape",
   ...Object.values(DESIGN_VALUE_COLUMNS),
   ...Object.values(SLOT_COLUMNS),
 ];
@@ -840,6 +847,14 @@ function designRefusal(row: Record<string, unknown>): string | null {
     return "body_shape";
   }
   if (!curveIsValid(row.curve)) return "curve";
+  // supabase/migrations/20261217120000_part_shapes.sql
+  if (!(HEADSTOCK_SHAPES as readonly unknown[]).includes(row.headstock_shape)) {
+    return "headstock_shape";
+  }
+  if (!(BRIDGE_SHAPES as readonly unknown[]).includes(row.bridge_shape)) return "bridge_shape";
+  const outline = row.headstock_outline ?? null;
+  if (outline !== null && !headstockOutlineIsValid(outline)) return "headstock_outline";
+  if ((row.headstock_shape === "traced") !== (outline !== null)) return "headstock_outline";
   const input = Object.fromEntries(
     DESIGN_FIELDS.map((field) => {
       const value = row[DESIGN_VALUE_COLUMNS[field]];
@@ -887,6 +902,9 @@ function designRow(input: Record<string, unknown>, ownerId: string): Design {
     ...values,
     ...slots,
     curve: defaults.curve,
+    headstock_shape: "paddle",
+    headstock_outline: null,
+    bridge_shape: BRIDGE_DEFAULT[guitarType],
     ...input,
     id: String(input.id ?? randomUUID()),
     owner_id: ownerId,

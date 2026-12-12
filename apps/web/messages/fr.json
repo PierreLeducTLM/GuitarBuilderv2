@@ -847,6 +847,17 @@
       "dreadnought": "Dreadnought",
       "traced": "Tracé"
     },
+    "headstockShape": {
+      "paddle": "Palette",
+      "tapered": "Effilée",
+      "crowned": "Arrondie",
+      "traced": "Tracée"
+    },
+    "bridgeShape": {
+      "belly": "À ventre",
+      "rectangle": "Rectangulaire",
+      "pyramid": "Pyramide"
+    },
     "card": {
       "size": "{length} × {width} mm",
       "scale": "Diapason {scale} mm"
@@ -902,9 +913,11 @@
       "fretCount": "Nombre de frettes",
       "nutWidth": "Largeur au sillet",
       "fretboardWidth12": "Largeur de la touche à la 12e frette",
+      "bridgeShape": "Forme du chevalet",
       "compTreble": "Compensation des aigus",
       "compBass": "Compensation des graves",
       "saddleSpacing": "Écartement des cordes au sillet de chevalet",
+      "headstockShape": "Forme de la tête",
       "headstockLength": "Longueur de la tête",
       "headstockWidth": "Largeur de la tête"
     },
@@ -927,6 +940,11 @@
       "title": "Changer la forme de caisse",
       "message": "Les dimensions, les positions et la rosace de la caisse seront remplacées par celles de la forme.",
       "confirm": "Changer la forme"
+    },
+    "headstockChange": {
+      "title": "Remplacer la tête tracée ?",
+      "message": "Le contour tracé est supprimé. La largeur et la longueur de la tête sont conservées.",
+      "confirm": "Remplacer"
     },
     "discard": {
       "title": "Abandonner les modifications ?",
@@ -1067,6 +1085,25 @@
         "tooShort": "Les repères sont trop proches.",
         "incomplete": "Le contour n'a pas été trouvé sur une assez grande partie de la caisse. Utilisez une photo plus nette, avec toute la caisse visible.",
         "noWaist": "Aucune taille n'a été trouvée. Le contour doit avoir des épaules, une taille et des hanches."
+      },
+      "headstock": {
+        "open": "Tracer la tête depuis une photo",
+        "title": "Tracer une tête",
+        "description": "Marquez le sillet et l'extrémité de la tête sur la photo d'un dessin. La photo reste sur cet appareil.",
+        "hint": "Photographiez la tête bien à la verticale, avec tout son contour visible. Dessinez seulement le contour, sans les mécaniques.",
+        "photo": "Photo du croquis de la tête",
+        "markNeck": "Touchez le milieu du sillet",
+        "markTail": "Touchez l'extrémité de la tête",
+        "neck": "Sillet",
+        "tail": "Extrémité",
+        "use": "Utiliser cette tête",
+        "legendFitted": "Contour retenu",
+        "gapWarning": "La tête s'écarte du croquis de {gap} mm au plus. Vérifiez les repères.",
+        "failure": {
+          "noOutline": "Aucune ligne n'a été trouvée à l'extrémité. Placez le repère sur le contour de la tête.",
+          "tooShort": "Les repères sont trop proches.",
+          "incomplete": "Le contour n'a pas été trouvé sur une assez grande partie de la tête. Utilisez une photo plus nette, avec toute la tête visible."
+        }
       }
     }
   },

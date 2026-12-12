@@ -1,15 +1,18 @@
 import {
+  bridgeCornerRadius,
   bridgeRect,
+  bridgeShapeOf,
   type Fret,
   fretboard,
   fretboardWidthAt,
   headstock,
+  headstockHalfWidth,
   nutPosition,
   saddleLine,
 } from "./neck.ts";
 import { outlineSpans, pointOnSpan } from "./outline.ts";
 import { HEADSTOCK_FLARE } from "./shapes.ts";
-import type { CubicSpan, Design, Point } from "./types.ts";
+import type { BridgeShape, CubicSpan, Design, Point } from "./types.ts";
 
 /**
  * The 3D model of a steel-string design, described in numbers (spec: guitar-3d-view).
@@ -56,11 +59,12 @@ export const MODEL = {
   /** Distance of the outer strings from the nut's ends. */
   nutEdge: 3.6,
   bridgeHeight: 8.5,
-  bridgeCornerRadius: 8,
   /** Beyond this distance from the centreline the bridge's wings slope down... */
   bridgeWingStart: 38,
   /** ...to this fraction of its height at the ends. */
   bridgeWingEnd: 0.55,
+  /** A pyramid bridge's ends slope down to this fraction of its height (headstocks-bridges). */
+  bridgePyramidEnd: 0.4,
   saddleWidth: 3,
   saddleTop: 11,
   /** Bridge pins sit this far behind the saddle. */
@@ -143,12 +147,15 @@ export interface GuitarModel {
   readonly nut: { readonly y: number; readonly width: number };
   readonly neck: readonly NeckSection[];
   readonly headstock: {
-    /** The paddle on its face: x across and u, the distance from the nut along the face. */
+    /** The headstock's outline on its face: x across and u, the distance from the nut along the face. */
     readonly outline: readonly Point[];
     readonly pivot: Vec3;
     readonly tuners: readonly Tuner[];
   };
   readonly bridge: {
+    readonly shape: BridgeShape;
+    /** Corner radius of the footprint. */
+    readonly cornerRadius: number;
     readonly x: number;
     readonly y: number;
     readonly width: number;
@@ -305,7 +312,7 @@ export function guitarModel(design: Design): GuitarModel {
     });
   }
 
-  // Headstock: the plan's paddle laid on a face tilted back about the nut.
+  // Headstock: the plan's headstock laid on a face tilted back about the nut.
   const tilt = (MODEL.headstockTilt * Math.PI) / 180;
   const pivot: Vec3 = [0, nutY, 0];
   const headstockPoint = (x: number, u: number, w: number): Vec3 => [
@@ -315,11 +322,13 @@ export function guitarModel(design: Design): GuitarModel {
   ];
   const paddle = headstock(design).map(([x, y]): Point => [x, nutY - y]);
   const reach = design.headstockLength - HEADSTOCK_FLARE;
-  const tunerX = design.headstockWidth / 2 - MODEL.tunerInset;
   const tuners: Tuner[] = [];
   for (const s of [-1, 1] as const) {
     for (const f of MODEL.tunerSpread) {
-      tuners.push({ side: s, x: s * tunerX, u: HEADSTOCK_FLARE + reach * f });
+      const u = HEADSTOCK_FLARE + reach * f;
+      // Inset from the edge, and never past the middle of a narrow headstock's half.
+      const half = headstockHalfWidth(design, u);
+      tuners.push({ side: s, x: s * Math.max(half - MODEL.tunerInset, half / 2), u });
     }
   }
 
@@ -367,7 +376,14 @@ export function guitarModel(design: Design): GuitarModel {
     nut: { y: nutY, width: design.nutWidth },
     neck,
     headstock: { outline: paddle, pivot, tuners },
-    bridge: { x: bridge.x, y: bridge.y, width: bridge.width, depth: bridge.height },
+    bridge: {
+      shape: bridgeShapeOf(design),
+      cornerRadius: bridgeCornerRadius(design),
+      x: bridge.x,
+      y: bridge.y,
+      width: bridge.width,
+      depth: bridge.height,
+    },
     saddle,
     pins,
     strings,
