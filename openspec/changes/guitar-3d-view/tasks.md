@@ -36,12 +36,12 @@
 
 ## 3. Model description in `@gb/geometry`
 
-- [ ] 3.1 Add `model.ts` with `guitarModel(design)` (design decision 2): `depthAt`, `backZ`, the closed outline polyline, and the 2D profiles of the soundhole, rosette, pickguard, fretboard, nut, bridge footprint and headstock paddle. Verify unit tests:
+- [x] 3.1 Add `model.ts` with `guitarModel(design)` (design decision 2): `depthAt`, `backZ`, the closed outline polyline, and the 2D profiles of the soundhole, rosette, pickguard, fretboard, nut, bridge footprint and headstock paddle. Verify unit tests:
   - the Orchestra parts scenario: outline widths at 95, 188 and 352; soundhole 100 at 146; nut face at −357.8; saddle ends; bridge from 277.4 to 312.4 and ±76; fretboard end 92.2;
   - the depth 97.0 at 188;
   - the back rise of 4 mm at the centre and 0 at the edge;
   - polyline points on the outline within 0.01 mm.
-- [ ] 3.2 Add the placements:
+- [x] 3.2 Add the placements:
   - frets (y = d(n), half-width), dots (the Construction scenario's positions, double at 12);
   - the headstock pivot, 14° tilt and 14 mm thickness, and the six tuner positions;
   - the neck sections (21 mm at the nut to 24 mm at the body, fretboard included, with the heel);
@@ -53,19 +53,19 @@
   - the headstock outline measured along the tilted face (44.5 at the nut, 76 from 25 to 175);
   - neck thickness at both ends;
   - the strings evenly spaced along the saddle line and ending at the expected posts.
-- [ ] 3.3 Add the outline tangent check (Reflection Lines Check). Verify unit tests:
+- [x] 3.3 Add the outline tangent check (Reflection Lines Check). Verify unit tests:
   - for the three built-in shapes, the direction is equal on both sides of U, W and B, and square to the centreline at N and T;
   - a deliberately broken curve fails the check.
-- [ ] 3.4 Run `pnpm --filter @gb/geometry mutation` and add tests for surviving mutants in `model.ts`. Verify no mutant survives in `depthAt`, `backZ`, the fret and string placements and the tangent check, or each survivor is marked equivalent with a reason.
+- [x] 3.4 Run `pnpm --filter @gb/geometry mutation` and add tests for surviving mutants in `model.ts`. Verify no mutant survives in `depthAt`, `backZ`, the fret and string placements and the tangent check, or each survivor is marked equivalent with a reason.
 
 ## 4. Finish tokens
 
-- [ ] 4.1 Add a `finish` token group to `@gb/ui`: the base and grain colours of spruce, rosewood, mahogany, ebony, bone, ivoroid, purfling and tortoise, and the colours of nickel, chrome, bronze, steel and abalone. Take the values from the prototype and tune them against the references. Verify a token test lists every material, and `pnpm check` finds no raw colour in `apps/web`.
+- [x] 4.1 Add a `finish` token group to `@gb/ui`: the base and grain colours of spruce, rosewood, mahogany, ebony, bone, ivoroid, purfling and tortoise, and the colours of nickel, chrome, bronze, steel and abalone. Take the values from the prototype and tune them against the references. Verify a token test lists every material, and `pnpm check` finds no raw colour in `apps/web`.
 
 ## 5. Meshes and materials in `apps/web`
 
 - [ ] 5.1 Add `three` and `@types/three` to `apps/web`, pinned to their current releases. Verify `pnpm install` and `pnpm --filter web typecheck` pass and the designer route's first-load JavaScript does not grow (`pnpm build` output before and after).
-- [ ] 5.2 In `src/lib/designs/model3d/`, build the `BufferGeometry` of every part from `guitarModel`:
+- [x] 5.2 In `src/lib/designs/model3d/`, build the `BufferGeometry` of every part from `guitarModel`:
   - top with the soundhole;
   - sides in three bands (binding, rosewood, binding);
   - arched back;
@@ -82,7 +82,7 @@
   - fret meshes at d(n);
   - every geometry free of `NaN`;
   - a rebuild of the Orchestra defaults under 100 ms in the test environment (reported, not a hard fail on CI).
-- [ ] 5.3 Build the materials and lighting (design decision 4):
+- [x] 5.3 Build the materials and lighting (design decision 4):
   - procedural canvas textures from the `finish` tokens, generated once;
   - clearcoat woods, metals, abalone;
   - the studio environment, spot key with shadows, fill and rim;

@@ -18,6 +18,21 @@ export {
   withinLimit,
 } from "./limits.ts";
 export {
+  type GuitarModel,
+  type GuitarString,
+  guitarModel,
+  MODEL,
+  type NeckSection,
+  type OutlineJoint,
+  outlineHalfWidth,
+  outlineIsSmooth,
+  outlineJoints,
+  outlinePolyline,
+  type RosetteMaterial,
+  type Tuner,
+  type Vec3,
+} from "./model.ts";
+export {
   bridgeRect,
   type Fret,
   type Fretboard,
