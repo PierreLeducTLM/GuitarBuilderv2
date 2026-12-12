@@ -5,6 +5,8 @@ import {
   DESIGN_CURVE_KEYS,
   type DesignCurve,
   type MeasurementRoles,
+  PART_PHOTOS_BUCKET,
+  partPhotoPath,
   type SpectrumRecord,
   type StepMeasurement,
   stepPhotoPath,
@@ -32,6 +34,13 @@ describe("toGuitarType", () => {
     expect(toGuitarType("steel_string")).toBe("steel_string");
     expect(toGuitarType(null)).toBeNull();
     expect(toGuitarType("electric")).toBeNull();
+  });
+});
+
+describe("partPhotoPath", () => {
+  it("places a photo in its part's folder of the private bucket", () => {
+    expect(PART_PHOTOS_BUCKET).toBe("part-photos");
+    expect(partPhotoPath("p1", "1733500000000_k3j9x2ab.jpg")).toBe("p1/1733500000000_k3j9x2ab.jpg");
   });
 });
 
