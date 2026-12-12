@@ -70,7 +70,7 @@ The system SHALL organize the signed-in application into four destinations, in t
 #### Scenario: Sections under Builds and Tools
 - **WHEN** the URLs of the application are listed
 - **THEN** Builds holds `/builds` and the build URLs of `guitar-builds`
-- **AND** Tools holds Designs / Modèles at `/designs` with the design URLs of `guitar-design`, Wood panels / Panneaux de bois at `/wood-properties` and Simulator / Simulateur at `/simulator`
+- **AND** Tools holds Designs / Modèles at `/designs` with the design URLs of `guitar-design`, Parts / Pièces at `/parts` with the part URLs of `parts-inventory`, Wood panels / Panneaux de bois at `/wood-properties` and Simulator / Simulateur at `/simulator`
 
 #### Scenario: Administrator sections
 - **WHEN** the URLs available to an administrator are listed
@@ -90,8 +90,12 @@ The system SHALL organize the signed-in application into four destinations, in t
 - **WHEN** a signed-in user opens `/designs/<id of one of their designs>`
 - **THEN** the Tools destination shows that design's designer
 
+#### Scenario: Opening a part URL directly
+- **WHEN** a signed-in user opens `/parts/<id of one of their parts>`
+- **THEN** the Tools destination shows that part's page
+
 ### Requirement: Navigation Entry Presentation
-The system SHALL show each navigation entry with an icon and its label, and SHALL highlight as active the most specific entry that contains the current URL. A destination's tab is active for every URL it holds, so the Tools tab is active on `/tools`, `/designs`, `/wood-properties` and `/simulator`; in the sidebar, the section's own entry is active instead. The browser tab title is "Guitar Build Tracking App".
+The system SHALL show each navigation entry with an icon and its label, and SHALL highlight as active the most specific entry that contains the current URL. A destination's tab is active for every URL it holds, so the Tools tab is active on `/tools`, `/designs`, `/parts`, `/wood-properties` and `/simulator`; in the sidebar, the section's own entry is active instead. The browser tab title is "Guitar Build Tracking App".
 
 #### Scenario: Active section for a nested URL
 - **WHEN** the user is viewing `/builds/7f3c-example/steps/TopPanel`
@@ -360,7 +364,7 @@ The system SHALL, on viewports at least 1024 px wide, show a sidebar along the l
 #### Scenario: Sidebar content
 - **GIVEN** a signed-in administrator on a viewport 1280 px wide
 - **WHEN** the shell is displayed
-- **THEN** the sidebar shows, from top to bottom: "Guitar Builder" with the logo; Builds with the recent builds under it; Tools with Designs, Wood panels and Simulator; Assistant; References and Admin; and the account entry showing the user's email address
+- **THEN** the sidebar shows, from top to bottom: "Guitar Builder" with the logo; Builds with the recent builds under it; Tools with Designs, Parts, Wood panels and Simulator; Assistant; References and Admin; and the account entry showing the user's email address
 - **AND** no bottom tab bar is shown
 
 #### Scenario: Recent builds
@@ -390,7 +394,7 @@ The system SHALL show at the top of every shell page a bar with the page's title
 - **THEN** the bar shows "Tools" and no return control
 
 ### Requirement: Tools Page
-The system SHALL provide at `/tools` a page that lists the tools, each with its icon, name and a one-line description, in this order: Designs, Wood panels, Simulator. Selecting a tool opens its section.
+The system SHALL provide at `/tools` a page that lists the tools, each with its icon, name and a one-line description, in this order: Designs, Parts, Wood panels, Simulator. Selecting a tool opens its section.
 
 #### Scenario: Open a tool
 - **GIVEN** a signed-in user on `/tools`
@@ -408,6 +412,12 @@ The system SHALL provide at `/tools` a page that lists the tools, each with its 
 - **GIVEN** a signed-in user on a narrow viewport viewing `/wood-properties`
 - **WHEN** the user selects the page bar's return control
 - **THEN** the Tools page at `/tools` is displayed
+
+#### Scenario: Open the parts library
+- **GIVEN** a signed-in user on `/tools`
+- **WHEN** the user selects "Parts"
+- **THEN** the URL becomes `/parts`
+- **AND** the parts library is displayed
 
 ### Requirement: You Page
 The system SHALL provide at `/you` a page with: "Signed in as" and the user's email address; the language switcher; the theme selector; for administrators only, an "Administration" group with References and Admin; and the "Sign Out" action.
