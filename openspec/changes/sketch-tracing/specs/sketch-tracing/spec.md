@@ -1,0 +1,120 @@
+## Purpose
+A luthier often starts from a drawing. This capability turns a photo of a sketch, a full-size template, a half outline or a tracing of a real guitar into the body shape of a design (`guitar-design`), with a fixed algorithm whose result the user checks before using it. No AI is involved, and the photo never leaves the device.
+
+## ADDED Requirements
+
+### Requirement: Trace Action
+The system SHALL offer the owner of a design "Trace from photo" in the designer's "Body" group. It opens a dialog titled "Trace a Sketch". The action is not shown in a read-only designer.
+
+#### Scenario: Opening the dialog
+- **WHEN** the owner selects "Trace from photo"
+- **THEN** the "Trace a Sketch" dialog opens with "Choose photo" and the hint "Photograph the drawing from straight above, with the whole body in view. A half outline works too."
+
+#### Scenario: Administrator
+- **WHEN** an administrator opens another user's design
+- **THEN** "Trace from photo" is not shown
+
+### Requirement: Choosing a Photo
+The system SHALL accept a photo chosen from the device, or taken with the camera on a phone, and process it only on the device: the photo is never uploaded or stored. The image is scaled so that its long side is at most 1200 px. A file that cannot be read as an image shows "This photo can't be read. Choose a JPEG, PNG or WebP image." and nothing else changes.
+
+#### Scenario: A photo is chosen
+- **WHEN** the owner chooses a photo
+- **THEN** the photo is shown with the prompt "Tap the neck end of the body"
+- **AND** no request carries the photo
+
+#### Scenario: Not an image
+- **WHEN** the owner chooses a text file
+- **THEN** "This photo can't be read. Choose a JPEG, PNG or WebP image." is shown
+
+### Requirement: Marking the Ends
+The system SHALL let the owner mark the neck end and then the tail end of the body on the photo, with a "Body length" field in mm that defaults to the design's body length and accepts 300 to 600. "Trace" is enabled once both ends are marked and the length is valid. The marks can be moved with the arrow keys, by 1 px of the image or 10 px with Shift. "Start over" removes both marks.
+
+#### Scenario: Marking
+- **WHEN** the owner taps the photo twice
+- **THEN** the first tap places "Neck end", the prompt becomes "Tap the tail end of the body", and the second tap places "Tail end"
+- **AND** "Trace" is enabled
+
+#### Scenario: Body length out of range
+- **WHEN** both ends are marked and the body length is 250
+- **THEN** "Trace" is disabled and "Body length must be between 300 and 600 mm" is shown
+
+#### Scenario: Keyboard
+- **WHEN** the "Neck end" mark has focus and the owner presses Shift+Right Arrow
+- **THEN** the mark moves 10 px of the image to the right
+
+### Requirement: Tracing Algorithm
+The system SHALL trace the sketch with a fixed algorithm, the same on every device. The outline is the ink line through the two marks, between the two ends, with small gaps closed, measured across the centreline at the middle of the line; a half outline is mirrored. The trace is then fitted to the outline model of `guitar-design`: widths and positions from the traced extremes, rounded to 0.1 mm, and each span's curve constants by least squares, in steps of 0.01 from 0.05 to 0.95.
+
+#### Scenario: A drawn Orchestra
+- **GIVEN** a drawing of the Orchestra default outline with its soundhole and bridge, photographed slightly rotated, and the marks on its two ends with a body length of 492
+- **WHEN** it is traced
+- **THEN** the upper bout, waist and lower bout widths are within 1 mm of 286, 238 and 381
+- **AND** the fitted outline is within 2 mm of the drawn one
+
+#### Scenario: A half outline
+- **GIVEN** a drawing of one half of the Orchestra outline along a centreline
+- **WHEN** it is traced
+- **THEN** the other half is mirrored and the result reads "Half outline, mirrored"
+
+#### Scenario: Drawings attached to the body
+- **GIVEN** a drawing whose neck lines run from the body to the edge of the page
+- **WHEN** it is traced
+- **THEN** the neck and the page edge are not taken as part of the outline
+
+#### Scenario: Scale
+- **WHEN** the same photo is traced with a body length of 984 instead of 492
+- **THEN** every width and position is doubled, within 2 mm
+
+### Requirement: Trace Result
+The system SHALL show the result before anything changes: over the photo, the traced line in the trace colour and the fitted outline in the dimension colour; the body length, the three widths, the three positions and "Largest gap: <n> mm", the largest distance from the traced line to the fitted outline; "Half outline, mirrored" when it was one; and "Use this outline", "Start over" and "Cancel".
+
+#### Scenario: Large gap
+- **WHEN** the largest gap is more than 3 mm
+- **THEN** "The outline differs from the sketch by up to <n> mm. Check the marks, or adjust the values after using it." is shown
+
+#### Scenario: Result of a clean drawing
+- **WHEN** a clean drawing of the Orchestra outline is traced with a body length of 492
+- **THEN** the result shows "Body length 492 mm" and a largest gap of 2 mm or less, without the warning
+
+### Requirement: Trace Failures
+The system SHALL show one message per reason a trace fails, and keep the marks so that they can be moved and the sketch traced again.
+
+#### Scenario: Messages
+- **WHEN** a trace fails
+- **THEN** no line near the tail mark shows "No line was found at the tail end. Put the mark on the outline."
+- **AND** marks less than 100 px of the image apart show "The marks are too close together."
+- **AND** a line found on too few rows shows "The outline was not found on enough of the body. Use a sharper photo with the whole body in view."
+- **AND** no upper bout, waist and lower bout in order shows "No waist was found. The outline needs an upper bout, a waist and a lower bout."
+
+#### Scenario: Tail mark off the line
+- **WHEN** the tail mark is placed on blank paper far from any line and the owner selects "Trace"
+- **THEN** "No line was found at the tail end. Put the mark on the outline." is shown and both marks stay
+
+### Requirement: Using a Trace
+The system SHALL, on "Use this outline", close the dialog and set the design's shape to "Traced", its curve constants, body length, widths and positions to the result. The depths, the soundhole, the neck, the bridge, the headstock and the woods are kept. The design is unsaved until "Save". Values outside the designer's ranges show the designer's usual errors. "Cancel" and the close control change nothing.
+
+#### Scenario: Using and saving a trace
+- **GIVEN** an Orchestra design with scale length 632.5
+- **WHEN** the owner traces a sketch, selects "Use this outline" and then "Save"
+- **THEN** the bar shows "Traced", the plan shows the traced outline, the scale length is still 632.5, and "Design saved" is shown
+- **AND** reopening the design shows "Traced" and the traced values
+
+#### Scenario: Cancel
+- **WHEN** the owner traces a sketch and selects "Cancel"
+- **THEN** the design's values and shape are unchanged and nothing is unsaved
+
+### Requirement: Traced Shape
+The system SHALL name a traced design's shape "Traced" on its library card, in the designer's bar and in the "Body shape" select, which lists "Traced" only for a traced design. "New Design" does not offer it. "Duplicate" keeps it.
+
+#### Scenario: Library card
+- **GIVEN** a saved traced design "Sketch #1"
+- **WHEN** the library is shown
+- **THEN** its card shows "Traced" and the traced outline
+
+### Requirement: Tracing Localization
+The system SHALL show every label and message of the trace dialog in English and French, with the language's decimal separator.
+
+#### Scenario: French
+- **GIVEN** the language is French
+- **WHEN** the owner opens the trace dialog on a traced design
+- **THEN** the title reads "Tracer un croquis", the action "Tracer depuis une photo" and the shape "Tracé"
