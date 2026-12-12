@@ -21,4 +21,6 @@ export interface BuildDetailData extends BuildSummary {
   updatedAt: string;
   /** The stored step state, read leniently by `mergeStepState`. */
   sequenceState: unknown;
+  /** The design the build is made from (guitar-builds: Build Design), or null. */
+  designId: string | null;
 }

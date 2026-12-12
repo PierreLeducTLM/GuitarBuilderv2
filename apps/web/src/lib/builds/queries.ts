@@ -51,7 +51,9 @@ export const getBuild = cache(async (id: string): Promise<BuildDetailData | null
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("builds")
-    .select("id, owner_id, name, guitar_type, bobo_neck, created_at, updated_at, sequence_state")
+    .select(
+      "id, owner_id, name, guitar_type, bobo_neck, created_at, updated_at, sequence_state, design_id",
+    )
     .eq("id", id)
     .maybeSingle();
   if (error || !data) return null;
@@ -64,5 +66,6 @@ export const getBuild = cache(async (id: string): Promise<BuildDetailData | null
     createdAt: data.created_at,
     updatedAt: data.updated_at,
     sequenceState: data.sequence_state,
+    designId: data.design_id,
   };
 });

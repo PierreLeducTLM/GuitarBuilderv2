@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { BuildFrame } from "@/components/builds/BuildFrame";
 import { BuildProvider } from "@/components/builds/BuildProvider";
 import { getBuild } from "@/lib/builds/queries";
+import { getDesign } from "@/lib/designs/queries";
 import { DEFAULT_ROUTE, SIGN_IN_ROUTE } from "@/lib/routes";
 import { getShellSession } from "@/lib/session";
 
@@ -15,8 +16,15 @@ export default async function BuildLayout({ params, children }: LayoutProps<"/bu
   if (!session) redirect(SIGN_IN_ROUTE);
   const build = await getBuild(id);
   if (!build) redirect(DEFAULT_ROUTE);
+  // guitar-builds: Build Design. Read with the reader's own access, like the designer.
+  const design = build.designId ? await getDesign(build.designId) : null;
   return (
-    <BuildProvider key={build.id} build={build} canEdit={build.ownerId === session.userId}>
+    <BuildProvider
+      key={build.id}
+      build={build}
+      canEdit={build.ownerId === session.userId}
+      design={design}
+    >
       <BuildFrame>{children}</BuildFrame>
     </BuildProvider>
   );

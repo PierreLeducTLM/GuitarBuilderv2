@@ -3,12 +3,12 @@
 import { woodProperties } from "@gb/dsp";
 import { Button, Panel } from "@gb/ui";
 import { AudioLines } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, useReducer, useState } from "react";
 import { PageBar } from "@/components/shell/PageBar";
 import { TapToneDialog } from "@/components/tap-tone/TapToneDialog";
 import { parentOf } from "@/lib/routes";
-import { parseInputs, validateInputs } from "@/lib/wood/calculator";
+import { DEFAULT_INPUTS, parseInputs, validateInputs } from "@/lib/wood/calculator";
 import { type CalculatorState, calculatorReducer, INITIAL_CALCULATOR } from "@/lib/wood/panel";
 import type { WoodPanelSummary } from "@/lib/wood/types";
 import { useWoodPanels } from "./useWoodPanels";
@@ -53,10 +53,38 @@ const plateValues = (inputs: CalculatorState["inputs"]) => {
   ]);
 };
 
+/** The target plate of a design: body length by lower bout width (Plate Size from a Design). */
+export interface DesignPlate {
+  name: string;
+  length: number;
+  width: number;
+}
+
+const startingState = (plate: DesignPlate | null): CalculatorState =>
+  plate
+    ? {
+        ...INITIAL_CALCULATOR,
+        inputs: {
+          ...DEFAULT_INPUTS,
+          plateLength: String(plate.length),
+          plateWidth: String(plate.width),
+        },
+      }
+    : INITIAL_CALCULATOR;
+
 /** wood-panel-properties: the calculator page with its three areas. */
-export function WoodCalculator({ panels }: { panels: WoodPanelSummary[] | null }) {
+export function WoodCalculator({
+  panels,
+  fromDesign = null,
+}: {
+  panels: WoodPanelSummary[] | null;
+  fromDesign?: DesignPlate | null;
+}) {
   const t = useTranslations("wood");
-  const [state, dispatch] = useReducer(calculatorReducer, INITIAL_CALCULATOR);
+  const format = useFormatter();
+  const [state, dispatch] = useReducer(calculatorReducer, fromDesign, startingState);
+  // The note stays until the inputs are reset or a saved panel replaces them.
+  const [designNote, setDesignNote] = useState(fromDesign);
   const actions = useWoodPanels(state, dispatch);
   const downloadReport = useWoodReport(state);
   const [measuring, setMeasuring] = useState(false);
@@ -73,6 +101,19 @@ export function WoodCalculator({ panels }: { panels: WoodPanelSummary[] | null }
         title={t("title")}
         back={tools ? { href: tools.href, label: tNav(tools.id) } : undefined}
       />
+      {designNote ? (
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-inset px-4 py-3 text-sm text-fg"
+          data-testid="design-plate"
+        >
+          {t("plate.fromDesign", {
+            name: designNote.name,
+            length: format.number(designNote.length, { maximumFractionDigits: 1 }),
+            width: format.number(designNote.width, { maximumFractionDigits: 1 }),
+          })}
+        </p>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <Area id="wood-inputs-title" title={t("areas.inputs")}>
           <WoodInputs
@@ -91,7 +132,10 @@ export function WoodCalculator({ panels }: { panels: WoodPanelSummary[] | null }
               ),
             }}
             onChange={(key, value) => dispatch({ type: "edited", key, value })}
-            onReset={() => dispatch({ type: "reset" })}
+            onReset={() => {
+              setDesignNote(null);
+              dispatch({ type: "reset" });
+            }}
           />
         </Area>
         <Area id="wood-results-title" title={t("areas.results")} className="lg:sticky lg:top-6">
@@ -110,7 +154,10 @@ export function WoodCalculator({ panels }: { panels: WoodPanelSummary[] | null }
         <WoodLibrary
           panels={panels}
           loadedId={state.loadedId}
-          onOpen={actions.open}
+          onOpen={(panel) => {
+            setDesignNote(null);
+            return actions.open(panel);
+          }}
           onDelete={actions.remove}
           onLoadDefaults={actions.loadDefaults}
           loadingDefaults={actions.loadingDefaults}

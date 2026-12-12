@@ -7,6 +7,7 @@ export type Database = {
         Row: {
           bobo_neck: boolean;
           created_at: string;
+          design_id: string | null;
           guitar_type: string | null;
           id: string;
           name: string;
@@ -20,6 +21,7 @@ export type Database = {
         Insert: {
           bobo_neck: boolean;
           created_at?: string;
+          design_id?: string | null;
           guitar_type?: string | null;
           id?: string;
           name: string;
@@ -32,6 +34,7 @@ export type Database = {
         Update: {
           bobo_neck?: boolean;
           created_at?: string;
+          design_id?: string | null;
           guitar_type?: string | null;
           id?: string;
           name?: string;
@@ -41,7 +44,15 @@ export type Database = {
           share_token?: string | null;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "builds_design_id_fkey";
+            columns: ["design_id"];
+            isOneToOne: false;
+            referencedRelation: "guitar_designs";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       default_wood_panels: {
         Row: {
