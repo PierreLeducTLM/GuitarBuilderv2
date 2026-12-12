@@ -24,6 +24,7 @@ function part(overrides: Partial<WoodPart> & Pick<WoodPart, "id" | "name">): Woo
     width: 215,
     thickness: 3.5,
     pieces: 2,
+    photoUrl: null,
     ...overrides,
   };
 }
@@ -36,6 +37,7 @@ const cedar = part({
   length: 480,
   width: 180,
   thickness: 2,
+  photoUrl: "https://storage.test/p2/cover.jpg",
 });
 const back = part({ id: "p3", name: "EIR back", category: "back", species: "rosewood" });
 const neck = part({
@@ -47,6 +49,7 @@ const neck = part({
   width: null,
   thickness: null,
   pieces: 1,
+  photoUrl: "https://storage.test/p4/cover.jpg",
 });
 const sides = part({
   id: "p5",
@@ -72,6 +75,18 @@ function renderWoods(woods: Partial<Woods> = {}, locale: TestLocale = "en") {
     { locale },
   );
   return onChange;
+}
+
+/** The Woods group with one extra Top part, chosen. */
+function renderWithTop(overrides: Partial<WoodPart> & Pick<WoodPart, "id" | "name">) {
+  renderWithIntl(
+    <DesignWoods
+      design={orchestra}
+      woods={{ ...NO_WOODS, top: overrides.id }}
+      parts={[...parts, part(overrides)]}
+      onChange={vi.fn()}
+    />,
+  );
 }
 
 const slot = (name: string) => screen.getByRole("combobox", { name });
@@ -144,6 +159,18 @@ describe("Fit Check", () => {
     expect(
       within(fitOf("neck")).getByText("The 3D view shows the default wood for this part."),
     ).toBeTruthy();
+  });
+
+  it("says when the model shows a top's photo, and not for a part without one", () => {
+    renderWoods({ top: "p2", back: "p3" });
+    expect(within(fitOf("top")).getByText("The 3D view shows this part's photo.")).toBeTruthy();
+    expect(within(fitOf("back")).queryByText(/The 3D view shows/)).toBeNull();
+  });
+
+  it("shows a photo of Other wood rather than the default", () => {
+    renderWithTop({ id: "p6", name: "Mystery top", species: "other", photoUrl: "https://p/6.jpg" });
+    expect(within(fitOf("top")).getByText("The 3D view shows this part's photo.")).toBeTruthy();
+    expect(within(fitOf("top")).queryByText(/default wood/)).toBeNull();
   });
 
   it("needs twice the side length from one-piece sides", () => {

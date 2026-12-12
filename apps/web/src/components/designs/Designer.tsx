@@ -56,7 +56,7 @@ import {
   parseInputs,
   sameValues,
 } from "@/lib/designs/form";
-import type { WoodChoices } from "@/lib/designs/model3d/woods";
+import type { WoodChoice, WoodChoices } from "@/lib/designs/model3d/woods";
 import type { PartShapes, StoredDesign, DesignWoods as Woods } from "@/lib/designs/types";
 import type { WoodPart } from "@/lib/parts/types";
 import { createClient } from "@/lib/supabase/client";
@@ -156,12 +156,17 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
       !sameWoods(woods, saved.woods) ||
       !sameShapes(shapes, saved.shapes));
 
-  // The species and pieces of each chosen part, for the 3D view (Woods on the Model).
+  // The species, pieces and photo of each chosen part, for the 3D view (Woods on the
+  // Model, Part Photos on the Model).
   const modelWoods = useMemo(() => {
-    const choices: Record<string, { species: WoodPart["species"]; pieces: 1 | 2 }> = {};
+    const choices: Record<string, WoodChoice> = {};
     for (const part of parts) {
       if (woods[part.category] === part.id) {
-        choices[part.category] = { species: part.species, pieces: part.pieces };
+        choices[part.category] = {
+          species: part.species,
+          pieces: part.pieces,
+          photo: part.photoUrl,
+        };
       }
     }
     return choices as WoodChoices;

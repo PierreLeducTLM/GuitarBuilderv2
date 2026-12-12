@@ -1079,7 +1079,8 @@
         "width": "Width not measured",
         "thickness": "Thickness not measured"
       },
-      "shownDefault": "The 3D view shows the default wood for this part."
+      "shownDefault": "The 3D view shows the default wood for this part.",
+      "shownPhoto": "The 3D view shows this part's photo."
     },
     "trace": {
       "open": "Trace from photo",

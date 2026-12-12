@@ -14,7 +14,7 @@ import { ChevronDown } from "lucide-react";
 import type { Route } from "next";
 import { useFormatter, useTranslations } from "next-intl";
 import { GuardedLink } from "@/components/shell/NavigationGuard";
-import { SLOT_DEFAULT, SPECIES_WOOD } from "@/lib/designs/model3d/woods";
+import { isPhotoSlot, SLOT_DEFAULT, SPECIES_WOOD } from "@/lib/designs/model3d/woods";
 import type { DesignWoods as Woods } from "@/lib/designs/types";
 import type { WoodPart } from "@/lib/parts/types";
 
@@ -93,7 +93,9 @@ export function DesignWoods({ design, woods, parts, onChange }: DesignWoodsProps
           }
           const need = chosen ? woodNeed(design, slot, chosen.pieces) : null;
           const fit = chosen && need ? checkFit(need, chosen) : null;
-          const shownDefault = chosen && (!chosen.species || !SPECIES_WOOD[chosen.species]);
+          const shownPhoto = Boolean(chosen?.photoUrl) && isPhotoSlot(slot);
+          const shownDefault =
+            chosen && !shownPhoto && (!chosen.species || !SPECIES_WOOD[chosen.species]);
           return (
             <div key={slot} data-slot={slot} className="flex flex-col gap-2">
               <SelectField
@@ -126,6 +128,7 @@ export function DesignWoods({ design, woods, parts, onChange }: DesignWoodsProps
                       ))}
                     </ul>
                   )}
+                  {shownPhoto ? <p className="text-sm text-fg-dim">{t("shownPhoto")}</p> : null}
                   {shownDefault ? <p className="text-sm text-fg-dim">{t("shownDefault")}</p> : null}
                   <GuardedLink href={`/parts/${chosen.id}` as Route} className={LINK}>
                     {t("openPart", { name: chosen.name })}

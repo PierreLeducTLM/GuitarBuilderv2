@@ -94,7 +94,10 @@ export async function listPanelOptions(userId: string): Promise<PanelOption[]> {
   }));
 }
 
-/** The user's own wood parts, by name, for the designer's Woods group (design-woods). */
+/**
+ * The user's own wood parts, by name, for the designer's Woods group (design-woods), each
+ * with a signed link to its cover photo.
+ */
 export async function listWoodParts(userId: string): Promise<WoodPart[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -104,20 +107,29 @@ export async function listWoodParts(userId: string): Promise<WoodPart[]> {
     .in("category", [...WOOD_CATEGORIES])
     .order("name", { ascending: true });
   if (error || !data) return [];
-  return (data as unknown as PartRow[]).flatMap((row) => {
+  const parts = (data as unknown as PartRow[]).flatMap((row) => {
     const part = rowToPart(row);
-    if (!part || !isWoodCategory(part.category)) return [];
-    return [
-      {
-        id: part.id,
-        name: part.name,
-        category: part.category,
-        species: part.species,
-        length: part.length,
-        width: part.width,
-        thickness: part.thickness,
-        pieces: part.pieces,
-      },
-    ];
+    return part && isWoodCategory(part.category) ? [{ ...part, category: part.category }] : [];
+  });
+  // The cover photo of each part, for the 3D view (design-woods: Part Photos on the Model).
+  const cover = (part: StoredPart) =>
+    part.photos[0] ? partPhotoPath(part.id, part.photos[0]) : null;
+  const links = await signedLinks(
+    supabase,
+    parts.flatMap((part) => cover(part) ?? []),
+  );
+  return parts.map((part) => {
+    const path = cover(part);
+    return {
+      id: part.id,
+      name: part.name,
+      category: part.category,
+      species: part.species,
+      length: part.length,
+      width: part.width,
+      thickness: part.thickness,
+      pieces: part.pieces,
+      photoUrl: path ? (links.get(path) ?? null) : null,
+    };
   });
 }

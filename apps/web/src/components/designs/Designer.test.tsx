@@ -127,6 +127,7 @@ const parts: WoodPart[] = [
     width: 215,
     thickness: 3.5,
     pieces: 2,
+    photoUrl: "https://storage.test/p2/cover.jpg",
   },
   {
     id: "p3",
@@ -137,6 +138,7 @@ const parts: WoodPart[] = [
     width: 215,
     thickness: 3,
     pieces: 2,
+    photoUrl: null,
   },
 ];
 
@@ -245,7 +247,7 @@ describe("Woods", () => {
     renderDesigner();
     expect((screen.getByRole("combobox", { name: "Back" }) as HTMLSelectElement).value).toBe("p3");
     expect(JSON.parse(screen.getByTestId("model-view").dataset.woods ?? "{}")).toEqual({
-      back: { species: "rosewood", pieces: 2 },
+      back: { species: "rosewood", pieces: 2, photo: null },
     });
   });
 
@@ -257,8 +259,8 @@ describe("Woods", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Top" }), "p2");
     expect(screen.getByTestId("unsaved")).toBeTruthy();
     expect(JSON.parse(screen.getByTestId("model-view").dataset.woods ?? "{}")).toEqual({
-      top: { species: "cedar", pieces: 2 },
-      back: { species: "rosewood", pieces: 2 },
+      top: { species: "cedar", pieces: 2, photo: "https://storage.test/p2/cover.jpg" },
+      back: { species: "rosewood", pieces: 2, photo: null },
     });
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Design saved")).toBeTruthy();

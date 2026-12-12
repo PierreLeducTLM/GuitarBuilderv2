@@ -30,4 +30,6 @@ export interface WoodPart {
   width: number | null;
   thickness: number | null;
   pieces: 1 | 2;
+  /** A signed link to the part's cover photo, or null without a photo (Part Photos on the Model). */
+  photoUrl: string | null;
 }

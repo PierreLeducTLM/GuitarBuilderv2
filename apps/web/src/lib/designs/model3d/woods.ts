@@ -1,4 +1,4 @@
-import type { WoodSlot } from "@gb/geometry";
+import type { GuitarModel, Point, WoodSlot } from "@gb/geometry";
 import { finish, type WoodFinish, type WoodName } from "@gb/ui/tokens";
 import {
   CanvasTexture,
@@ -31,6 +31,8 @@ import type { PartName } from "./geometry";
 export interface WoodChoice {
   readonly species: Species | null;
   readonly pieces: 1 | 2;
+  /** A link to the part's cover photo (Part Photos on the Model). */
+  readonly photo?: string | null;
 }
 export type WoodChoices = Readonly<Partial<Record<WoodSlot, WoodChoice>>>;
 
@@ -177,18 +179,241 @@ export function woodTexture(slot: WoodSlot, wood: WoodName, pieces: 1 | 2): Text
   }
 }
 
-/** The species materials of one viewer, made on first use and kept until disposed. */
+// ---------------------------------------------------------------------------
+// Part Photos on the Model (design-woods; part-photos-on-model design decisions 2 to 4)
+// ---------------------------------------------------------------------------
+
+/** The slots whose surfaces show a part's photo; the others keep the species. */
+export const PHOTO_SLOTS = ["top", "back", "sides"] as const;
+export type PhotoSlot = (typeof PHOTO_SLOTS)[number];
+
+export const isPhotoSlot = (slot: WoodSlot): slot is PhotoSlot =>
+  (PHOTO_SLOTS as readonly WoodSlot[]).includes(slot);
+
+/** The photo a slot shows for a choice, if any. */
+export function slotPhoto(slot: WoodSlot, choice: WoodChoice | undefined): string | null {
+  return isPhotoSlot(slot) && choice?.photo ? choice.photo : null;
+}
+
+/**
+ * A surface in mm, as its texture maps it: `u` across the texture (left to right) and `v`
+ * along it (bottom to top).
+ */
+export interface PhotoSurface {
+  readonly u: number;
+  readonly v: number;
+}
+
+/**
+ * The surfaces the UVs of the model map to the unit square (geometry.ts): the top and the
+ * back span 2 × the widest half-width by the body length, and the sides run once around
+ * the outline by the depth at the tail.
+ */
+export function photoSurfaces(model: GuitarModel): Readonly<Record<PhotoSlot, PhotoSurface>> {
+  const widest = Math.max(...model.side.map(([x]) => x));
+  const loop = model.outline;
+  let perimeter = 0;
+  loop.forEach((a, i) => {
+    const b = loop[(i + 1) % loop.length] as Point;
+    perimeter += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  });
+  const plate = { u: 2 * widest, v: model.bodyLength };
+  return {
+    top: plate,
+    back: plate,
+    sides: { u: perimeter, v: model.depthAt(model.bodyLength) },
+  };
+}
+
+/** The texture size of each photo slot, as its species texture. */
+export const PHOTO_CANVAS: Readonly<Record<PhotoSlot, readonly [number, number]>> = {
+  top: [1024, 2048],
+  back: [1024, 2048],
+  sides: [2048, 256],
+};
+
+/** Where a photo is drawn: a part of the canvas (fractions) and the size it stands for in mm. */
+export interface PhotoRegion {
+  readonly x: number;
+  readonly width: number;
+  readonly mm: PhotoSurface;
+  readonly mirror: boolean;
+}
+
+/**
+ * The regions of a slot's texture: the whole surface for one piece, or each half across
+ * for two, the second mirrored (a bookmatch). The top and back are halved across the
+ * body; the sides around the outline.
+ */
+export function photoRegions(surface: PhotoSurface, pieces: 1 | 2): PhotoRegion[] {
+  if (pieces === 1) return [{ x: 0, width: 1, mm: surface, mirror: false }];
+  const half = { u: surface.u / 2, v: surface.v };
+  return [
+    { x: 0, width: 0.5, mm: half, mirror: false },
+    { x: 0.5, width: 0.5, mm: half, mirror: true },
+  ];
+}
+
+/**
+ * How a photo of `width` × `height` pixels covers a region of `mm`: turned a quarter turn
+ * when its long side would lie across the region's long side (a board's grain runs along
+ * its length), then the centred crop of the turned photo with the region's proportions.
+ */
+export function coverCrop(
+  width: number,
+  height: number,
+  mm: PhotoSurface,
+): { turn: boolean; x: number; y: number; width: number; height: number } {
+  const landscape = width > height;
+  const wide = mm.u > mm.v;
+  const turn = width !== height && mm.u !== mm.v && landscape !== wide;
+  const w = turn ? height : width;
+  const h = turn ? width : height;
+  const aspect = mm.u / mm.v;
+  const cropWidth = w / h > aspect ? h * aspect : w;
+  const cropHeight = w / h > aspect ? h : w / aspect;
+  return {
+    turn,
+    x: (w - cropWidth) / 2,
+    y: (h - cropHeight) / 2,
+    width: cropWidth,
+    height: cropHeight,
+  };
+}
+
+/** A loaded photo: anything a canvas can draw, with its size in pixels. */
+export type PhotoImage = CanvasImageSource & { readonly width: number; readonly height: number };
+export type PhotoLoader = (url: string) => Promise<PhotoImage>;
+
+/** Loads a photo for a WebGL texture: cross-origin without credentials, as signed links allow. */
+export const browserPhoto: PhotoLoader = (url) =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.decoding = "async";
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("The part photo could not be loaded"));
+    image.src = url;
+  });
+
+/** Draws a photo over the regions of a canvas of `width` × `height` pixels. */
+export function drawPhoto(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  image: PhotoImage,
+  regions: readonly PhotoRegion[],
+): void {
+  for (const region of regions) {
+    const left = region.x * width;
+    const across = region.width * width;
+    const crop = coverCrop(image.width, image.height, region.mm);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, 0, across, height);
+    ctx.clip();
+    ctx.translate(left, 0);
+    if (region.mirror) {
+      ctx.translate(across, 0);
+      ctx.scale(-1, 1);
+    }
+    // Crop space to the region, then the photo, turned if need be, to crop space.
+    ctx.scale(across / crop.width, height / crop.height);
+    ctx.translate(-crop.x, -crop.y);
+    if (crop.turn) {
+      ctx.translate(image.height, 0);
+      ctx.rotate(Math.PI / 2);
+    }
+    ctx.drawImage(image, 0, 0);
+    ctx.restore();
+  }
+}
+
+/** The species and photo materials of one viewer, made on first use and kept until disposed. */
 export interface WoodMaterials {
   material(slot: WoodSlot, wood: WoodName, pieces: 1 | 2): Material;
+  /**
+   * The material of a part's photo on a slot, or null while it loads or when it cannot be
+   * loaded; `onReady` is called once it can be shown.
+   */
+  photoMaterial(
+    slot: PhotoSlot,
+    url: string,
+    pieces: 1 | 2,
+    surface: PhotoSurface,
+    onReady: () => void,
+  ): Material | null;
   /** How many materials have been made, for tests. */
   readonly size: number;
   dispose(): void;
 }
 
-export function createWoodMaterials(canvas: CanvasFactory = browserCanvas): WoodMaterials {
+type PhotoState =
+  | { status: "loading"; waiting: Set<() => void> }
+  | { status: "ready"; image: PhotoImage }
+  | { status: "failed" };
+
+export function createWoodMaterials(
+  canvas: CanvasFactory = browserCanvas,
+  loadPhoto: PhotoLoader = browserPhoto,
+): WoodMaterials {
   const materials = new Map<string, Material>();
+  const photos = new Map<string, PhotoState>();
+  /** One photo material per slot, photo and pieces, drawn for one surface size. */
+  const photoMaterials = new Map<string, { size: string; material: Material; map: Texture }>();
   const textures: Texture[] = [];
   const gloss = { clearcoat: 1, clearcoatRoughness: 0.06, roughness: 0.55 };
+  let disposed = false;
+
+  /** The photo at `url`, loaded once; null until it is ready. */
+  function photo(url: string, onReady: () => void): PhotoImage | null {
+    const state = photos.get(url);
+    if (state?.status === "ready") return state.image;
+    if (state?.status === "failed") return null;
+    if (state) {
+      state.waiting.add(onReady);
+      return null;
+    }
+    const waiting = new Set([onReady]);
+    photos.set(url, { status: "loading", waiting });
+    loadPhoto(url).then(
+      (image) => {
+        if (disposed) return;
+        photos.set(url, { status: "ready", image });
+        for (const ready of waiting) ready();
+      },
+      () => {
+        if (!disposed) photos.set(url, { status: "failed" });
+      },
+    );
+    return null;
+  }
+
+  function slotMaterial(slot: PhotoSlot, map: Texture): Material {
+    return slot === "top"
+      ? new MeshPhysicalMaterial({ map, ...gloss })
+      : new MeshPhysicalMaterial({ map, ...gloss, side: DoubleSide });
+  }
+
+  function makePhoto(
+    slot: PhotoSlot,
+    image: PhotoImage,
+    pieces: 1 | 2,
+    surface: PhotoSurface,
+  ): { material: Material; map: Texture } {
+    const [width, height] = PHOTO_CANVAS[slot];
+    const c = canvas(width, height);
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      const draw: Draw = (context, w, h) =>
+        drawPhoto(context, w, h, image, photoRegions(surface, pieces));
+      (slot === "back" && pieces === 2 ? centreStrip(draw) : draw)(ctx, width, height);
+    }
+    const map = new CanvasTexture(c);
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 8;
+    return { material: slotMaterial(slot, map), map };
+  }
 
   function make(slot: WoodSlot, wood: WoodName, pieces: 1 | 2): Material {
     const recipe = woodTexture(slot, wood, pieces);
@@ -246,13 +471,34 @@ export function createWoodMaterials(canvas: CanvasFactory = browserCanvas): Wood
       }
       return material;
     },
+    photoMaterial(slot, url, pieces, surface, onReady) {
+      const image = photo(url, onReady);
+      if (!image) return null;
+      // A resized design redraws the photo and lets the previous drawing go.
+      const key = `${slot}:${pieces}:${url}`;
+      const size = `${surface.u.toFixed(1)}x${surface.v.toFixed(1)}`;
+      const made = photoMaterials.get(key);
+      if (made?.size === size) return made.material;
+      made?.material.dispose();
+      made?.map.dispose();
+      const next = { size, ...makePhoto(slot, image, pieces, surface) };
+      photoMaterials.set(key, next);
+      return next.material;
+    },
     get size() {
-      return materials.size;
+      return materials.size + photoMaterials.size;
     },
     dispose() {
+      disposed = true;
       for (const material of materials.values()) material.dispose();
       for (const texture of textures) texture.dispose();
+      for (const { material, map } of photoMaterials.values()) {
+        material.dispose();
+        map.dispose();
+      }
       materials.clear();
+      photoMaterials.clear();
+      photos.clear();
       textures.length = 0;
     },
   };

@@ -167,3 +167,50 @@ test("captures the print page and its PDF", async ({ page }) => {
   await page.getByRole("radio", { name: en.designs.print.half }).check();
   await page.pdf({ path: `${OUT}/print-letter-half.pdf`, preferCSSPageSize: true });
 });
+
+/**
+ * part-photos-on-model: a wood-like photo on a two-piece top, back and sides. The photo
+ * is landscape with the grain along its length and a dark knot near one corner, so the
+ * capture shows the quarter turn, the cover crop and the bookmatch.
+ */
+test("captures part photos on the model", async ({ page }) => {
+  const { encodeRgbPng } = await import("../e2e/png");
+  const photo = encodeRgbPng(1200, 450, (x, y) => {
+    const wave = Math.sin(y * 0.35 + 4 * Math.sin(x * 0.004)) * 0.5 + 0.5;
+    const knot = Math.hypot((x - 260) / 70, (y - 110) / 40);
+    const shade = (knot < 1 ? 0.45 + 0.3 * knot : 1) * (0.86 + 0.14 * wave);
+    return [Math.round(226 * shade), Math.round(186 * shade), Math.round(128 * shade)];
+  });
+  await seedAccounts();
+  const slots = { top: "spruce", back: "rosewood", sides: "rosewood" } as const;
+  const ids: Record<string, string> = {};
+  for (const [slot, species] of Object.entries(slots)) {
+    const name = "1765500000000_lookwood.png";
+    const part = await fakeSupabase.seedPart({
+      ownerEmail: LUTHIER.email,
+      name: `Photo ${slot}`,
+      category: slot,
+      species,
+      pieces: 2,
+      photos: [name],
+    });
+    await fakeSupabase.seedPartObject(`${part.id}/${name}`, photo);
+    ids[`${slot}_part_id`] = part.id;
+  }
+  const design = await fakeSupabase.seedDesign({
+    ownerEmail: LUTHIER.email,
+    name: "OM #1",
+    ...ids,
+  });
+  await signIn(page, LUTHIER, `/designs/${design.id}?view=3d`);
+  await expect(model(page, "OM #1")).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2_000);
+  const presets = page.getByRole("group", { name: v.views });
+  for (const preset of ["threeQuarter", "front", "back", "side"] as const) {
+    await presets.getByRole("button", { name: v.presets[preset], exact: true }).click();
+    await settled(page, "OM #1");
+    await model(page, "OM #1").screenshot({ path: `${OUT}/part-photos-${preset}.png` });
+  }
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(`${OUT}/part-photos-source.png`, photo);
+});

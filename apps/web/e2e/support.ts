@@ -154,10 +154,10 @@ export const fakeSupabase = {
     return (await (await fetch(`${FAKE_SUPABASE}/__test/parts`)).json()) as StoredPart[];
   },
   /** Stores a part photo file (a 1x1 PNG unless given) at <part id>/<name>. */
-  async seedPartObject(path: string) {
+  async seedPartObject(path: string, png?: Buffer) {
     await fetch(`${FAKE_SUPABASE}/__test/part_objects`, {
       method: "POST",
-      body: JSON.stringify({ path }),
+      body: JSON.stringify({ path, ...(png ? { base64: png.toString("base64") } : {}) }),
     });
   },
   /** Every stored part photo file path. */

@@ -1,0 +1,224 @@
+// @vitest-environment node
+import { BODY_SHAPES, type Design, guitarModel, newDesignValues, sideLength } from "@gb/geometry";
+import { finish } from "@gb/ui/tokens";
+import { describe, expect, it, vi } from "vitest";
+import type { CanvasFactory } from "./finish";
+import {
+  coverCrop,
+  createWoodMaterials,
+  drawPhoto,
+  PHOTO_SLOTS,
+  type PhotoImage,
+  photoRegions,
+  photoSurfaces,
+  slotPhoto,
+} from "./woods";
+
+const orchestra: Design = {
+  ...newDesignValues("steel_string", "orchestra"),
+  guitarType: "steel_string",
+  curve: BODY_SHAPES.orchestra.curve,
+};
+
+/** A 2D context that records each call with its arguments, and the fill colours. */
+function recorder() {
+  const calls: [string, ...unknown[]][] = [];
+  const fills: string[] = [];
+  const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+    get(target, key) {
+      if (key in target) return target[key];
+      return (...args: unknown[]) => {
+        calls.push([String(key), ...args]);
+      };
+    },
+    set(target, key, value) {
+      target[key] = value;
+      if (key === "fillStyle") fills.push(String(value));
+      return true;
+    },
+  });
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls, fills };
+}
+
+const image = (width: number, height: number) => ({ width, height }) as unknown as PhotoImage;
+const names = (calls: [string, ...unknown[]][]) => calls.map(([name]) => name);
+
+describe("Part Photos on the Model", () => {
+  it("shows photos on the top, back and sides only", () => {
+    expect([...PHOTO_SLOTS]).toEqual(["top", "back", "sides"]);
+    const choice = { species: "spruce" as const, pieces: 2 as const, photo: "https://p/1.jpg" };
+    expect(slotPhoto("top", choice)).toBe("https://p/1.jpg");
+    expect(slotPhoto("sides", choice)).toBe("https://p/1.jpg");
+    expect(slotPhoto("neck", choice)).toBeNull();
+    expect(slotPhoto("fretboard", choice)).toBeNull();
+    expect(slotPhoto("top", { ...choice, photo: null })).toBeNull();
+    expect(slotPhoto("top", undefined)).toBeNull();
+  });
+
+  it("measures the surfaces the textures stand for", () => {
+    const surfaces = photoSurfaces(guitarModel(orchestra));
+    expect(surfaces.top.u).toBeCloseTo(orchestra.lowerBoutWidth, 6);
+    expect(surfaces.top.v).toBe(orchestra.bodyLength);
+    expect(surfaces.back).toEqual(surfaces.top);
+    // Once around the outline: both sides of the body.
+    expect(surfaces.sides.u).toBeCloseTo(2 * sideLength(orchestra), 0);
+    expect(surfaces.sides.v).toBeCloseTo(orchestra.depthTail, 6);
+  });
+
+  it("covers the whole surface for one piece and bookmatches two", () => {
+    const surface = { u: 381, v: 492 };
+    expect(photoRegions(surface, 1)).toEqual([{ x: 0, width: 1, mm: surface, mirror: false }]);
+    expect(photoRegions(surface, 2)).toEqual([
+      { x: 0, width: 0.5, mm: { u: 190.5, v: 492 }, mirror: false },
+      { x: 0.5, width: 0.5, mm: { u: 190.5, v: 492 }, mirror: true },
+    ]);
+  });
+
+  it("turns a photo so its long side runs along the board, then crops it to cover", () => {
+    // A landscape photo of a top half (190.5 across, 492 along): turned, then cropped
+    // along its length to the half's proportions.
+    const top = coverCrop(4000, 1000, { u: 190.5, v: 492 });
+    expect(top.turn).toBe(true);
+    expect(top.width).toBe(1000);
+    expect(top.height).toBeCloseTo((1000 * 492) / 190.5, 6);
+    expect(top.x).toBe(0);
+    expect(top.y).toBeCloseTo((4000 - top.height) / 2, 6);
+    // A portrait photo for a long side strip is turned too; a landscape one is not.
+    expect(coverCrop(600, 3000, { u: 1498, v: 105 }).turn).toBe(true);
+    const side = coverCrop(3000, 600, { u: 1498, v: 105 });
+    expect(side.turn).toBe(false);
+    // Narrower than the strip's proportions: its full width, cropped in height.
+    expect(side.width).toBe(3000);
+    expect(side.height).toBeCloseTo((3000 * 105) / 1498, 6);
+    expect(side.y).toBeCloseTo((600 - side.height) / 2, 6);
+    // Wider than the region: the photo is cropped across instead.
+    const wide = coverCrop(3000, 100, { u: 1498, v: 105 });
+    expect(wide.height).toBe(100);
+    expect(wide.width).toBeCloseTo((100 * 1498) / 105, 6);
+    expect(wide.x).toBeCloseTo((3000 - wide.width) / 2, 6);
+    // A square photo is never turned.
+    expect(coverCrop(1000, 1000, { u: 190.5, v: 492 }).turn).toBe(false);
+  });
+
+  it("draws the photo in each region, mirrored on the second half", () => {
+    const { ctx, calls } = recorder();
+    drawPhoto(ctx, 1024, 2048, image(1000, 3000), photoRegions({ u: 381, v: 492 }, 2));
+    expect(names(calls).filter((name) => name === "drawImage")).toHaveLength(2);
+    expect(calls.filter(([name]) => name === "rect")).toEqual([
+      ["rect", 0, 0, 512, 2048],
+      ["rect", 512, 0, 512, 2048],
+    ]);
+    const mirrors = calls.filter(([name, x, y]) => name === "scale" && x === -1 && y === 1);
+    expect(mirrors).toHaveLength(1);
+    expect(names(calls)).not.toContain("rotate");
+    // Each region is drawn inside save/restore, so the clip and transform do not leak.
+    expect(names(calls).filter((name) => name === "save")).toHaveLength(2);
+    expect(names(calls).filter((name) => name === "restore")).toHaveLength(2);
+  });
+
+  it("turns a landscape photo of a top", () => {
+    const { ctx, calls } = recorder();
+    drawPhoto(ctx, 1024, 2048, image(3000, 1000), photoRegions({ u: 381, v: 492 }, 1));
+    expect(calls).toContainEqual(["rotate", Math.PI / 2]);
+    expect(calls).toContainEqual(["translate", 1000, 0]);
+  });
+});
+
+/** A loader whose photos load when the test says so. */
+function deferredLoader() {
+  const pending = new Map<string, { resolve: (image: PhotoImage) => void; reject: () => void }>();
+  const load = vi.fn(
+    (url: string) =>
+      new Promise<PhotoImage>((resolve, reject) => {
+        pending.set(url, { resolve, reject: () => reject(new Error("failed")) });
+      }),
+  );
+  return { load, pending };
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("Photo materials", () => {
+  const surface = { u: 381, v: 492 };
+
+  function setup() {
+    const contexts: ReturnType<typeof recorder>[] = [];
+    const canvas: CanvasFactory = (width, height) => {
+      const recorded = recorder();
+      contexts.push(recorded);
+      return { width, height, getContext: () => recorded.ctx } as unknown as HTMLCanvasElement;
+    };
+    const loader = deferredLoader();
+    const woods = createWoodMaterials(canvas, loader.load);
+    return { woods, loader, contexts };
+  }
+
+  it("shows nothing until the photo loads, then calls back once ready", async () => {
+    const { woods, loader } = setup();
+    const ready = vi.fn();
+    expect(woods.photoMaterial("top", "https://p/a.jpg", 2, surface, ready)).toBeNull();
+    // A second slot waiting for the same photo does not load it again.
+    expect(woods.photoMaterial("back", "https://p/a.jpg", 2, surface, ready)).toBeNull();
+    expect(loader.load).toHaveBeenCalledTimes(1);
+    loader.pending.get("https://p/a.jpg")?.resolve(image(1000, 3000));
+    await flush();
+    expect(ready).toHaveBeenCalledTimes(1);
+    const material = woods.photoMaterial("top", "https://p/a.jpg", 2, surface, ready);
+    expect(material).not.toBeNull();
+    expect(woods.photoMaterial("top", "https://p/a.jpg", 2, surface, ready)).toBe(material);
+    expect(woods.size).toBe(1);
+  });
+
+  it("keeps the centre strip on a two-piece back", async () => {
+    const { woods, loader, contexts } = setup();
+    woods.photoMaterial("back", "https://p/b.jpg", 2, surface, () => {});
+    loader.pending.get("https://p/b.jpg")?.resolve(image(1000, 3000));
+    await flush();
+    woods.photoMaterial("back", "https://p/b.jpg", 2, surface, () => {});
+    expect(contexts.at(-1)?.fills).toContain(finish.solid.ivoroid);
+    woods.photoMaterial("top", "https://p/b.jpg", 2, surface, () => {});
+    expect(contexts.at(-1)?.fills).not.toContain(finish.solid.ivoroid);
+  });
+
+  it("redraws for a resized design and lets the previous drawing go", async () => {
+    const { woods, loader } = setup();
+    woods.photoMaterial("top", "https://p/c.jpg", 1, surface, () => {});
+    loader.pending.get("https://p/c.jpg")?.resolve(image(1000, 3000));
+    await flush();
+    const first = woods.photoMaterial("top", "https://p/c.jpg", 1, surface, () => {});
+    const disposed = vi.fn();
+    first?.addEventListener("dispose", disposed);
+    const second = woods.photoMaterial("top", "https://p/c.jpg", 1, { u: 400, v: 500 }, () => {});
+    expect(second).not.toBe(first);
+    expect(disposed).toHaveBeenCalledTimes(1);
+    expect(woods.size).toBe(1);
+  });
+
+  it("stays without a photo when it cannot be loaded", async () => {
+    const { woods, loader } = setup();
+    const ready = vi.fn();
+    woods.photoMaterial("sides", "https://p/d.jpg", 2, surface, ready);
+    loader.pending.get("https://p/d.jpg")?.reject();
+    await flush();
+    expect(ready).not.toHaveBeenCalled();
+    expect(woods.photoMaterial("sides", "https://p/d.jpg", 2, surface, ready)).toBeNull();
+    expect(loader.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("disposes of its photo materials, and ignores a photo that loads afterwards", async () => {
+    const { woods, loader } = setup();
+    const ready = vi.fn();
+    woods.photoMaterial("top", "https://p/e.jpg", 1, surface, ready);
+    woods.photoMaterial("top", "https://p/f.jpg", 1, surface, ready);
+    loader.pending.get("https://p/e.jpg")?.resolve(image(1000, 3000));
+    await flush();
+    woods.photoMaterial("top", "https://p/e.jpg", 1, surface, ready);
+    expect(woods.size).toBe(1);
+    ready.mockClear();
+    woods.dispose();
+    expect(woods.size).toBe(0);
+    loader.pending.get("https://p/f.jpg")?.resolve(image(1000, 3000));
+    await flush();
+    expect(ready).not.toHaveBeenCalled();
+  });
+});

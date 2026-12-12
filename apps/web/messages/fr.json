@@ -1079,7 +1079,8 @@
         "width": "Largeur non mesurée",
         "thickness": "Épaisseur non mesurée"
       },
-      "shownDefault": "La vue 3D montre le bois par défaut pour cette pièce."
+      "shownDefault": "La vue 3D montre le bois par défaut pour cette pièce.",
+      "shownPhoto": "La vue 3D montre la photo de cette pièce."
     },
     "trace": {
       "open": "Tracer depuis une photo",

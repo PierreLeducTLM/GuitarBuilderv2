@@ -34,7 +34,17 @@ import {
   type PartName,
 } from "./geometry";
 import { presetCamera, type ViewPreset } from "./views";
-import { slotOf, slotWood, type WoodChoices, type WoodMaterials } from "./woods";
+import {
+  isPhotoSlot,
+  type PhotoSlot,
+  type PhotoSurface,
+  photoSurfaces,
+  slotOf,
+  slotPhoto,
+  slotWood,
+  type WoodChoices,
+  type WoodMaterials,
+} from "./woods";
 
 /**
  * The 3D stage: renderer, studio lighting, camera and controls, and the guitar group
@@ -168,6 +178,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
   let reflection = false;
   let woods: WoodChoices = {};
   let design: Design | null = null;
+  /** The sizes the photo slots' textures stand for, for the current design. */
+  let surfaces: Readonly<Record<PhotoSlot, PhotoSurface>> | null = null;
   let tween: { from: [Vector3, Vector3]; to: [Vector3, Vector3]; start: number } | null = null;
   let frame = 0;
   let disposed = false;
@@ -203,6 +215,20 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     // While the reflection lines are on, the body is a mirror whatever its wood.
     if (reflection && BODY_PARTS.includes(name)) return options.finish.mirror;
     const slot = slotOf(name);
+    // A part's photo, once loaded, takes the place of its species (Part Photos on the Model).
+    const photo = slot ? slotPhoto(slot, woods[slot]) : null;
+    if (slot && isPhotoSlot(slot) && photo && options.woods && surfaces) {
+      const material = options.woods.photoMaterial(
+        slot,
+        photo,
+        woods[slot]?.pieces ?? 1,
+        surfaces[slot],
+        () => {
+          if (!disposed) applyMaterials();
+        },
+      );
+      if (material) return material;
+    }
     const wood = slot ? slotWood(slot, woods[slot]) : null;
     if (!slot || !wood || !options.woods) return options.finish.materials[PART_MATERIAL[name]];
     return options.woods.material(slot, wood, woods[slot]?.pieces ?? 1);
@@ -215,6 +241,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
 
   function setDesign(next: Design) {
     design = next;
+    surfaces = photoSurfaces(guitarModel(next));
     const built = buildGeometries(next);
     const group = new Group();
     const made: Mesh[] = [];
