@@ -2,15 +2,15 @@
 
 ## 1. Database
 
-- [ ] 1.1 Write the migration for `public.parts` (design decisions 1, 3 and 4): checks, index, `updated_at` trigger, owner policies with the panel check, column grants; the private `part-photos` bucket, `public.is_own_part_photo_path` and the three Storage policies (decision 2). Verify with `pnpm test:db`
-- [ ] 1.2 Write `supabase/tests/database/19_parts_schema.test.sql`:
+- [x] 1.1 Write the migration for `public.parts` (design decisions 1, 3 and 4): checks, index, `updated_at` trigger, owner policies with the panel check, column grants; the private `part-photos` bucket, `public.is_own_part_photo_path` and the three Storage policies (decision 2). Verify with `pnpm test:db`
+- [x] 1.2 Write `supabase/tests/database/19_parts_schema.test.sql`:
   - blank names, unknown codes, each range at its bounds and just outside, `NaN` and infinity;
   - species and panel on a non-wood category;
   - 9 photos, a repeated name, a name outside the pattern;
   - `updated_at` moving and `created_at` fixed.
 
   Verify it passes
-- [ ] 1.3 Write `20_parts_access.test.sql`:
+- [x] 1.3 Write `20_parts_access.test.sql`:
   - owner create, read, update and delete;
   - another user, an administrator and anonymous get nothing;
   - the owner and the timestamps are not writable;
@@ -19,12 +19,12 @@
   - Storage upload, read and delete of `<part id>/<file>` by the owner only, a path outside the pattern refused, and the bucket private.
 
   Verify both files pass, and that the access file fails with the owner filter removed from one policy
-- [ ] 1.4 Hand-write the table and `PART_PHOTOS_BUCKET` in `packages/db`. Verify `pnpm --filter @gb/db test` and `pnpm typecheck` pass
+- [x] 1.4 Hand-write the table and `PART_PHOTOS_BUCKET` in `packages/db`. Verify `pnpm --filter @gb/db test` and `pnpm typecheck` pass
 
 ## 2. Catalogue and validation
 
-- [ ] 2.1 Add `apps/web/src/lib/parts/catalog.ts` and `form.ts` (decisions 5 and 7): codes, limits, `validatePart`, row conversion and photo file names. Verify unit tests for every range at its bounds, each message, cleared dimensions, wood-only fields cleared on a non-wood category, and the file-name pattern
-- [ ] 2.2 Add a test that reads the migration and fails when its category, species, bounds or media types differ from the catalogue. Verify it fails when one is edited
+- [x] 2.1 Add `apps/web/src/lib/parts/catalog.ts` and `form.ts` (decisions 5 and 7): codes, limits, `validatePart`, row conversion and photo file names. Verify unit tests for every range at its bounds, each message, cleared dimensions, wood-only fields cleared on a non-wood category, and the file-name pattern
+- [x] 2.2 Add a test that reads the migration and fails when its category, species, bounds or media types differ from the catalogue. Verify it fails when one is edited
 
 ## 3. Navigation
 

@@ -277,6 +277,58 @@ export type Database = {
         };
         Relationships: [];
       };
+      parts: {
+        Row: {
+          category: string;
+          created_at: string;
+          id: string;
+          length_mm: number | null;
+          name: string;
+          notes: string | null;
+          owner_id: string;
+          photos: string[];
+          pieces: number;
+          species: string | null;
+          thickness_mm: number | null;
+          updated_at: string;
+          width_mm: number | null;
+          wood_panel_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          category: string;
+          created_at?: string;
+          id?: string;
+          length_mm?: number | null;
+          name: string;
+          notes?: string | null;
+          owner_id?: string;
+          photos?: string[];
+          pieces?: number;
+          species?: string | null;
+          thickness_mm?: number | null;
+          updated_at?: string;
+          width_mm?: number | null;
+          wood_panel_id?: string | null;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          length_mm?: number | null;
+          name?: string;
+          notes?: string | null;
+          owner_id?: string;
+          photos?: string[];
+          pieces?: number;
+          species?: string | null;
+          thickness_mm?: number | null;
+          updated_at?: string;
+          width_mm?: number | null;
+          wood_panel_id?: string | null;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -345,9 +397,12 @@ export type Database = {
       design_curve_is_valid: { Args: { p_curve: Json }; Returns: boolean };
       get_build_story: { Args: { p_token: string }; Returns: Json };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_own_part_photo_path: { Args: { p_name: string }; Returns: boolean };
       is_own_step_photo_path: { Args: { p_name: string }; Returns: boolean };
+      is_own_wood_panel: { Args: { p_panel_id: string }; Returns: boolean };
       load_default_wood_panels: { Args: Record<PropertyKey, never>; Returns: number | null };
       measurement_roles_are_valid: { Args: { p_roles: Json }; Returns: boolean };
+      part_photos_are_valid: { Args: { p_photos: string[] }; Returns: boolean };
       set_build_sharing: { Args: { p_build_id: string; p_enabled: boolean }; Returns: string };
       spectrum_record_is_valid: { Args: { p_record: Json }; Returns: boolean };
       step_applies: {
