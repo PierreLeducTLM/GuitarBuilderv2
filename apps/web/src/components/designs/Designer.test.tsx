@@ -28,6 +28,52 @@ vi.mock("./ModelView", () => ({
   ),
 }));
 
+// The trace dialog is tested in TraceDialog.test.tsx; here it hands back a fixed trace.
+const TRACED = vi.hoisted(() => ({
+  ok: true as const,
+  body: {
+    bodyLength: 500,
+    upperBoutWidth: 290,
+    waistWidth: 240,
+    lowerBoutWidth: 390,
+    upperBoutPosition: 100,
+    waistPosition: 200,
+    lowerBoutPosition: 360,
+  },
+  curve: {
+    shoulder: [0.9, 0.5] as const,
+    upperWaist: [0.5, 0.4] as const,
+    lowerWaist: [0.45, 0.6] as const,
+    tail: [0.55, 0.8] as const,
+  },
+  gap: 1.1,
+  sides: "both" as const,
+  profile: [],
+}));
+vi.mock("./TraceDialog", () => ({
+  TraceDialog: ({
+    open,
+    bodyLength,
+    onOpenChange,
+    onUse,
+  }: {
+    open: boolean;
+    bodyLength: number;
+    onOpenChange: (open: boolean) => void;
+    onUse: (result: typeof TRACED) => void;
+  }) =>
+    open ? (
+      <div role="dialog" aria-label="Trace a Sketch" data-length={bodyLength}>
+        <button type="button" onClick={() => onUse(TRACED)}>
+          Use this outline
+        </button>
+        <button type="button" onClick={() => onOpenChange(false)}>
+          Cancel
+        </button>
+      </div>
+    ) : null,
+}));
+
 Object.assign(window, {
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
 });
@@ -209,5 +255,73 @@ describe("Woods", () => {
     renderDesigner(true);
     expect(screen.queryByRole("heading", { name: "Woods" })).toBeNull();
     expect(screen.getByTestId("model-view").dataset.woods).toBe("none");
+  });
+});
+
+describe("Tracing", () => {
+  const updates: Record<string, unknown>[] = [];
+  beforeEach(() => {
+    updates.length = 0;
+    vi.mocked(createClient).mockReturnValue({
+      from: () => ({
+        update: (values: Record<string, unknown>) => {
+          updates.push(values);
+          return { eq: () => ({ select: async () => ({ data: [{ id: "d1" }], error: null }) }) };
+        },
+      }),
+    } as unknown as ReturnType<typeof createClient>);
+  });
+
+  it("opens the trace dialog at the design's body length, and Cancel changes nothing", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.click(screen.getByRole("button", { name: "Trace from photo" }));
+    expect(screen.getByRole("dialog", { name: "Trace a Sketch" }).dataset.length).toBe("492");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Trace a Sketch" })).toBeNull();
+    expect(screen.queryByTestId("unsaved")).toBeNull();
+  });
+
+  it("uses a trace as an unsaved Traced shape, keeps the rest, and saves it", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.clear(screen.getByRole("spinbutton", { name: "Scale length" }));
+    await user.type(screen.getByRole("spinbutton", { name: "Scale length" }), "632.5");
+    await user.click(screen.getByRole("button", { name: "Trace from photo" }));
+    await user.click(screen.getByRole("button", { name: "Use this outline" }));
+
+    expect(screen.queryByRole("dialog", { name: "Trace a Sketch" })).toBeNull();
+    expect(screen.getByTestId("unsaved")).toBeTruthy();
+    const shape = screen.getByRole("combobox", { name: "Body shape" }) as HTMLSelectElement;
+    expect(shape.selectedOptions[0]?.textContent).toBe("Traced");
+    expect(screen.getAllByText("Traced").length).toBeGreaterThan(0);
+    expect(screen.getByRole("spinbutton", { name: "Body length" })).toHaveProperty("value", "500");
+    expect(screen.getByRole("spinbutton", { name: "Lower bout width" })).toHaveProperty(
+      "value",
+      "390",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Scale length" })).toHaveProperty(
+      "value",
+      "632.5",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Diameter" })).toHaveProperty("value", "100");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Design saved")).toBeTruthy();
+    expect(updates).toEqual([
+      expect.objectContaining({
+        body_shape: "traced",
+        curve: TRACED.curve,
+        body_length_mm: 500,
+        lower_bout_position_mm: 360,
+        scale_length_mm: 632.5,
+        depth_tail_mm: 105,
+      }),
+    ]);
+  });
+
+  it("is not offered to a read-only viewer", () => {
+    renderDesigner(true);
+    expect(screen.queryByRole("button", { name: "Trace from photo" })).toBeNull();
   });
 });

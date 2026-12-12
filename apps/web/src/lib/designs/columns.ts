@@ -1,11 +1,11 @@
 import type { Tables, TablesInsert } from "@gb/db";
 import {
-  BODY_SHAPE_IDS,
-  type BodyShapeId,
   curveIsValid,
   DESIGN_FIELDS,
+  DESIGN_SHAPES,
   type DesignCurve,
   type DesignField,
+  type DesignShape,
   type DesignValues,
   GUITAR_TYPES,
   type GuitarType,
@@ -99,8 +99,8 @@ export function isGuitarType(value: unknown): value is GuitarType {
   return (GUITAR_TYPES as readonly unknown[]).includes(value);
 }
 
-export function isBodyShape(value: unknown): value is BodyShapeId {
-  return (BODY_SHAPE_IDS as readonly unknown[]).includes(value);
+export function isDesignShape(value: unknown): value is DesignShape {
+  return (DESIGN_SHAPES as readonly unknown[]).includes(value);
 }
 
 /** The designer values of a row. */
@@ -121,7 +121,11 @@ export function valueColumns(values: DesignValues): Record<ValueColumn, number> 
 
 /** A stored row as the designer reads it, or null when the row does not hold a valid design. */
 export function rowToDesign(row: DesignRow): StoredDesign | null {
-  if (!isGuitarType(row.guitar_type) || !isBodyShape(row.body_shape) || !curveIsValid(row.curve)) {
+  if (
+    !isGuitarType(row.guitar_type) ||
+    !isDesignShape(row.body_shape) ||
+    !curveIsValid(row.curve)
+  ) {
     return null;
   }
   return {
@@ -142,7 +146,7 @@ export function rowToDesign(row: DesignRow): StoredDesign | null {
 export function designInsert(design: {
   name: string;
   guitarType: GuitarType;
-  bodyShape: BodyShapeId;
+  bodyShape: DesignShape;
   curve: DesignCurve;
   values: DesignValues;
   woods?: DesignWoods;

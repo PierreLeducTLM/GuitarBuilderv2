@@ -7,10 +7,12 @@ import {
   type Design,
   type DesignCurve,
   type DesignField,
+  type DesignShape,
   type DesignValues,
   warnings as designWarnings,
   LIMITS,
   scalePositions,
+  type TraceResult,
   validateDesign,
   withinLimit,
 } from "@gb/geometry";
@@ -58,6 +60,7 @@ import { DesignReadouts, DesignWarnings, FretTable } from "./DesignNumbers";
 import { DesignWoods } from "./DesignWoods";
 import { ModelView } from "./ModelView";
 import { PlanDrawing } from "./PlanDrawing";
+import { TraceDialog } from "./TraceDialog";
 import { useDesignView, ViewSwitch } from "./ViewSwitch";
 
 const LIBRARY = "/designs";
@@ -66,7 +69,7 @@ type DesignRow = Tables<"guitar_designs">;
 
 /** What "Save" stores: the shape, its curve, the values and the woods. */
 interface Saved {
-  bodyShape: BodyShapeId;
+  bodyShape: DesignShape;
   curve: DesignCurve;
   values: DesignValues;
   woods: Woods;
@@ -108,13 +111,14 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
   });
   const [woods, setWoods] = useState<Woods>(design.woods);
   const [inputs, setInputs] = useState<Inputs>(() => inputsFromValues(design.values));
-  const [bodyShape, setBodyShape] = useState<BodyShapeId>(design.bodyShape);
+  const [bodyShape, setBodyShape] = useState<DesignShape>(design.bodyShape);
   const [curve, setCurve] = useState<DesignCurve>(design.curve);
   const [busy, setBusy] = useState<null | "save" | "rename" | "duplicate" | "delete">(null);
   // Guards against a second request before React re-renders the disabled control.
   const running = useRef(false);
   // The last valid body length, from which a new length scales the positions.
   const lastLength = useRef(design.values.bodyLength);
+  const [traceOpen, setTraceOpen] = useState(false);
 
   const validation = useMemo(() => validateDesign(parseInputs(inputs)), [inputs]);
   const errors = useMemo(() => fieldErrors(validation.errors), [validation]);
@@ -206,6 +210,21 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
         waistPosition: String(scaled.waistPosition),
         lowerBoutPosition: String(scaled.lowerBoutPosition),
       };
+    });
+  }
+
+  /** Using a Trace: the traced shape, curve, body length, widths and positions (sketch-tracing). */
+  function applyTrace(result: TraceResult) {
+    setTraceOpen(false);
+    setBodyShape("traced");
+    setCurve(result.curve);
+    lastLength.current = result.body.bodyLength;
+    setInputs((before) => {
+      const next = { ...before };
+      for (const [field, value] of Object.entries(result.body)) {
+        next[field as keyof typeof result.body] = String(value);
+      }
+      return next;
     });
   }
 
@@ -439,7 +458,20 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
             readOnly={readOnly}
             onChange={change}
             onShapeChange={(shape) => void changeShape(shape)}
+            onTrace={readOnly ? undefined : () => setTraceOpen(true)}
           />
+          {readOnly ? null : (
+            <TraceDialog
+              open={traceOpen}
+              onOpenChange={setTraceOpen}
+              bodyLength={
+                withinLimit(parseEntry(inputs.bodyLength), LIMITS.bodyLength)
+                  ? Number(parseEntry(inputs.bodyLength))
+                  : design.values.bodyLength
+              }
+              onUse={applyTrace}
+            />
+          )}
           {readOnly ? null : (
             <div className="mt-3">
               <DesignWoods

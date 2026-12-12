@@ -844,7 +844,8 @@
     "shape": {
       "classical": "Classical",
       "orchestra": "Orchestra",
-      "dreadnought": "Dreadnought"
+      "dreadnought": "Dreadnought",
+      "traced": "Traced"
     },
     "card": {
       "size": "{length} × {width} mm",
@@ -1034,6 +1035,39 @@
         "thickness": "Thickness not measured"
       },
       "shownDefault": "The 3D view shows the default wood for this part."
+    },
+    "trace": {
+      "open": "Trace from photo",
+      "title": "Trace a Sketch",
+      "description": "Mark the two ends of the body on a photo of a drawing. The photo stays on this device.",
+      "choose": "Choose photo",
+      "chooseAnother": "Choose another photo",
+      "hint": "Photograph the drawing from straight above, with the whole body in view. A half outline works too.",
+      "unreadable": "This photo can't be read. Choose a JPEG, PNG or WebP image.",
+      "loading": "Opening the photo…",
+      "photo": "Photo of the sketch",
+      "markNeck": "Tap the neck end of the body",
+      "markTail": "Tap the tail end of the body",
+      "marked": "Move a mark with the arrow keys, or start over.",
+      "neck": "Neck end",
+      "tail": "Tail end",
+      "trace": "Trace",
+      "tracing": "Tracing…",
+      "startOver": "Start over",
+      "use": "Use this outline",
+      "result": "Result",
+      "gap": "Largest gap: {gap} mm",
+      "half": "Half outline, mirrored",
+      "gapWarning": "The outline differs from the sketch by up to {gap} mm. Check the marks, or adjust the values after using it.",
+      "legendTraced": "Traced line",
+      "legendFitted": "Fitted outline",
+      "value": "{value} mm",
+      "failure": {
+        "noOutline": "No line was found at the tail end. Put the mark on the outline.",
+        "tooShort": "The marks are too close together.",
+        "incomplete": "The outline was not found on enough of the body. Use a sharper photo with the whole body in view.",
+        "noWaist": "No waist was found. The outline needs an upper bout, a waist and a lower bout."
+      }
     }
   },
   "parts": {

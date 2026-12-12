@@ -66,7 +66,7 @@ The system SHALL trace the sketch with a fixed algorithm, the same on every devi
 - **THEN** every width and position is doubled, within 2 mm
 
 ### Requirement: Trace Result
-The system SHALL show the result before anything changes: over the photo, the traced line in the trace colour and the fitted outline in the dimension colour; the body length, the three widths, the three positions and "Largest gap: <n> mm", the largest distance from the traced line to the fitted outline; "Half outline, mirrored" when it was one; and "Use this outline", "Start over" and "Cancel".
+The system SHALL show the result before anything changes: over the photo, the traced line in amber and the fitted outline in dashed teal, each with a halo so it reads on any photo, with a legend; the body length, the three widths, the three positions and "Largest gap: <n> mm", the largest distance from the traced line to the fitted outline; "Half outline, mirrored" when it was one; and "Use this outline", "Start over" and "Cancel".
 
 #### Scenario: Large gap
 - **WHEN** the largest gap is more than 3 mm

@@ -96,7 +96,7 @@ A workbench dialog (`size="xl"`, which fills a phone's screen) titled "Trace a S
    - "Start over" clears the marks. The "Body length" field defaults to the design's body length.
    - "Trace" is enabled once both marks are placed and the length is valid.
 3. **Result.**
-   - Over the photo: the traced line in the amber trace colour, and the fitted outline in the dimension colour.
+   - Over the photo: the traced line in amber (`amber-ink`) and the fitted outline in dashed teal (`teal-ink`), each over a wider `panel` halo so it reads on any photo, with a legend. A photo has no fixed ground to check contrast against, so the halo provides one.
    - Below: the seven values and "Largest gap: 1.2 mm", plus "Half outline, mirrored" when it was one.
    - When the gap is over 3 mm, a warning suggests checking the marks.
    - Buttons: "Use this outline", "Start over" and "Cancel".
