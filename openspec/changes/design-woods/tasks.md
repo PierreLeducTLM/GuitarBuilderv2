@@ -1,11 +1,11 @@
 ## 1. Geometry
 
-- [ ] 1.1 Add `WOOD_SLOTS`, the thickness constants, `woodRequirements(design, slot, pieces)` and `checkFit(need, part)` to `@gb/geometry`. Verify unit tests against the Orchestra scenario of "Wood Needs" and every scenario of "Fit Check", including one-piece sides and exact comparison
+- [x] 1.1 Add `WOOD_SLOTS`, the thickness constants, `woodRequirements(design, slot, pieces)` and `checkFit(need, part)` to `@gb/geometry`. Verify unit tests against the Orchestra scenario of "Wood Needs" and every scenario of "Fit Check", including one-piece sides and exact comparison
 
 ## 2. Database
 
-- [ ] 2.1 Write the migration: seven `<slot>_part_id` columns on `guitar_designs` referencing `parts` with `on delete set null`, the column grants, the `check_design_woods` trigger and the `clear_moved_part` trigger on `parts`. Verify pgTAP tests for the columns, the grants, another user's part, a wrong category, a deleted part, a part moved to another category, and a design write by its owner with their own parts
-- [ ] 2.2 Update `@gb/db` types. Verify `pnpm check`
+- [x] 2.1 Write the migration: seven `<slot>_part_id` columns on `guitar_designs` referencing `parts` with `on delete set null`, the column grants, the `check_design_woods` trigger and the `clear_moved_part` trigger on `parts`. Verify pgTAP tests for the columns, the grants, another user's part, a wrong category, a deleted part, a part moved to another category, and a design write by its owner with their own parts
+- [x] 2.2 Update `@gb/db` types. Verify `pnpm check`
 
 ## 3. Finish
 

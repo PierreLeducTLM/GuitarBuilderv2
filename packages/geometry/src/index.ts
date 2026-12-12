@@ -84,3 +84,16 @@ export {
   type HandlePair,
   type Point,
 } from "./types.ts";
+export {
+  checkFit,
+  type Fit,
+  type FitProblem,
+  WOOD_DIMENSIONS,
+  WOOD_SLOTS,
+  WOOD_THICKNESS,
+  type WoodDimension,
+  type WoodNeed,
+  type WoodSize,
+  type WoodSlot,
+  woodNeed,
+} from "./woods.ts";
