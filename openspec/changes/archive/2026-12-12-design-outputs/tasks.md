@@ -15,4 +15,4 @@
 
 - [x] 3.1 Write end-to-end tests: opening from the designer, the discard dialog, the options, the SVG download, printing to PDF with the page count, French, and the phone layout
 - [x] 3.2 Update `README.md` and `CLAUDE.md` (21 capabilities)
-- [ ] 3.3 Run `pnpm check`, `pnpm test:db`, `pnpm build`, `pnpm test:e2e` and `openspec validate design-outputs --strict`. Verify all pass
+- [x] 3.3 Run `pnpm check`, `pnpm test:db`, `pnpm build`, `pnpm test:e2e` and `openspec validate design-outputs --strict`. Verify all pass
