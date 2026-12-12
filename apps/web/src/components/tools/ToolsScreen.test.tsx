@@ -13,15 +13,17 @@ describe("ToolsScreen", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Tools" })).toBeTruthy();
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/designs",
+      "/parts",
       "/wood-properties",
       "/simulator",
     ]);
   });
 
-  it("lists Designs, Wood panels then Simulator, each with its one-line description", () => {
+  it("lists Designs, Parts, Wood panels then Simulator, each with its one-line description", () => {
     renderWithIntl(<ToolsScreen />);
     expect(toolLinks()).toEqual([
       ["/designs", "DesignsShape a guitar: body outline, scale length, frets and bridge position."],
+      ["/parts", "PartsWood and hardware on your bench, with photos."],
       [
         "/wood-properties",
         "Wood panelsDensity, stiffness and target thickness of a top or back from sample measurements.",
@@ -37,5 +39,6 @@ describe("ToolsScreen", () => {
       "/wood-properties",
     );
     expect(screen.getByRole("link", { name: /^Modèles/ }).getAttribute("href")).toBe("/designs");
+    expect(screen.getByRole("link", { name: /^Pièces/ }).getAttribute("href")).toBe("/parts");
   });
 });

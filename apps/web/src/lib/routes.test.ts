@@ -21,11 +21,12 @@ describe("destinations", () => {
     ]);
   });
 
-  it("put Designs, Wood panels then Simulator under Tools, and nothing under the others", () => {
+  it("put Designs, Parts, Wood panels then Simulator under Tools, and nothing under the others", () => {
     expect(destinations.map((d) => d.sections.map((s) => [s.id, s.href]))).toEqual([
       [],
       [
         ["designs", "/designs"],
+        ["parts", "/parts"],
         ["woodPanels", "/wood-properties"],
         ["simulator", "/simulator"],
       ],
@@ -38,6 +39,7 @@ describe("destinations", () => {
 describe("parentOf", () => {
   it("gives Tools for the tools' sections", () => {
     expect(parentOf("designs")?.id).toBe("tools");
+    expect(parentOf("parts")?.id).toBe("tools");
     expect(parentOf("woodPanels")?.id).toBe("tools");
     expect(parentOf("simulator")?.id).toBe("tools");
   });
@@ -70,6 +72,8 @@ describe("activeTab", () => {
     ["/tools", "tools"],
     ["/designs", "tools"],
     ["/designs/7f3c-example", "tools"],
+    ["/parts", "tools"],
+    ["/parts/7f3c-example", "tools"],
     ["/wood-properties", "tools"],
     ["/simulator", "tools"],
     ["/chat", "assistant"],
@@ -92,6 +96,8 @@ describe("activeEntry", () => {
     ["/tools", "tools"],
     ["/designs", "designs"],
     ["/designs/7f3c-example", "designs"],
+    ["/parts", "parts"],
+    ["/parts/7f3c-example", "parts"],
     ["/wood-properties", "woodPanels"],
     ["/simulator/run", "simulator"],
     ["/chat", "assistant"],
@@ -136,6 +142,8 @@ describe("classifyPath", () => {
     ["/designs", "section"],
     ["/designs/", "section"],
     ["/designs/7f3c-example", "section"],
+    ["/parts", "section"],
+    ["/parts/7f3c-example", "section"],
     ["/references", "adminSection"],
     ["/admin", "adminSection"],
     ["/story/abc123", "story"],
@@ -157,6 +165,8 @@ describe("classifyPath", () => {
     ["/tools/wood", "unknown"],
     ["/designs/a/b", "unknown"],
     ["/designs-archive", "unknown"],
+    ["/parts/a/b", "unknown"],
+    ["/parts-bin", "unknown"],
     ["/you/settings", "unknown"],
     ["/admin/users", "unknown"],
     ["/story", "unknown"],

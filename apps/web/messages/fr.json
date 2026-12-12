@@ -15,6 +15,7 @@
     "adminOnly": "Réservé aux administrateurs",
     "tools": "Outils",
     "designs": "Modèles",
+    "parts": "Pièces",
     "assistant": "Assistant",
     "you": "Vous",
     "woodPanels": "Panneaux de bois",
@@ -24,6 +25,7 @@
   "tools": {
     "title": "Outils",
     "designs": "Dessiner une guitare : contour de la caisse, diapason, frettes et position du chevalet.",
+    "parts": "Le bois et la quincaillerie de votre atelier, avec des photos.",
     "woodPanels": "Densité, rigidité et épaisseur cible d’une table ou d’un fond à partir des mesures d’un échantillon.",
     "simulator": "Voyez comment les choix de caisse et de tables changent la réponse de la guitare."
   },
