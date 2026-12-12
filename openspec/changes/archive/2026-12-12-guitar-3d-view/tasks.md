@@ -141,7 +141,7 @@
 
   Verify `pnpm test:e2e` passes, and the full suite still passes.
 - [x] 7.2 Add a review capture script (Playwright, run by hand, not in CI). It saves the six presets and the reflection check for the Orchestra and Dreadnought defaults at 2× into `test-results/look/`. Verify it runs from a clean checkout with the command written in the README.
-- [ ] 7.3 Owner review:
+- [x] 7.3 Owner review:
   - send the captures next to the references in `docs/design/guitar-3d-look/`, with the French terms and the default depths;
   - record the owner's answer in this change's design.md;
   - if the look was changed on purpose, replace the references in this change.

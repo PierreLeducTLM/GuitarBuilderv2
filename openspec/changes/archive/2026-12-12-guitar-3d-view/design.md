@@ -164,6 +164,13 @@ three.js runs in Node, so Vitest can check without WebGL that:
 - **pgTAP tests** cover the depth checks, the grants and the backfill.
 - **Review captures:** a Playwright script, run by hand and not in CI, captures the six presets and the reflection check for the Orchestra and Dreadnought defaults at 2× into `test-results/look/`. The owner compares them with `docs/design/guitar-3d-look/`.
 
+**Owner review, 2026-12-12: approved.** The owner compared the captures from the real designer with the references in `docs/design/guitar-3d-look/`, for the six presets and the reflection check of the Orchestra and Dreadnought defaults. The review covered the French terms and the default depths (Classical 95/100 mm, Orchestra 92/105, Dreadnought 100/124). Approved as captured. These differences from the prototype were deliberate and accepted:
+- the slimmer neck the spec gives;
+- visible binding and purfling lines;
+- the tall stage of the designer's drawing column.
+
+The look was not changed on purpose, so the references stay as they are.
+
 ### 8. The library card keeps the body outline
 
 Step 1 left open whether the card should show the whole instrument once 3D exists. Decided: it keeps the outline.
