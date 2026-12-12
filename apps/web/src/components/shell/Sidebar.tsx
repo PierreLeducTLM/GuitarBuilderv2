@@ -67,7 +67,7 @@ export function Sidebar({ pathname, userRole, email, recentBuilds }: SidebarProp
   const viewedBuild = recentBuilds.find((build) => isActive(pathname, `/builds/${build.id}`));
   const [builds, tools, assistant] = destinations;
   return (
-    <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col gap-5 border-r border-line bg-panel px-3 py-4 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col gap-5 border-r border-line bg-panel px-3 py-4 lg:flex print:hidden!">
       <Link
         href={DEFAULT_ROUTE}
         className="flex min-h-11 items-center gap-2.5 rounded-xl px-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"

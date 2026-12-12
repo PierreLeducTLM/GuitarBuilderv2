@@ -12,8 +12,9 @@ import { createClient } from "@/lib/supabase/client";
 import { renderWithIntl } from "@/test/intl";
 
 const address = vi.hoisted(() => ({ search: "" }));
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => "/designs/d1",
   useSearchParams: () => new URLSearchParams(address.search),
 }));
@@ -455,5 +456,45 @@ describe("Headstock and bridge shapes", () => {
     expect(select("Headstock shape").disabled).toBe(true);
     expect(select("Bridge shape").disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Trace headstock from photo" })).toBeNull();
+  });
+});
+
+describe("Print and templates", () => {
+  beforeEach(() => router.push.mockClear());
+
+  it("opens the print page from More actions", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Print and templates" }));
+    expect(router.push).toHaveBeenCalledWith(`/designs/${design.id}/print`);
+  });
+
+  it("asks first with unsaved changes", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    const scale = screen.getByRole("spinbutton", { name: "Scale length" });
+    await user.clear(scale);
+    await user.type(scale, "640");
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Print and templates" }));
+    expect(await screen.findByText("Discard changes?")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Scale length" }).value).toBe(
+      "640",
+    );
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Print and templates" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(router.push).toHaveBeenCalledWith(`/designs/${design.id}/print`);
+  });
+
+  it("is the only action of a read-only designer", async () => {
+    const user = userEvent.setup();
+    renderDesigner(true);
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
+    expect(items).toEqual(["Print and templates"]);
   });
 });

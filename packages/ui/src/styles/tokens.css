@@ -140,3 +140,52 @@
     --gb-glow-teal: rgba(6, 112, 95, 0.25);
   }
 }
+
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+    --gb-ground: #f3f5f7;
+    --gb-inset: #eaeef1;
+    --gb-panel: #ffffff;
+    --gb-raised: #eef1f4;
+    --gb-selected: #dce2e8;
+    --gb-line: #d3dae0;
+    --gb-line-strong: #a5b0ba;
+    --gb-grid: #e3e8ec;
+    --gb-fg: #0d1318;
+    --gb-fg-dim: #4a5663;
+    --gb-fg-faint: #5e6a76;
+    --gb-amber: #ffb23e;
+    --gb-on-amber: #0a0d10;
+    --gb-amber-ink: #8a4f00;
+    --gb-amber-soft: #fff3df;
+    --gb-teal: #4cd4c0;
+    --gb-on-teal: #0a0d10;
+    --gb-teal-ink: #06705f;
+    --gb-teal-soft: #e0f6f2;
+    --gb-teal-line: #7fd3c6;
+    --gb-admin-ink: #7a3db8;
+    --gb-admin-soft: #f2eafb;
+    --gb-danger: #c4302b;
+    --gb-on-danger: #ffffff;
+    --gb-danger-ink: #b3261e;
+    --gb-danger-soft: #fce9e8;
+    --gb-info-ink: #1f5daa;
+    --gb-info-soft: #e5effa;
+    --gb-variant-ink: #3a48b0;
+    --gb-variant-soft: #e9ecfb;
+    --gb-blank-ink: #9c2a7d;
+    --gb-blank-soft: #fae7f4;
+    --gb-mode1: #1d5fa8;
+    --gb-mode1-soft: #e6f0fb;
+    --gb-mode2: #0a7149;
+    --gb-mode2-soft: #e2f5ec;
+    --gb-mode3: #a3286e;
+    --gb-mode3-soft: #fbe8f2;
+    --gb-focus: #8a4f00;
+    --gb-overlay: rgba(13, 19, 24, 0.45);
+    --gb-glow-amber: rgba(255, 178, 62, 0.45);
+    --gb-glow-teal: rgba(6, 112, 95, 0.25);
+  }
+}

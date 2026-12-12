@@ -154,3 +154,16 @@ for (const { file, ...shapes } of SHAPE_SETS) {
     }
   });
 }
+
+// design-outputs: the print page on screen, and its PDF in both papers, for review.
+test("captures the print page and its PDF", async ({ page }) => {
+  await seedAccounts();
+  const design = await fakeSupabase.seedDesign({ ownerEmail: LUTHIER.email, name: "OM #1" });
+  await signIn(page, LUTHIER, `/designs/${design.id}/print`);
+  await page.getByRole("radio", { name: en.designs.print.papers.a4 }).check();
+  await page.screenshot({ path: `${OUT}/print-page.png`, fullPage: true });
+  await page.pdf({ path: `${OUT}/print-a4.pdf`, preferCSSPageSize: true });
+  await page.getByRole("radio", { name: en.designs.print.papers.letter }).check();
+  await page.getByRole("radio", { name: en.designs.print.half }).check();
+  await page.pdf({ path: `${OUT}/print-letter-half.pdf`, preferCSSPageSize: true });
+});

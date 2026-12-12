@@ -29,7 +29,7 @@ import {
   MenuTrigger,
   useToast,
 } from "@gb/ui";
-import { Copy, MoreHorizontal, PencilLine, Save, Trash2 } from "lucide-react";
+import { Copy, MoreHorizontal, PencilLine, Printer, Save, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -368,6 +368,11 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
     }
   }
 
+  /** design-outputs: Leaving the Designer to Print. The print page shows the stored design. */
+  async function openPrint() {
+    if (await mayLeave()) router.push(`${LIBRARY}/${design.id}/print` as Route);
+  }
+
   /** Duplicate: a copy of the stored design, named "<name> (copy)", then open it. */
   async function duplicate() {
     if (!(await mayLeave())) return;
@@ -427,7 +432,21 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
         title={name}
         back={{ href: LIBRARY, label: tNav("designs") }}
         actions={
-          readOnly ? null : (
+          readOnly ? (
+            <Menu>
+              <MenuTrigger asChild>
+                <IconButton label={t("detail.more")}>
+                  <MoreHorizontal className="size-5" />
+                </IconButton>
+              </MenuTrigger>
+              <MenuContent>
+                <MenuItem onSelect={() => void openPrint()}>
+                  <Printer aria-hidden="true" className="size-4 text-fg-dim" />
+                  {t("detail.print")}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
+          ) : (
             <>
               <Button
                 icon={<Save className="size-4" />}
@@ -450,6 +469,10 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
                   <MenuItem disabled={busy !== null} onSelect={() => void duplicate()}>
                     <Copy aria-hidden="true" className="size-4 text-fg-dim" />
                     {t("detail.duplicate")}
+                  </MenuItem>
+                  <MenuItem disabled={busy !== null} onSelect={() => void openPrint()}>
+                    <Printer aria-hidden="true" className="size-4 text-fg-dim" />
+                    {t("detail.print")}
                   </MenuItem>
                   <MenuItem
                     disabled={busy !== null}

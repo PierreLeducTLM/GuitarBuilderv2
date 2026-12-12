@@ -148,6 +148,17 @@ The shapes are the columns `headstock_shape`, `headstock_outline` and `bridge_sh
 
 Existing designs were given a paddle headstock and their type's bridge, keeping their last-change time; `scripts/test-db/part-shapes-backfill.sh` replays that backfill. Captures of every shape are in `docs/design/headstocks-bridges/`.
 
+### Print and templates
+
+"Print and templates" in the designer's "More actions" opens `/designs/<id>/print` (`design-outputs`), for the owner or an administrator. It prints the stored design; with unsaved changes the designer asks first. The page offers:
+- Paper: A4 or Letter. The default comes from the browser's language region (Letter for US, CA, MX, CL, CO, PH, VE and PR) and the choice is remembered on the device;
+- what to print: the fret table, the body template and the neck and headstock template;
+- the body template whole or as a half, to flip on the centreline.
+
+"Print" uses the browser's print dialog, which can also save a PDF. Print at 100 % ("Actual size"): every template has a first sheet with a page map and a 100 mm bar to check with a ruler.
+
+The templates are drawn at 1:1 from `@gb/geometry` (`bodyTemplate`, `neckTemplate`). `tileSheets` splits each one over pages: a 10 mm margin, 10 mm of overlap, the orientation needing fewer pages, pages labelled A1, B1, … and registration crosses in the overlaps. "Download SVG" saves a whole template as one SVG sized in mm, for a plotter, a print shop or a laser cutter. Printing always uses the light theme and leaves out the navigation. Captures are in `docs/design/design-outputs/`.
+
 ### Woods
 
 The "Woods" group below the designer's inputs (`design-woods`) puts the owner's own parts on the design, one per wood slot: Top, Back, Sides, Neck, Fretboard, Bridge and Binding, the wood categories of Parts. An empty slot is the default wood. Under each choice the designer shows the size a part must at least have for the design (`woodNeed` in `@gb/geometry`, from the body length, the lower bout width, the side length, the depth at the tail, the headstock and the fretboard) and whether the part's measured length, width and thickness reach it (`checkFit`). The 3D view shows the chosen species, bookmatched for a two-piece top or back. Choices are saved with "Save", count as unsaved changes and are copied by "Duplicate"; administrators viewing someone else's design see no Woods group, and the page loads no parts for them.

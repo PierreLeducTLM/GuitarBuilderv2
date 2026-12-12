@@ -163,7 +163,7 @@ The system SHALL draw an outline whose measurements equal the typed values exact
 - **AND** it is still 286 mm wide at 95 mm and 238 mm wide at 188 mm
 
 ### Requirement: Designer Page
-The system SHALL show a design at `/designs/<design id>` with: a page bar holding the design name, a "Designs" control that returns to `/designs`, the guitar type and body shape, "Save" and a "More actions" menu ("Rename", "Duplicate", "Delete Design"); the input groups "Body", "Soundhole", "Neck", "Bridge" and "Headstock"; the plan drawing or the 3D view (`guitar-3d-view`); the "Numbers" readouts; the design warnings; and the "Fret positions" table.
+The system SHALL show a design at `/designs/<design id>` with: a page bar holding the design name, a "Designs" control that returns to `/designs`, the guitar type and body shape, "Save" and a "More actions" menu ("Rename", "Duplicate", "Print and templates", "Delete Design"); the input groups "Body", "Soundhole", "Neck", "Bridge" and "Headstock"; the plan drawing or the 3D view (`guitar-3d-view`); the "Numbers" readouts; the design warnings; and the "Fret positions" table.
 
 #### Scenario: Opening a design
 - **GIVEN** a steel-string design "OM #1" with the Orchestra shape
@@ -180,6 +180,11 @@ The system SHALL show a design at `/designs/<design id>` with: a page bar holdin
 #### Scenario: Loading
 - **WHEN** a design URL is opened and the design has not arrived yet
 - **THEN** "Loading design..." is shown
+
+#### Scenario: Print and templates
+- **WHEN** the user chooses "Print and templates" in "More actions"
+- **THEN** `/designs/<design id>/print` is shown (`design-outputs`)
+- **AND** a read-only designer shows "More actions" with "Print and templates" only
 
 ### Requirement: Body Inputs
 The system SHALL offer, under "Body", nine inputs in mm: Body length, Upper bout width, Waist width, Lower bout width, Upper bout position, Waist position, Lower bout position, Depth at neck end and Depth at tail. Their ranges and the rules between them are listed in the scenarios. The depths are measured from the top to the back at the body's edge.
@@ -542,7 +547,7 @@ The system SHALL let an administrator open any user's design read-only through a
 
 #### Scenario: Administrator opens another user's design
 - **WHEN** an administrator opens `/designs/<id of another user's design>`
-- **THEN** the designer is shown with its inputs read-only, without "Save" and without the "More actions" menu
+- **THEN** the designer is shown with its inputs read-only, without "Save", and its "More actions" menu holds only "Print and templates" (`design-outputs`)
 
 #### Scenario: Administrator cannot change another user's design
 - **WHEN** an administrator sends a request to change or delete another user's design
