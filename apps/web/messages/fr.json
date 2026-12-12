@@ -1003,6 +1003,37 @@
       "fret": "Frette",
       "fromNut": "Depuis le sillet (mm)",
       "fromPrevious": "Depuis la frette précédente (mm)"
+    },
+    "woods": {
+      "title": "Bois",
+      "hint": "Choisissez le bois parmi vos pièces. La vue 3D le montre, et chaque pièce est comparée au modèle.",
+      "default": "Par défaut ({wood})",
+      "defaultWood": {
+        "spruce": "Épicéa",
+        "rosewood": "Palissandre",
+        "mahogany": "Acajou",
+        "ebony": "Ébène",
+        "ivoroid": "Ivoroïde"
+      },
+      "option": "{name} · {species}",
+      "none": "Aucune pièce dans cette catégorie",
+      "addParts": "Ouvrir les pièces",
+      "openPart": "Ouvrir {name}",
+      "need": "Il faut {size} mm",
+      "needPieces": "Il faut 2 pièces de {size} mm",
+      "needBinding": "Il faut {length} mm de long et {thickness} mm d'épaisseur",
+      "fits": "Convient",
+      "small": {
+        "length": "Trop court : {value} mm, il faut {need} mm",
+        "width": "Trop étroit : {value} mm, il faut {need} mm",
+        "thickness": "Trop mince : {value} mm, il faut {need} mm"
+      },
+      "unknown": {
+        "length": "Longueur non mesurée",
+        "width": "Largeur non mesurée",
+        "thickness": "Épaisseur non mesurée"
+      },
+      "shownDefault": "La vue 3D montre le bois par défaut pour cette pièce."
     }
   },
   "parts": {

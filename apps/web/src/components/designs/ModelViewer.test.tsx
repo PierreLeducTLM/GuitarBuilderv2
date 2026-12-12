@@ -12,6 +12,7 @@ import en from "../../../messages/en.json";
 const stage = vi.hoisted(() => ({
   setDesign: vi.fn(),
   setReflection: vi.fn(),
+  setWoods: vi.fn(),
   setView: vi.fn(),
   resize: vi.fn(),
   orbit: vi.fn(),
@@ -26,6 +27,10 @@ const support = vi.hoisted(() => ({ webgl: true }));
 vi.mock("@/lib/designs/model3d/stage", () => ({ createStage }));
 vi.mock("@/lib/designs/model3d/finish", () => ({
   createFinish: () => ({ dispose: finishDispose }),
+}));
+const woodsDispose = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/designs/model3d/woods", () => ({
+  createWoodMaterials: () => ({ dispose: woodsDispose }),
 }));
 vi.mock("@/lib/designs/model3d/support", () => ({ supportsWebGL: () => support.webgl }));
 
@@ -202,6 +207,24 @@ describe("ModelViewer", () => {
     unmount();
     expect(stage.dispose).toHaveBeenCalledTimes(1);
     expect(finishDispose).toHaveBeenCalledTimes(1);
+    expect(woodsDispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the chosen woods and repaints without a rebuild when they change", () => {
+    const cedar = { top: { species: "cedar", pieces: 2 } } as const;
+    const { rerender } = renderWithIntl(
+      <ModelViewer name="OM #1" design={orchestra} woods={cedar} describedBy="numbers" />,
+    );
+    expect(stage.setWoods).toHaveBeenCalledWith(cedar);
+    expect(stage.setDesign).toHaveBeenCalledTimes(1);
+    const maple = { back: { species: "maple", pieces: 1 } } as const;
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <ModelViewer name="OM #1" design={orchestra} woods={maple} describedBy="numbers" />
+      </NextIntlClientProvider>,
+    );
+    expect(stage.setWoods).toHaveBeenLastCalledWith(maple);
+    expect(stage.setDesign).toHaveBeenCalledTimes(1);
   });
 
   it("speaks French", () => {

@@ -4,7 +4,9 @@ import { finish, finishColors, lightNames, solidNames, woodNames } from "./finis
 
 describe("finish tokens", () => {
   it("lists every material of the default finish", () => {
-    expect([...woodNames].sort()).toEqual(["ebony", "mahogany", "rosewood", "spruce"]);
+    expect([...woodNames].sort()).toEqual(
+      ["cedar", "ebony", "koa", "mahogany", "maple", "rosewood", "spruce", "walnut"].sort(),
+    );
     expect(Object.keys(finish.wood).sort()).toEqual([...woodNames].sort());
     expect([...solidNames].sort()).toEqual(
       [

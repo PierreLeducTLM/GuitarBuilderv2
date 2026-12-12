@@ -164,6 +164,10 @@ export const fakeSupabase = {
   async partObjects(): Promise<string[]> {
     return (await (await fetch(`${FAKE_SUPABASE}/__test/part_objects`)).json()) as string[];
   },
+  /** "<METHOD> <table>" of every REST request since the last reset, the server's included. */
+  async restLog(): Promise<string[]> {
+    return (await (await fetch(`${FAKE_SUPABASE}/__test/rest_log`)).json()) as string[];
+  },
   /** Every stored photo file path. */
   async objects(): Promise<string[]> {
     return (await (await fetch(`${FAKE_SUPABASE}/__test/objects`)).json()) as string[];

@@ -5,7 +5,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProviders } from "@/components/AppProviders";
 import { NavigationGuardProvider } from "@/components/shell/NavigationGuard";
+import { NO_WOODS } from "@/lib/designs/columns";
 import type { StoredDesign } from "@/lib/designs/types";
+import type { WoodPart } from "@/lib/parts/types";
+import { createClient } from "@/lib/supabase/client";
 import { renderWithIntl } from "@/test/intl";
 
 const address = vi.hoisted(() => ({ search: "" }));
@@ -17,8 +20,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/supabase/client", () => ({ createClient: vi.fn() }));
 // The 3D view itself is tested in ModelViewer.test.tsx; here it is a marker.
 vi.mock("./ModelView", () => ({
-  ModelView: ({ name, stale }: { name: string; stale: boolean }) => (
-    <div data-testid="model-view">
+  ModelView: ({ name, stale, woods }: { name: string; stale: boolean; woods?: object }) => (
+    <div data-testid="model-view" data-woods={woods ? JSON.stringify(woods) : "none"}>
       {name}
       {stale ? " (stale)" : ""}
     </div>
@@ -39,15 +42,39 @@ const design: StoredDesign = {
   bodyShape: "orchestra",
   curve: BODY_SHAPES.orchestra.curve,
   values: newDesignValues("steel_string", "orchestra"),
+  woods: { ...NO_WOODS, back: "p3" },
   createdAt: "2026-12-01T10:00:00Z",
   updatedAt: "2026-12-01T10:00:00Z",
 };
+
+const parts: WoodPart[] = [
+  {
+    id: "p2",
+    name: "Cedar top",
+    category: "top",
+    species: "cedar",
+    length: 560,
+    width: 215,
+    thickness: 3.5,
+    pieces: 2,
+  },
+  {
+    id: "p3",
+    name: "EIR back",
+    category: "back",
+    species: "rosewood",
+    length: 560,
+    width: 215,
+    thickness: 3,
+    pieces: 2,
+  },
+];
 
 function renderDesigner(readOnly = false) {
   return renderWithIntl(
     <AppProviders>
       <NavigationGuardProvider>
-        <Designer design={design} readOnly={readOnly} />
+        <Designer design={design} readOnly={readOnly} parts={readOnly ? [] : parts} />
       </NavigationGuardProvider>
     </AppProviders>,
   );
@@ -126,5 +153,61 @@ describe("Plan and 3D switch", () => {
     expect(
       (screen.getByRole("spinbutton", { name: "Waist width" }) as HTMLInputElement).readOnly,
     ).toBe(true);
+  });
+});
+
+describe("Woods", () => {
+  const updates: Record<string, unknown>[] = [];
+  beforeEach(() => {
+    updates.length = 0;
+    vi.mocked(createClient).mockReturnValue({
+      from: () => ({
+        update: (values: Record<string, unknown>) => {
+          updates.push(values);
+          return { eq: () => ({ select: async () => ({ data: [{ id: "d1" }], error: null }) }) };
+        },
+      }),
+    } as unknown as ReturnType<typeof createClient>);
+  });
+
+  it("shows the stored choices on the model", () => {
+    address.search = "view=3d";
+    renderDesigner();
+    expect((screen.getByRole("combobox", { name: "Back" }) as HTMLSelectElement).value).toBe("p3");
+    expect(JSON.parse(screen.getByTestId("model-view").dataset.woods ?? "{}")).toEqual({
+      back: { species: "rosewood", pieces: 2 },
+    });
+  });
+
+  it("marks a changed choice unsaved, updates the model and saves it with the values", async () => {
+    const user = userEvent.setup();
+    address.search = "view=3d";
+    renderDesigner();
+    expect(screen.queryByTestId("unsaved")).toBeNull();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Top" }), "p2");
+    expect(screen.getByTestId("unsaved")).toBeTruthy();
+    expect(JSON.parse(screen.getByTestId("model-view").dataset.woods ?? "{}")).toEqual({
+      top: { species: "cedar", pieces: 2 },
+      back: { species: "rosewood", pieces: 2 },
+    });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Design saved")).toBeTruthy();
+    expect(updates).toEqual([
+      expect.objectContaining({
+        top_part_id: "p2",
+        back_part_id: "p3",
+        sides_part_id: null,
+        binding_part_id: null,
+        body_length_mm: 492,
+      }),
+    ]);
+    expect(screen.queryByTestId("unsaved")).toBeNull();
+  });
+
+  it("is not shown to a read-only viewer, whose model keeps the default finish", () => {
+    address.search = "view=3d";
+    renderDesigner(true);
+    expect(screen.queryByRole("heading", { name: "Woods" })).toBeNull();
+    expect(screen.getByTestId("model-view").dataset.woods).toBe("none");
   });
 });

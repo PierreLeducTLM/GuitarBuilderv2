@@ -26,6 +26,7 @@
  *          POST /__test/wood_panels, POST /__test/wood_panels/remove, GET /__test/wood_panels, POST /__test/default_wood_panels
  *          POST /__test/guitar_designs, POST /__test/guitar_designs/remove, GET /__test/guitar_designs
  *          POST /__test/parts, GET /__test/parts, POST /__test/part_objects, GET /__test/part_objects
+ *          GET /__test/rest_log (the method and path of every REST request since the reset)
  *
  * Builds, steps and photos follow the same rules as the database (owner writes,
  * administrators read, one step change at a time, owner-only photo files), and the
@@ -45,6 +46,8 @@ import {
   type GuitarType,
   newDesignValues,
   validateDesign,
+  WOOD_SLOTS,
+  type WoodSlot,
 } from "@gb/geometry";
 import {
   isPartCategory,
@@ -195,8 +198,11 @@ const defaults: Config = {
   failPartDelete: false,
 };
 let config: Config = { ...defaults };
+/** "<METHOD> <table>" of every REST request since the last reset. */
+const restLog: string[] = [];
 
 function reset() {
+  restLog.length = 0;
   users.clear();
   builds.clear();
   objects.clear();
@@ -619,15 +625,19 @@ function woodRefusal(panel: Record<string, unknown>): string | null {
 }
 
 function eqFilter<T extends object>(rows: T[], params: URLSearchParams): T[] {
-  return [...params].reduce(
-    (result, [column, value]) =>
-      value.startsWith("eq.")
-        ? result.filter(
-            (row) => String((row as Record<string, unknown>)[column]) === value.slice(3),
-          )
-        : result,
-    rows,
-  );
+  return [...params].reduce((result, [column, value]) => {
+    const cell = (row: T) => String((row as Record<string, unknown>)[column]);
+    if (value.startsWith("eq.")) return result.filter((row) => cell(row) === value.slice(3));
+    // in.(a,b,"c d"): one of the listed values.
+    if (value.startsWith("in.(") && value.endsWith(")")) {
+      const list = value
+        .slice(4, -1)
+        .split(",")
+        .map((item) => item.replace(/^"(.*)"$/, "$1"));
+      return result.filter((row) => list.includes(cell(row)));
+    }
+    return result;
+  }, rows);
 }
 
 function orderRows<T extends object>(rows: T[], params: URLSearchParams): T[] {
@@ -798,11 +808,16 @@ const DESIGN_VALUE_COLUMNS: Record<DesignField, string> = {
   headstockLength: "headstock_length_mm",
   headstockWidth: "headstock_width_mm",
 };
+/** The wood slots (supabase/migrations/20261215120000_design_woods.sql). */
+const SLOT_COLUMNS = Object.fromEntries(
+  WOOD_SLOTS.map((slot) => [slot, `${slot}_part_id`]),
+) as Record<WoodSlot, string>;
 const DESIGN_UPDATABLE: readonly string[] = [
   "name",
   "body_shape",
   "curve",
   ...Object.values(DESIGN_VALUE_COLUMNS),
+  ...Object.values(SLOT_COLUMNS),
 ];
 const DESIGN_INSERTABLE: readonly string[] = [...DESIGN_UPDATABLE, "guitar_type"];
 
@@ -835,6 +850,28 @@ function designRefusal(row: Record<string, unknown>): string | null {
   return result.valid ? null : (result.errors[0]?.code ?? "value");
 }
 
+/** The check_design_woods trigger: each slot holds one of the owner's parts of its category. */
+function slotRefusal(row: Record<string, unknown>, ownerId: string): string | null {
+  for (const slot of WOOD_SLOTS) {
+    const id = row[SLOT_COLUMNS[slot]];
+    if (id === null || id === undefined) continue;
+    const part = parts.get(String(id));
+    if (!part || part.owner_id !== ownerId || part.category !== slot) return SLOT_COLUMNS[slot];
+  }
+  return null;
+}
+
+/** Empties the slots that hold a deleted part, or a part no longer in the slot's category. */
+function clearSlots(partId: string, category: string | null) {
+  for (const design of designs.values()) {
+    for (const slot of WOOD_SLOTS) {
+      if (design[SLOT_COLUMNS[slot]] === partId && category !== slot) {
+        design[SLOT_COLUMNS[slot]] = null;
+      }
+    }
+  }
+}
+
 /** A design row at the defaults of its type and shape, with `input` over it. */
 function designRow(input: Record<string, unknown>, ownerId: string): Design {
   const guitarType = (input.guitar_type ?? "steel_string") as GuitarType;
@@ -844,8 +881,10 @@ function designRow(input: Record<string, unknown>, ownerId: string): Design {
   const values = Object.fromEntries(
     DESIGN_FIELDS.map((field) => [DESIGN_VALUE_COLUMNS[field], defaults[field]]),
   );
+  const slots = Object.fromEntries(WOOD_SLOTS.map((slot) => [SLOT_COLUMNS[slot], null]));
   return {
     ...values,
+    ...slots,
     curve: defaults.curve,
     ...input,
     id: String(input.id ?? randomUUID()),
@@ -893,6 +932,10 @@ async function handleDesigns(request: IncomingMessage, response: ServerResponse,
       }
       const now = new Date().toISOString();
       const design = designRow({ ...input, created_at: now }, viewer.id);
+      const wrongSlot = slotRefusal(design, viewer.id);
+      if (wrongSlot) {
+        return restError(response, 400, "23514", `${wrongSlot} must be one of the owner's parts`);
+      }
       designs.set(design.id, design);
       return sendRows(request, response, [projectColumns(design, params)], 201);
     }
@@ -908,6 +951,10 @@ async function handleDesigns(request: IncomingMessage, response: ServerResponse,
         const refusal = designRefusal({ ...row, ...input });
         if (refusal) {
           return restError(response, 400, "23514", `violates check constraint ${refusal}`);
+        }
+        const wrongSlot = slotRefusal({ ...row, ...input }, row.owner_id);
+        if (wrongSlot) {
+          return restError(response, 400, "23514", `${wrongSlot} must be one of the owner's parts`);
         }
       }
       const updated = rows.map((row) => {
@@ -1095,6 +1142,7 @@ async function handleParts(request: IncomingMessage, response: ServerResponse, u
       const updated = rows.map((row) => {
         const next: Part = { ...row, ...input, updated_at: new Date().toISOString() };
         parts.set(next.id, next);
+        if (next.category !== row.category) clearSlots(next.id, next.category);
         return next;
       });
       return sendRows(
@@ -1108,7 +1156,10 @@ async function handleParts(request: IncomingMessage, response: ServerResponse, u
         return restError(response, 500, "XX000", "fake-supabase: part delete failure");
       }
       const rows = eqFilter(own, params);
-      for (const row of rows) parts.delete(row.id);
+      for (const row of rows) {
+        parts.delete(row.id);
+        clearSlots(row.id, null);
+      }
       return sendRows(
         request,
         response,
@@ -1458,6 +1509,9 @@ const server = createServer(async (request, response) => {
 
   const url = new URL(request.url ?? "/", "http://fake.supabase");
   const route = `${request.method} ${url.pathname}`;
+  if (url.pathname.startsWith("/rest/v1/")) {
+    restLog.push(`${request.method} ${url.pathname.slice("/rest/v1/".length)}`);
+  }
 
   try {
     if (url.pathname === "/rest/v1/builds") return await handleBuilds(request, response, url);
@@ -1472,6 +1526,8 @@ const server = createServer(async (request, response) => {
       case "POST /__test/reset":
         reset();
         return send(response, 204);
+      case "GET /__test/rest_log":
+        return send(response, 200, restLog);
       case "POST /__test/users": {
         const { email, password, role } = await body(request);
         const user = addUser(String(email), String(password), role as User["role"] | undefined);

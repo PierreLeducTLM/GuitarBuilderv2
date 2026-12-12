@@ -116,6 +116,16 @@ The reference images for the look are in `docs/design/guitar-3d-look/`. To compa
 pnpm --filter @gb/web look
 ```
 
+It also saves an Orchestra in each set of chosen species (see below); `docs/design/design-woods/` holds a contact sheet of them.
+
+### Woods
+
+The "Woods" group below the designer's inputs (`design-woods`) puts the owner's own parts on the design, one per wood slot: Top, Back, Sides, Neck, Fretboard, Bridge and Binding, the wood categories of Parts. An empty slot is the default wood. Under each choice the designer shows the size a part must at least have for the design (`woodNeed` in `@gb/geometry`, from the body length, the lower bout width, the side length, the depth at the tail, the headstock and the fretboard) and whether the part's measured length, width and thickness reach it (`checkFit`). The 3D view shows the chosen species, bookmatched for a two-piece top or back. Choices are saved with "Save", count as unsaved changes and are copied by "Duplicate"; administrators viewing someone else's design see no Woods group, and the page loads no parts for them.
+
+The slots are the columns `top_part_id` … `binding_part_id` of `guitar_designs` (migration `supabase/migrations/20261215120000_design_woods.sql`). Two triggers keep them right whatever the client sends:
+- `guitar_designs_check_woods` refuses a part that is missing, belongs to someone else or is of another category (error 23514);
+- `parts_clear_moved` empties the slots that hold a part whose category changes; deleting a part empties them through `on delete set null`.
+
 ## Parts
 
 "Parts" (`/parts`, under Tools) is the user's inventory of wood and hardware (`parts-inventory`): each part has a name, one of fifteen categories, a species and a linked wood panel for the seven wood categories, optional length, width and thickness in mm, one or two pieces, notes and up to eight photos. Parts are private to their owner, administrators included. They live in `public.parts` (migration `supabase/migrations/20261214120000_parts.sql`), which checks every value rule itself; a unit test (`apps/web/src/lib/parts/catalog.test.ts`) fails when the migration's categories, species and ranges and `apps/web/src/lib/parts/catalog.ts` disagree. Deleting a wood panel clears the parts linked to it.

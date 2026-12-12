@@ -4,7 +4,7 @@ A rewrite of Guitar Builder, a web app for luthiers: build tracking along a 132-
 
 ## Workflow: OpenSpec first
 
-- Specs: `openspec/specs/<capability>/spec.md` (18 capabilities). Project context, stack and design tokens: `openspec/config.yaml`. Read the relevant spec in full before changing behavior.
+- Specs: `openspec/specs/<capability>/spec.md` (19 capabilities). Project context, stack and design tokens: `openspec/config.yaml`. Read the relevant spec in full before changing behavior.
 - Every piece of work is an OpenSpec change in `openspec/changes/<name>/` (proposal, design, tasks, delta specs when behavior changes): `/opsx:propose` → `/opsx:apply` → `/opsx:archive`. Keep `openspec validate --strict` green.
 - Background, decisions and the legacy audit: `docs/rewrite/README.md`. The legacy code is reference material only; never port it line by line or copy its access rules.
 

@@ -182,6 +182,13 @@ export type Database = {
       };
       guitar_designs: {
         Row: {
+          back_part_id: string | null;
+          binding_part_id: string | null;
+          bridge_part_id: string | null;
+          fretboard_part_id: string | null;
+          neck_part_id: string | null;
+          sides_part_id: string | null;
+          top_part_id: string | null;
           body_join_fret: number;
           body_length_mm: number;
           body_shape: string;
@@ -214,6 +221,13 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          back_part_id?: string | null;
+          binding_part_id?: string | null;
+          bridge_part_id?: string | null;
+          fretboard_part_id?: string | null;
+          neck_part_id?: string | null;
+          sides_part_id?: string | null;
+          top_part_id?: string | null;
           body_join_fret: number;
           body_length_mm: number;
           body_shape: string;
@@ -245,6 +259,13 @@ export type Database = {
           waist_width_mm: number;
         };
         Update: {
+          back_part_id?: string | null;
+          binding_part_id?: string | null;
+          bridge_part_id?: string | null;
+          fretboard_part_id?: string | null;
+          neck_part_id?: string | null;
+          sides_part_id?: string | null;
+          top_part_id?: string | null;
           body_join_fret?: number;
           body_length_mm?: number;
           body_shape?: string;
