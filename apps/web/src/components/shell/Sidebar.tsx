@@ -1,7 +1,6 @@
 import type { AppRole } from "@gb/db";
 import { cx, TraceMark } from "@gb/ui";
 import type { Route } from "next";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { RecentBuild } from "@/lib/builds/types";
 import {
@@ -12,6 +11,7 @@ import {
   type EntryId,
   isActive,
 } from "@/lib/routes";
+import { GuardedLink as Link } from "./NavigationGuard";
 import { entryIcons } from "./navigation";
 
 export interface SidebarProps {

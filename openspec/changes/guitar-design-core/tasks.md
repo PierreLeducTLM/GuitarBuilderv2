@@ -2,16 +2,16 @@
 
 ## 1. Geometry package (`packages/geometry`)
 
-- [ ] 1.1 Create `@gb/geometry` on the model of `packages/dsp` (package.json, strict tsconfig, Vitest, Stryker config, no DOM types) and add it to the workspace. Verify `pnpm --filter @gb/geometry typecheck` and `pnpm --filter @gb/geometry test` run
-- [ ] 1.2 Implement `BODY_SHAPES`, `TYPE_DEFAULTS` and `LIMITS` (design decisions 1 and 4). Verify unit tests against the spec's Built-in Body Shapes, Guitar Type Defaults and Body Outline Curve scenarios, value by value
-- [ ] 1.3 Implement `outlineSpans`, `outlinePath`, `outlineArea` and `sideLength` (decisions 2 and 3). Verify unit tests:
+- [x] 1.1 Create `@gb/geometry` on the model of `packages/dsp` (package.json, strict tsconfig, Vitest, Stryker config, no DOM types) and add it to the workspace. Verify `pnpm --filter @gb/geometry typecheck` and `pnpm --filter @gb/geometry test` run
+- [x] 1.2 Implement `BODY_SHAPES`, `TYPE_DEFAULTS` and `LIMITS` (design decisions 1 and 4). Verify unit tests against the spec's Built-in Body Shapes, Guitar Type Defaults and Body Outline Curve scenarios, value by value
+- [x] 1.3 Implement `outlineSpans`, `outlinePath`, `outlineArea` and `sideLength` (decisions 2 and 3). Verify unit tests:
   - the control points of the four spans for the Orchestra defaults;
   - widths 286, 238 and 381 at 95, 188 and 352, and the lower bout at 400 leaving the other two unchanged;
   - areas 1393.4, 1440.1, 1590.4 and 1479.3 cm², and side lengths 733.1, 749.1, 774.2 and 762.4 mm;
   - the area against a fine polygon of the same curve;
   - a property test over random valid designs: no point wider than a bout or narrower than the waist
-- [ ] 1.4 Implement `fretDistance`, `scaleLinePosition`, `saddleLine`, `fretboard`, `bridgeRect` and `headstock`. Verify unit tests on the Fret Positions, Saddle Position, Fretboard Geometry and Generic Bridge and Headstock scenarios (36.48 … 433.09, 322.60 and 357.80, 325.0, 287.4, 289.5, the saddle line ends, 58.4, 109.1, 92.2, the bridge and paddle coordinates)
-- [ ] 1.5 Implement `readouts`, `warnings` and `validateDesign`, including the proportional positions of Body Length Keeps Proportions. Verify unit tests:
+- [x] 1.4 Implement `fretDistance`, `scaleLinePosition`, `saddleLine`, `fretboard`, `bridgeRect` and `headstock`. Verify unit tests on the Fret Positions, Saddle Position, Fretboard Geometry and Generic Bridge and Headstock scenarios (36.48 … 433.09, 322.60 and 357.80, 325.0, 287.4, 289.5, the saddle line ends, 58.4, 109.1, 92.2, the bridge and paddle coordinates)
+- [x] 1.5 Implement `readouts`, `warnings` and `validateDesign`, including the proportional positions of Body Length Keeps Proportions. Verify unit tests:
   - the three default readout scenarios;
   - each of the four warnings on its scenario's values, and none at the defaults;
   - every range at its two bounds and just outside them;
@@ -21,14 +21,14 @@
 
 ## 2. Database
 
-- [ ] 2.1 Write the migration for `public.design_curve_is_valid`, `public.guitar_designs` (decision 4), its index and `updated_at` trigger, the RLS policies and column grants (decision 5). Write `supabase/tests/database/17_guitar_designs_schema.test.sql`:
+- [x] 2.1 Write the migration for `public.design_curve_is_valid`, `public.guitar_designs` (decision 4), its index and `updated_at` trigger, the RLS policies and column grants (decision 5). Write `supabase/tests/database/17_guitar_designs_schema.test.sql`:
   - blank names, each range at its bounds and just outside, `NaN` and infinity;
   - each rule between fields;
   - curve keys, list lengths and the 0.05 to 0.95 bounds;
   - `updated_at` moving and `created_at` fixed.
 
   Verify with `pnpm test:db` and, where Docker is available, `supabase test db`
-- [ ] 2.2 Write `18_guitar_designs_access.test.sql`:
+- [x] 2.2 Write `18_guitar_designs_access.test.sql`:
   - owner create, read, update and delete;
   - other users and anonymous get nothing;
   - an administrator reads but cannot insert for another user, update or delete;
@@ -37,11 +37,11 @@
 
   Verify both files pass, and that the access file fails with the owner filter removed from one policy
 - [ ] 2.3 Hand-write the table and the `DesignCurve` type in `packages/db/src/database.types.ts`. Verify `pnpm --filter @gb/db test` and `pnpm typecheck` pass
-- [ ] 2.4 Add a test that reads the limits from `@gb/geometry` and the bounds in the migration and fails when they differ (decision 4). Verify it fails when one bound is edited
+- [x] 2.4 Add a test that reads the limits from `@gb/geometry` and the bounds in the migration and fails when they differ (decision 4). Verify it fails when one bound is edited
 
 ## 3. Navigation
 
-- [ ] 3.1 Add Designs to `destinations`, `classifyPath`, the entry icons and both message catalogs (decision 8). Verify unit tests in `routes.test.ts`, `Sidebar.test.tsx`, `TabBar.test.tsx` and `ToolsScreen.test.tsx` for:
+- [x] 3.1 Add Designs to `destinations`, `classifyPath`, the entry icons and both message catalogs (decision 8). Verify unit tests in `routes.test.ts`, `Sidebar.test.tsx`, `TabBar.test.tsx` and `ToolsScreen.test.tsx` for:
   - the Tools order Designs, Wood panels, Simulator;
   - `/designs` and `/designs/<id>` classified as sections, and `/designs/a/b` as unknown;
   - the Tools tab and the Designs sidebar entry active on `/designs/<id>`

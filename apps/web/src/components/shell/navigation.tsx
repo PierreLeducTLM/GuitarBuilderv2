@@ -5,6 +5,7 @@ import {
   Guitar,
   type LucideIcon,
   MessagesSquare,
+  PencilRuler,
   ShieldCheck,
   Trees,
   Wrench,
@@ -15,6 +16,7 @@ import type { EntryId } from "@/lib/routes";
 export const entryIcons: Record<EntryId, LucideIcon> = {
   builds: Guitar,
   tools: Wrench,
+  designs: PencilRuler,
   woodPanels: Trees,
   simulator: AudioWaveform,
   assistant: MessagesSquare,

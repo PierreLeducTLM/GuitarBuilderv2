@@ -10,7 +10,7 @@ A rewrite of Guitar Builder, a web app for luthiers: build tracking along a 132-
 
 ## Stack
 
-pnpm monorepo: `apps/web` (Next.js App Router, React, TypeScript strict), `packages/ui` (design tokens and components), `packages/dsp` (pure-TypeScript signal processing, no DOM), `packages/db` (generated database types). Supabase (Postgres + RLS, Auth, Storage, Realtime) with migrations in `supabase/migrations`. Google Gemini for AI, server-side only. next-intl for English and French.
+pnpm monorepo: `apps/web` (Next.js App Router, React, TypeScript strict), `packages/ui` (design tokens and components), `packages/dsp` (pure-TypeScript signal processing, no DOM), `packages/geometry` (pure-TypeScript guitar design geometry, no DOM), `packages/db` (generated database types). Supabase (Postgres + RLS, Auth, Storage, Realtime) with migrations in `supabase/migrations`. Google Gemini for AI, server-side only. next-intl for English and French.
 
 ## Rules that matter
 

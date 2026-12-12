@@ -7,6 +7,7 @@ export type {
   TablesInsert,
   TablesUpdate,
 } from "./database.types.ts";
+export { DESIGN_CURVE_KEYS, type DesignCurve } from "./designs.ts";
 export {
   type BodyRole,
   type GuitarType,

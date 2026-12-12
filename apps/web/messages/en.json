@@ -14,6 +14,7 @@
     "admin": "Admin",
     "adminOnly": "Administrators only",
     "tools": "Tools",
+    "designs": "Designs",
     "assistant": "Assistant",
     "you": "You",
     "woodPanels": "Wood panels",
@@ -22,6 +23,7 @@
   },
   "tools": {
     "title": "Tools",
+    "designs": "Shape a guitar: body outline, scale length, frets and bridge position.",
     "woodPanels": "Density, stiffness and target thickness of a top or back from sample measurements.",
     "simulator": "See how body and plate choices change the guitar’s response."
   },
@@ -823,6 +825,154 @@
         "targetThickness": "Recommended Thickness",
         "estimatedMass": "Estimated Panel Mass"
       }
+    }
+  },
+  "designs": {
+    "title": "Your Designs ({count})",
+    "titlePlain": "Your Designs",
+    "loading": "Loading designs...",
+    "loadFailed": "Failed to load designs",
+    "empty": "No designs yet",
+    "emptyHint": "Click \"New Design\" to get started",
+    "newDesign": "New Design",
+    "guitarType": {
+      "classical": "Classical",
+      "steel_string": "Steel-string"
+    },
+    "shape": {
+      "classical": "Classical",
+      "orchestra": "Orchestra",
+      "dreadnought": "Dreadnought"
+    },
+    "card": {
+      "size": "{length} × {width} mm",
+      "scale": "Scale {scale} mm"
+    },
+    "create": {
+      "title": "New Design",
+      "nameLabel": "Design Name",
+      "namePlaceholder": "e.g., OM #1",
+      "typeLabel": "Guitar Type",
+      "shapeLabel": "Body Shape",
+      "nameRequired": "Please enter a name for this design",
+      "typeRequired": "Please choose a guitar type",
+      "shapeRequired": "Please choose a body shape",
+      "submit": "Create Design",
+      "submitting": "Creating...",
+      "failed": "Failed to create design. Please try again."
+    },
+    "detail": {
+      "loading": "Loading design...",
+      "save": "Save",
+      "saving": "Saving...",
+      "saved": "Design saved",
+      "saveFailed": "Failed to save design. Please try again.",
+      "unsaved": "Unsaved changes",
+      "more": "More actions",
+      "rename": "Rename",
+      "duplicate": "Duplicate",
+      "delete": "Delete Design",
+      "inputs": "Inputs"
+    },
+    "groups": {
+      "body": "Body",
+      "soundhole": "Soundhole",
+      "neck": "Neck",
+      "bridge": "Bridge",
+      "headstock": "Headstock"
+    },
+    "fields": {
+      "bodyShape": "Body shape",
+      "bodyLength": "Body length",
+      "upperBoutWidth": "Upper bout width",
+      "waistWidth": "Waist width",
+      "lowerBoutWidth": "Lower bout width",
+      "upperBoutPosition": "Upper bout position",
+      "waistPosition": "Waist position",
+      "lowerBoutPosition": "Lower bout position",
+      "soundholeDiameter": "Diameter",
+      "soundholePosition": "Centre position",
+      "scaleLength": "Scale length",
+      "bodyJoinFret": "Body join fret",
+      "fretCount": "Fret count",
+      "nutWidth": "Nut width",
+      "fretboardWidth12": "Fretboard width at the 12th fret",
+      "compTreble": "Treble compensation",
+      "compBass": "Bass compensation",
+      "saddleSpacing": "String spacing at the saddle",
+      "headstockLength": "Headstock length",
+      "headstockWidth": "Headstock width"
+    },
+    "hints": {
+      "positions": "Positions are measured from the body's neck end."
+    },
+    "validation": {
+      "range": "{field} must be between {min} and {max} mm",
+      "wholeNumber": "{field} must be a whole number between {min} and {max}",
+      "waistNarrower": "Waist width must be less than the upper and lower bout widths",
+      "positionsInOrder": "Positions must be in order and at least 20 mm apart",
+      "soundholeOnBody": "The soundhole must lie on the body",
+      "fretCountAboveJoin": "Fret count must be greater than the body join fret",
+      "fretboardAtLeastNut": "Fretboard width at the 12th fret must be at least the nut width",
+      "headstockAtLeastNut": "Headstock width must be at least the nut width"
+    },
+    "shapeChange": {
+      "title": "Change Body Shape",
+      "message": "This replaces the body dimensions, positions and soundhole with the shape's defaults.",
+      "confirm": "Change shape"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "message": "This design has unsaved changes.",
+      "confirm": "Discard",
+      "cancel": "Keep editing"
+    },
+    "rename": {
+      "title": "Rename Design",
+      "label": "Design Name",
+      "failed": "Failed to rename design"
+    },
+    "duplicate": {
+      "name": "{name} (copy)",
+      "failed": "Failed to duplicate design"
+    },
+    "deleteDialog": {
+      "title": "Delete Design",
+      "message": "Are you sure you want to delete this design?",
+      "confirm": "Delete",
+      "failed": "Failed to delete design"
+    },
+    "plan": {
+      "title": "Plan",
+      "label": "Plan of {name}",
+      "invalid": "Fix input errors to update the plan"
+    },
+    "numbers": {
+      "title": "Numbers",
+      "saddleFromNeckEnd": "Saddle from neck end",
+      "saddleFromTail": "Saddle from tail",
+      "saddleToLowerBout": "Saddle to lower bout",
+      "above": "{value} mm above the widest point",
+      "below": "{value} mm below the widest point",
+      "outlineArea": "Outline area",
+      "sideLength": "Side length",
+      "overallLength": "Overall length",
+      "fretboardToSoundhole": "Fretboard to soundhole",
+      "mm": "{value} mm",
+      "cm2": "{value} cm²"
+    },
+    "warnings": {
+      "title": "Warnings",
+      "bridgeAboveWaist": "The bridge is above the waist",
+      "bridgeNearTail": "The bridge is too close to the tail",
+      "fretboardOverSoundhole": "The fretboard overlaps the soundhole",
+      "soundholeReachesBridge": "The soundhole reaches the bridge"
+    },
+    "frets": {
+      "title": "Fret positions",
+      "fret": "Fret",
+      "fromNut": "From nut (mm)",
+      "fromPrevious": "From previous fret (mm)"
     }
   }
 }

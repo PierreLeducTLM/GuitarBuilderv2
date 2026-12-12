@@ -2,6 +2,8 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   type BodyRole,
   type Database,
+  DESIGN_CURVE_KEYS,
+  type DesignCurve,
   type MeasurementRoles,
   type SpectrumRecord,
   type StepMeasurement,
@@ -90,5 +92,19 @@ describe("wood panel types", () => {
       Database["public"]["Functions"]["load_default_wood_panels"]["Returns"]
     >().toEqualTypeOf<number | null>();
     expect(WOOD_SPECTRUM_KEYS).toEqual(["longitudinal", "crossGrain", "diagonal"]);
+  });
+});
+
+describe("guitar design types", () => {
+  it("types the design rows, their curve and the curve check", () => {
+    expectTypeOf<Tables<"guitar_designs">["fret_count"]>().toEqualTypeOf<number>();
+    expectTypeOf<Tables<"guitar_designs">["owner_id"]>().toEqualTypeOf<string>();
+    expectTypeOf<TablesInsert<"guitar_designs">["owner_id"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<TablesInsert<"guitar_designs">["guitar_type"]>().toEqualTypeOf<string>();
+    expectTypeOf<DesignCurve["tail"]>().toEqualTypeOf<[number, number]>();
+    expectTypeOf<
+      Database["public"]["Functions"]["design_curve_is_valid"]["Returns"]
+    >().toEqualTypeOf<boolean>();
+    expect(DESIGN_CURVE_KEYS).toEqual(["shoulder", "upperWaist", "lowerWaist", "tail"]);
   });
 });

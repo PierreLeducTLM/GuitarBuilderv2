@@ -14,6 +14,7 @@
     "admin": "Admin",
     "adminOnly": "Réservé aux administrateurs",
     "tools": "Outils",
+    "designs": "Modèles",
     "assistant": "Assistant",
     "you": "Vous",
     "woodPanels": "Panneaux de bois",
@@ -22,6 +23,7 @@
   },
   "tools": {
     "title": "Outils",
+    "designs": "Dessiner une guitare : contour de la caisse, diapason, frettes et position du chevalet.",
     "woodPanels": "Densité, rigidité et épaisseur cible d’une table ou d’un fond à partir des mesures d’un échantillon.",
     "simulator": "Voyez comment les choix de caisse et de tables changent la réponse de la guitare."
   },
@@ -823,6 +825,154 @@
         "targetThickness": "Épaisseur recommandée",
         "estimatedMass": "Masse estimée du panneau"
       }
+    }
+  },
+  "designs": {
+    "title": "Vos modèles ({count})",
+    "titlePlain": "Vos modèles",
+    "loading": "Chargement des modèles...",
+    "loadFailed": "Impossible de charger les modèles",
+    "empty": "Aucun modèle pour l’instant",
+    "emptyHint": "Cliquez sur « Nouveau modèle » pour commencer",
+    "newDesign": "Nouveau modèle",
+    "guitarType": {
+      "classical": "Classique",
+      "steel_string": "Cordes acier"
+    },
+    "shape": {
+      "classical": "Classique",
+      "orchestra": "Orchestre",
+      "dreadnought": "Dreadnought"
+    },
+    "card": {
+      "size": "{length} × {width} mm",
+      "scale": "Diapason {scale} mm"
+    },
+    "create": {
+      "title": "Nouveau modèle",
+      "nameLabel": "Nom du modèle",
+      "namePlaceholder": "ex. : OM n° 1",
+      "typeLabel": "Type de guitare",
+      "shapeLabel": "Forme de caisse",
+      "nameRequired": "Saisissez un nom pour ce modèle.",
+      "typeRequired": "Choisissez un type de guitare.",
+      "shapeRequired": "Choisissez une forme de caisse.",
+      "submit": "Créer le modèle",
+      "submitting": "Création...",
+      "failed": "Impossible de créer le modèle. Veuillez réessayer."
+    },
+    "detail": {
+      "loading": "Chargement du modèle...",
+      "save": "Enregistrer",
+      "saving": "Enregistrement...",
+      "saved": "Modèle enregistré",
+      "saveFailed": "Impossible d’enregistrer le modèle. Veuillez réessayer.",
+      "unsaved": "Modifications non enregistrées",
+      "more": "Plus d’actions",
+      "rename": "Renommer",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer le modèle",
+      "inputs": "Saisies"
+    },
+    "groups": {
+      "body": "Caisse",
+      "soundhole": "Rosace",
+      "neck": "Manche",
+      "bridge": "Chevalet",
+      "headstock": "Tête"
+    },
+    "fields": {
+      "bodyShape": "Forme de caisse",
+      "bodyLength": "Longueur de caisse",
+      "upperBoutWidth": "Largeur des épaules",
+      "waistWidth": "Largeur de la taille",
+      "lowerBoutWidth": "Largeur des hanches",
+      "upperBoutPosition": "Position des épaules",
+      "waistPosition": "Position de la taille",
+      "lowerBoutPosition": "Position des hanches",
+      "soundholeDiameter": "Diamètre",
+      "soundholePosition": "Position du centre",
+      "scaleLength": "Diapason",
+      "bodyJoinFret": "Frette de jonction",
+      "fretCount": "Nombre de frettes",
+      "nutWidth": "Largeur au sillet",
+      "fretboardWidth12": "Largeur de la touche à la 12e frette",
+      "compTreble": "Compensation des aigus",
+      "compBass": "Compensation des graves",
+      "saddleSpacing": "Écartement des cordes au sillet de chevalet",
+      "headstockLength": "Longueur de la tête",
+      "headstockWidth": "Largeur de la tête"
+    },
+    "hints": {
+      "positions": "Les positions se mesurent depuis le haut de la caisse."
+    },
+    "validation": {
+      "range": "{field} doit être entre {min} et {max} mm",
+      "wholeNumber": "{field} doit être un nombre entier entre {min} et {max}",
+      "waistNarrower": "La largeur de la taille doit être inférieure à celles des épaules et des hanches",
+      "positionsInOrder": "Les positions doivent être dans l’ordre et espacées d’au moins 20 mm",
+      "soundholeOnBody": "La rosace doit se trouver sur la caisse",
+      "fretCountAboveJoin": "Le nombre de frettes doit dépasser la frette de jonction",
+      "fretboardAtLeastNut": "La largeur de la touche à la 12e frette doit être au moins celle du sillet",
+      "headstockAtLeastNut": "La largeur de la tête doit être au moins celle du sillet"
+    },
+    "shapeChange": {
+      "title": "Changer la forme de caisse",
+      "message": "Les dimensions, les positions et la rosace de la caisse seront remplacées par celles de la forme.",
+      "confirm": "Changer la forme"
+    },
+    "discard": {
+      "title": "Abandonner les modifications ?",
+      "message": "Ce modèle a des modifications non enregistrées.",
+      "confirm": "Abandonner",
+      "cancel": "Continuer l’édition"
+    },
+    "rename": {
+      "title": "Renommer le modèle",
+      "label": "Nom du modèle",
+      "failed": "Impossible de renommer le modèle"
+    },
+    "duplicate": {
+      "name": "{name} (copie)",
+      "failed": "Impossible de dupliquer le modèle"
+    },
+    "deleteDialog": {
+      "title": "Supprimer le modèle",
+      "message": "Voulez-vous vraiment supprimer ce modèle ?",
+      "confirm": "Supprimer",
+      "failed": "Impossible de supprimer le modèle"
+    },
+    "plan": {
+      "title": "Plan",
+      "label": "Plan de {name}",
+      "invalid": "Corrigez les erreurs de saisie pour mettre le plan à jour"
+    },
+    "numbers": {
+      "title": "Cotes",
+      "saddleFromNeckEnd": "Sillet de chevalet depuis le haut de caisse",
+      "saddleFromTail": "Sillet de chevalet depuis le bas de caisse",
+      "saddleToLowerBout": "Sillet de chevalet aux hanches",
+      "above": "{value} mm au-dessus du point le plus large",
+      "below": "{value} mm sous le point le plus large",
+      "outlineArea": "Surface du contour",
+      "sideLength": "Longueur d’éclisse",
+      "overallLength": "Longueur totale",
+      "fretboardToSoundhole": "Touche à la rosace",
+      "mm": "{value} mm",
+      "cm2": "{value} cm²"
+    },
+    "warnings": {
+      "title": "Avertissements",
+      "bridgeAboveWaist": "Le chevalet est au-dessus de la taille",
+      "bridgeNearTail": "Le chevalet est trop près du bas de caisse",
+      "fretboardOverSoundhole": "La touche chevauche la rosace",
+      "soundholeReachesBridge": "La rosace atteint le chevalet"
+    },
+    "frets": {
+      "title": "Position des frettes",
+      "fret": "Frette",
+      "fromNut": "Depuis le sillet (mm)",
+      "fromPrevious": "Depuis la frette précédente (mm)"
     }
   }
 }

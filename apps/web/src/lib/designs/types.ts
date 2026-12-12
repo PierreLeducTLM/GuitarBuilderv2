@@ -1,0 +1,29 @@
+import type { BodyShapeId, DesignCurve, DesignValues, GuitarType } from "@gb/geometry";
+
+/** A design as stored, read by the designer (guitar-design: Persisted Design Attributes). */
+export interface StoredDesign {
+  id: string;
+  ownerId: string;
+  name: string;
+  guitarType: GuitarType;
+  bodyShape: BodyShapeId;
+  curve: DesignCurve;
+  values: DesignValues;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A library card: what the card shows and what its outline thumbnail needs. */
+export interface DesignSummary {
+  id: string;
+  name: string;
+  guitarType: GuitarType;
+  bodyShape: BodyShapeId;
+  bodyLength: number;
+  lowerBoutWidth: number;
+  scaleLength: number;
+  /** The body outline as an SVG path in mm, and its view box. */
+  outline: string;
+  outlineBox: readonly [number, number, number, number];
+  updatedAt: string;
+}

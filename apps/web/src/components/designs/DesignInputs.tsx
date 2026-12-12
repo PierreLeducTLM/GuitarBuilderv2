@@ -1,0 +1,158 @@
+"use client";
+
+import {
+  BODY_JOIN_FRETS,
+  BODY_SHAPE_IDS,
+  type BodyShapeId,
+  type DesignError,
+  type DesignField,
+} from "@gb/geometry";
+import { SelectField, TextField } from "@gb/ui";
+import { ChevronDown } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+import type { FieldErrors, DesignInputs as Inputs } from "@/lib/designs/form";
+
+/** The input groups and their fields (guitar-design: Body, Soundhole, Neck, Bridge, Headstock). */
+export const INPUT_GROUPS = [
+  {
+    id: "body",
+    fields: [
+      "bodyLength",
+      "upperBoutWidth",
+      "waistWidth",
+      "lowerBoutWidth",
+      "upperBoutPosition",
+      "waistPosition",
+      "lowerBoutPosition",
+    ],
+  },
+  { id: "soundhole", fields: ["soundholeDiameter", "soundholePosition"] },
+  {
+    id: "neck",
+    fields: ["scaleLength", "bodyJoinFret", "fretCount", "nutWidth", "fretboardWidth12"],
+  },
+  { id: "bridge", fields: ["compTreble", "compBass", "saddleSpacing"] },
+  { id: "headstock", fields: ["headstockLength", "headstockWidth"] },
+] as const satisfies readonly { id: string; fields: readonly DesignField[] }[];
+
+export interface DesignInputsProps {
+  inputs: Inputs;
+  errors: FieldErrors;
+  bodyShape: BodyShapeId;
+  readOnly: boolean;
+  onChange: (field: DesignField, value: string) => void;
+  onShapeChange: (shape: BodyShapeId) => void;
+}
+
+/** The five input groups, each collapsible, with units, ranges and messages. */
+export function DesignInputs({
+  inputs,
+  errors,
+  bodyShape,
+  readOnly,
+  onChange,
+  onShapeChange,
+}: DesignInputsProps) {
+  const t = useTranslations("designs");
+  const format = useFormatter();
+
+  const message = (error: DesignError): string => {
+    switch (error.code) {
+      case "range":
+      case "wholeNumber":
+        return t(`validation.${error.code}`, {
+          field: t(`fields.${error.field}`),
+          min: format.number(error.min),
+          max: format.number(error.max),
+        });
+      default:
+        return t(`validation.${error.code}`);
+    }
+  };
+
+  const field = (name: DesignField): ReactNode => {
+    const shown = errors.messages[name];
+    const error = shown ? shown.map(message).join(" ") : undefined;
+    const invalid = errors.invalid.has(name) ? true : undefined;
+    if (name === "bodyJoinFret") {
+      return (
+        <SelectField
+          key={name}
+          label={t(`fields.${name}`)}
+          value={inputs[name]}
+          disabled={readOnly}
+          error={error}
+          onChange={(event) => onChange(name, event.target.value)}
+        >
+          {BODY_JOIN_FRETS.map((fret) => (
+            <option key={fret} value={String(fret)}>
+              {fret}
+            </option>
+          ))}
+        </SelectField>
+      );
+    }
+    const whole = name === "fretCount";
+    return (
+      <TextField
+        key={name}
+        label={t(`fields.${name}`)}
+        type="number"
+        inputMode={whole ? "numeric" : "decimal"}
+        step={whole ? 1 : 0.1}
+        unit={whole ? undefined : "mm"}
+        mono
+        value={inputs[name]}
+        readOnly={readOnly}
+        error={error}
+        aria-invalid={invalid}
+        data-field={name}
+        onChange={(event) => onChange(name, event.target.value)}
+      />
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {INPUT_GROUPS.map((group) => (
+        <details
+          key={group.id}
+          open
+          className="group rounded-2xl border border-line bg-panel [&_summary::-webkit-details-marker]:hidden"
+        >
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 text-base font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            <h2>{t(`groups.${group.id}`)}</h2>
+            <ChevronDown
+              aria-hidden="true"
+              className="size-5 text-fg-dim transition-transform group-open:rotate-180"
+            />
+          </summary>
+          <div className="grid gap-4 px-4 pt-1 pb-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            {group.id === "body" ? (
+              <SelectField
+                label={t("fields.bodyShape")}
+                value={bodyShape}
+                disabled={readOnly}
+                fieldClassName="sm:col-span-2 lg:col-span-1 xl:col-span-2"
+                onChange={(event) => onShapeChange(event.target.value as BodyShapeId)}
+              >
+                {BODY_SHAPE_IDS.map((shape) => (
+                  <option key={shape} value={shape}>
+                    {t(`shape.${shape}`)}
+                  </option>
+                ))}
+              </SelectField>
+            ) : null}
+            {group.fields.map(field)}
+            {group.id === "body" ? (
+              <p className="text-sm text-fg-dim sm:col-span-2 lg:col-span-1 xl:col-span-2">
+                {t("hints.positions")}
+              </p>
+            ) : null}
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}

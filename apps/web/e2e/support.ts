@@ -18,6 +18,30 @@ export const fakeSupabase = {
   async reset() {
     await fetch(`${FAKE_SUPABASE}/__test/reset`, { method: "POST" });
   },
+  /** Sends a REST request as `account`, bypassing the app (as a hand-made client would). */
+  async rest(
+    account: { email: string; password: string },
+    method: "GET" | "PATCH" | "DELETE",
+    path: string,
+    payload?: Record<string, unknown>,
+  ): Promise<{ status: number; body: unknown }> {
+    const token = await fetch(`${FAKE_SUPABASE}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      body: JSON.stringify(account),
+    });
+    const { access_token } = (await token.json()) as { access_token: string };
+    const response = await fetch(`${FAKE_SUPABASE}/rest/v1/${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${access_token}`,
+        "Content-Type": "application/json",
+        Prefer: "return=representation",
+      },
+      body: payload ? JSON.stringify(payload) : undefined,
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  },
   async addUser(email: string, password: string) {
     const response = await fetch(`${FAKE_SUPABASE}/__test/users`, {
       method: "POST",
@@ -45,6 +69,12 @@ export const fakeSupabase = {
     failWoodDelete?: boolean;
     failLoadDefaults?: boolean;
     loadDefaultsDelayMs?: number;
+    failDesignList?: boolean;
+    failDesignInsert?: boolean;
+    designInsertDelayMs?: number;
+    failDesignUpdate?: boolean;
+    designUpdateDelayMs?: number;
+    failDesignDelete?: boolean;
   }) {
     await fetch(`${FAKE_SUPABASE}/__test/config`, { method: "POST", body: JSON.stringify(config) });
   },
@@ -84,6 +114,25 @@ export const fakeSupabase = {
     await fetch(`${FAKE_SUPABASE}/__test/default_wood_panels`, {
       method: "POST",
       body: JSON.stringify({ panels: panels.map((panel) => ({ ...SPRUCE, ...panel })) }),
+    });
+  },
+  /** Creates a design directly, at its type's and shape's defaults unless overridden. */
+  async seedDesign(design: SeedDesign): Promise<StoredDesign> {
+    const response = await fetch(`${FAKE_SUPABASE}/__test/guitar_designs`, {
+      method: "POST",
+      body: JSON.stringify(design),
+    });
+    return (await response.json()) as StoredDesign;
+  },
+  /** Every stored design, of every user. */
+  async designs(): Promise<StoredDesign[]> {
+    return (await (await fetch(`${FAKE_SUPABASE}/__test/guitar_designs`)).json()) as StoredDesign[];
+  },
+  /** Deletes a design behind the app's back, as another tab would. */
+  async removeDesign(id: string) {
+    await fetch(`${FAKE_SUPABASE}/__test/guitar_designs/remove`, {
+      method: "POST",
+      body: JSON.stringify({ id }),
     });
   },
   /** Every stored photo file path. */
@@ -156,6 +205,26 @@ export interface StoredWoodPanel extends WoodInputColumns {
   spectra: Record<string, unknown>;
   target_thickness_mm: number;
   estimated_mass_g: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SeedDesign extends Record<string, unknown> {
+  ownerEmail: string;
+  name: string;
+  guitar_type?: "classical" | "steel_string";
+  body_shape?: "classical" | "orchestra" | "dreadnought";
+  created_at?: string;
+  updated_at?: string;
+  id?: string;
+}
+
+export interface StoredDesign extends Record<string, unknown> {
+  id: string;
+  owner_id: string;
+  name: string;
+  guitar_type: "classical" | "steel_string";
+  body_shape: "classical" | "orchestra" | "dreadnought";
   created_at: string;
   updated_at: string;
 }
