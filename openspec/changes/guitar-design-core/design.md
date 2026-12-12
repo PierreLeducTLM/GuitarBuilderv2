@@ -184,7 +184,7 @@ One SVG, with a `viewBox` in millimetres, y pointing down and the headstock at t
 - **[Saddle compensation defaults]** (1.5 / 1.5 classical, 2.0 / 4.5 steel-string) → Same review. They are typed fields, so a wrong default costs the user one edit.
 - **[French labels]** ("Modèles" for Designs, "Diapason", "Largeur des épaules / de la taille / des hanches", "Orchestre") → Same review, as with the French step labels.
 - **[The guitar type can't be changed after creation]** → A wrong choice means creating a new design. Accepted to keep the bridge and headstock rules simple; lifting it later is additive.
-- **[The browser's Back button]** is not a link or control of the app, so the spec leaves it out. If the guard can't cover it cleanly, Back leaves without the dialog. → Document the behavior found in the tasks' end-to-end test.
+- **[The browser's Back button]** is not a link or control of the app, so the spec leaves it out. If the guard can't cover it cleanly, Back leaves without the dialog. → Found: Back leaves the designer without the dialog and the unsaved values are lost; recorded in `apps/web/e2e/designs.spec.ts` and the README.
 - **[Eight constants can't describe every shape]** → Enough for the three built-in shapes. Change 5 decides whether traced outlines fit this model or need several segments per span.
 - **[Limits duplicated in SQL and TypeScript]** → The comparison test of decision 4.
 - **[A 20-field form on a phone]** → The groups are collapsible sections with the plan above them. The designer is a desk task; the phone must stay usable, not optimal.
