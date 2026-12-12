@@ -92,6 +92,15 @@ describe("Body Length Keeps Proportions", () => {
       ),
     ).toEqual({ upperBoutPosition: 96.5, waistPosition: 191.1, lowerBoutPosition: 357.7 });
   });
+
+  it("moves only the three positions, never the depths", () => {
+    const moved = scalePositions(orchestra(), 492, 500);
+    expect(Object.keys(moved).sort()).toEqual([
+      "lowerBoutPosition",
+      "upperBoutPosition",
+      "waistPosition",
+    ]);
+  });
 });
 
 describe("roundHalfAway", () => {

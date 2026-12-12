@@ -20,6 +20,8 @@ export const LIMITS: Readonly<Record<DesignField, FieldLimit>> = {
   upperBoutPosition: { min: 20, max: 540 },
   waistPosition: { min: 40, max: 560 },
   lowerBoutPosition: { min: 60, max: 580 },
+  depthNeck: { min: 60, max: 130 },
+  depthTail: { min: 70, max: 140 },
   soundholeDiameter: { min: 50, max: 130 },
   soundholePosition: { min: 25, max: 575 },
   scaleLength: { min: 500, max: 700 },
@@ -58,6 +60,7 @@ export type DesignError =
     }
   | { readonly code: "waistNarrower"; readonly field: "waistWidth" }
   | { readonly code: "positionsInOrder"; readonly field: "lowerBoutPosition" }
+  | { readonly code: "tailAtLeastNeck"; readonly field: "depthTail" }
   | { readonly code: "soundholeOnBody"; readonly field: "soundholePosition" }
   | { readonly code: "fretCountAboveJoin"; readonly field: "fretCount" }
   | { readonly code: "fretboardAtLeastNut"; readonly field: "fretboardWidth12" }
@@ -69,6 +72,7 @@ export const RULE_FIELDS: Readonly<
 > = {
   waistNarrower: ["waistWidth"],
   positionsInOrder: ["upperBoutPosition", "waistPosition", "lowerBoutPosition"],
+  tailAtLeastNeck: ["depthTail"],
   soundholeOnBody: ["soundholePosition"],
   fretCountAboveJoin: ["fretCount"],
   fretboardAtLeastNut: ["fretboardWidth12"],
@@ -129,6 +133,9 @@ export function validateDesign(input: DesignInput): Validation {
     )
   ) {
     errors.push({ code: "positionsInOrder", field: "lowerBoutPosition" });
+  }
+  if (all("depthNeck", "depthTail") && !(v("depthTail") >= v("depthNeck"))) {
+    errors.push({ code: "tailAtLeastNeck", field: "depthTail" });
   }
   if (all("soundholePosition", "soundholeDiameter", "bodyLength")) {
     const half = v("soundholeDiameter") / 2;

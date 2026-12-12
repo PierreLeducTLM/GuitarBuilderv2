@@ -890,6 +890,8 @@
       "upperBoutPosition": "Upper bout position",
       "waistPosition": "Waist position",
       "lowerBoutPosition": "Lower bout position",
+      "depthNeck": "Depth at neck end",
+      "depthTail": "Depth at tail",
       "soundholeDiameter": "Diameter",
       "soundholePosition": "Centre position",
       "scaleLength": "Scale length",
@@ -904,13 +906,15 @@
       "headstockWidth": "Headstock width"
     },
     "hints": {
-      "positions": "Positions are measured from the body's neck end."
+      "positions": "Positions are measured from the body's neck end.",
+      "depths": "Depths are measured from the top to the back at the body's edge."
     },
     "validation": {
       "range": "{field} must be between {min} and {max} mm",
       "wholeNumber": "{field} must be a whole number between {min} and {max}",
       "waistNarrower": "Waist width must be less than the upper and lower bout widths",
       "positionsInOrder": "Positions must be in order and at least 20 mm apart",
+      "tailAtLeastNeck": "Depth at tail must be at least the depth at the neck end",
       "soundholeOnBody": "The soundhole must lie on the body",
       "fretCountAboveJoin": "Fret count must be greater than the body join fret",
       "fretboardAtLeastNut": "Fretboard width at the 12th fret must be at least the nut width",

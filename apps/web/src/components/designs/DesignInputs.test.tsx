@@ -56,11 +56,29 @@ describe("DesignInputs", () => {
     expect(screen.getByRole("spinbutton", { name: "Scale length" }).getAttribute("step")).toBe(
       "0.1",
     );
-    expect(screen.getAllByText("mm").length).toBe(17);
+    expect(screen.getAllByText("mm").length).toBe(19);
     expect(screen.getByRole("combobox", { name: "Body shape" })).toHaveProperty(
       "value",
       "orchestra",
     );
+  });
+
+  it("shows the two depths in the Body group, after the positions", () => {
+    renderInputs();
+    const body = screen.getByRole("heading", { name: "Body" }).closest("details");
+    const names = [...(body?.querySelectorAll("input") ?? [])].map((input) =>
+      input.getAttribute("data-field"),
+    );
+    expect(names.slice(-3)).toEqual(["lowerBoutPosition", "depthNeck", "depthTail"]);
+    expect(screen.getByRole("spinbutton", { name: "Depth at neck end" })).toHaveProperty(
+      "value",
+      "92",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Depth at tail" })).toHaveProperty(
+      "value",
+      "105",
+    );
+    expect(screen.getByText(/Depths are measured from the top to the back/)).toBeTruthy();
   });
 
   it("offers exactly 12, 13 and 14 as the body join fret", () => {
@@ -85,6 +103,12 @@ describe("DesignInputs", () => {
     ],
     [{ waistPosition: "100" }, "Positions must be in order and at least 20 mm apart"],
     [{ soundholePosition: "40" }, "The soundhole must lie on the body"],
+    [{ depthNeck: "50" }, "Depth at neck end must be between 60 and 130 mm"],
+    [{ depthTail: "150" }, "Depth at tail must be between 70 and 140 mm"],
+    [
+      { depthNeck: "100", depthTail: "95" },
+      "Depth at tail must be at least the depth at the neck end",
+    ],
     [
       { nutWidth: "52", fretboardWidth12: "50" },
       "Fretboard width at the 12th fret must be at least the nut width",
@@ -134,6 +158,10 @@ describe("DesignInputs", () => {
       "disabled",
       true,
     );
+    expect(screen.getByRole("spinbutton", { name: "Depth at tail" })).toHaveProperty(
+      "readOnly",
+      true,
+    );
   });
 
   it("is in French", () => {
@@ -143,5 +171,14 @@ describe("DesignInputs", () => {
     expect(screen.getByRole("spinbutton", { name: "Largeur de la taille" })).toBeTruthy();
     expect(screen.getByRole("spinbutton", { name: "Largeur des hanches" })).toBeTruthy();
     expect(messages()).toEqual(["Longueur de caisse doit être entre 300 et 600 mm"]);
+  });
+
+  it("names the depths and their rule in French", () => {
+    renderInputs({ depthNeck: "100", depthTail: "95" }, { locale: "fr" });
+    expect(screen.getByRole("spinbutton", { name: "Profondeur côté manche" })).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: "Profondeur en bas de caisse" })).toBeTruthy();
+    expect(messages()).toEqual([
+      "La profondeur en bas de caisse doit être au moins celle côté manche",
+    ]);
   });
 });

@@ -2,20 +2,20 @@
 
 ## 1. Look references
 
-- [ ] 1.1 Move the prototype stills (WebP) and the prototype page from this change's `look/` folder to `docs/design/guitar-3d-look/`, with a `README.md`.
+- [x] 1.1 Move the prototype stills (WebP) and the prototype page from this change's `look/` folder to `docs/design/guitar-3d-look/`, with a `README.md`.
   - Stills: Orchestra in three-quarter, front, side, back, headstock and bridge views; Dreadnought in three-quarter and side; the reflection-line checks.
   - The README lists each file and its view, the date and the owner's approval, and says the prototype is reference only.
   - Verify the folder is under 3 MB and every image named in the README exists.
 
 ## 2. Body depth
 
-- [ ] 2.1 In `@gb/geometry`, add the depths (design decision 1):
+- [x] 2.1 In `@gb/geometry`, add the depths (design decision 1):
   - `depthNeck` and `depthTail` on the three shapes;
   - the two fields in `DESIGN_FIELDS` (Body group);
   - their `LIMITS` (60–130, 70–140);
   - the rule "Depth at tail must be at least the depth at the neck end" in `validateDesign`.
   - Verify unit tests on the Built-in Body Shapes depth values (95/100, 92/105, 100/124), each range at its bounds and just outside, and the rule at equal and smaller tail depths. Also verify that Body Length Keeps Proportions leaves the depths unchanged.
-- [ ] 2.2 Write the migration that adds `depth_neck_mm` and `depth_tail_mm` (nullable, backfilled by `body_shape`, then `not null`), with the range checks, `guitar_designs_tail_at_least_neck` and the insert and update grants.
+- [x] 2.2 Write the migration that adds `depth_neck_mm` and `depth_tail_mm` (nullable, backfilled by `body_shape`, then `not null`), with the range checks, `guitar_designs_tail_at_least_neck` and the insert and update grants.
   - Regenerate `packages/db/src/database.types.ts`.
   - Extend `migrationBounds.ts` and the limits comparison test.
   - Verify the pgTAP schema and access tests:
@@ -24,7 +24,7 @@
     - the backfill of one row per shape created before the migration;
     - the grants (both columns insertable and updatable by the owner, the owner and the guitar type still not);
   - then `pnpm test:db`, `pnpm --filter @gb/db test` and `limits.test.ts`.
-- [ ] 2.3 Add the two depth inputs to the Body group in `apps/web`: `FIELD_COLUMNS`, the form strings, save, create defaults, duplicate, and the fake Supabase server used by the end-to-end tests.
+- [x] 2.3 Add the two depth inputs to the Body group in `apps/web`: `FIELD_COLUMNS`, the form strings, save, create defaults, duplicate, and the fake Supabase server used by the end-to-end tests.
   - Add the `en` and `fr` messages: "Depth at neck end", "Depth at tail", "Profondeur côté manche", "Profondeur en bas de caisse", and the rule message in both languages.
   - Verify component tests:
     - the fields, their unit and range messages, and the rule message;

@@ -16,7 +16,7 @@ See proposal.md for the motivation and the owner's choices. Step 1 (`guitar-desi
   - column grants that keep the owner, the guitar type and the timestamps server-side.
   - `apps/web/src/lib/designs/limits.test.ts` compares `LIMITS` with the bounds in the migration.
 - **`Designer`** holds the inputs as typed strings and the last valid parsed design. It recomputes the plan, readouts and warnings on every change.
-- **The throwaway prototype** (`look/prototype.html` in this change, moved to `docs/design/guitar-3d-look/` by task 1.1):
+- **The throwaway prototype** (`docs/design/guitar-3d-look/prototype.html`):
   - plain three.js r147 from a CDN, fed with the real `@gb/geometry` output for the Orchestra and Dreadnought defaults;
   - its stills are the look references.
   - It is reference material like the legacy code: read it for the look and the part list; do not port it line by line.

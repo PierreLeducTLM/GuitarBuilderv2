@@ -23,6 +23,8 @@ export const FIELD_COLUMNS = {
   upperBoutPosition: "upper_bout_position_mm",
   waistPosition: "waist_position_mm",
   lowerBoutPosition: "lower_bout_position_mm",
+  depthNeck: "depth_neck_mm",
+  depthTail: "depth_tail_mm",
   soundholeDiameter: "soundhole_diameter_mm",
   soundholePosition: "soundhole_position_mm",
   scaleLength: "scale_length_mm",

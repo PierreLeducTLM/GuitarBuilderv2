@@ -10,7 +10,7 @@ The owner chose the scope on 2026-12-12:
 - a spruce top with rosewood back and sides as the default finish;
 - review by a rotatable page plus fixed stills.
 
-A throwaway prototype built from the real geometry set the look. Its stills and page are in this change's `look/` folder, and move to `docs/design/guitar-3d-look/` when the change is applied.
+A throwaway prototype built from the real geometry set the look. Its stills and page are in `docs/design/guitar-3d-look/`.
 
 ## What Changes
 

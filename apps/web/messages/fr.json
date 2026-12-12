@@ -890,6 +890,8 @@
       "upperBoutPosition": "Position des épaules",
       "waistPosition": "Position de la taille",
       "lowerBoutPosition": "Position des hanches",
+      "depthNeck": "Profondeur côté manche",
+      "depthTail": "Profondeur en bas de caisse",
       "soundholeDiameter": "Diamètre",
       "soundholePosition": "Position du centre",
       "scaleLength": "Diapason",
@@ -904,13 +906,15 @@
       "headstockWidth": "Largeur de la tête"
     },
     "hints": {
-      "positions": "Les positions se mesurent depuis le haut de la caisse."
+      "positions": "Les positions se mesurent depuis le haut de la caisse.",
+      "depths": "Les profondeurs se mesurent du dessus au fond, au bord de la caisse."
     },
     "validation": {
       "range": "{field} doit être entre {min} et {max} mm",
       "wholeNumber": "{field} doit être un nombre entier entre {min} et {max}",
       "waistNarrower": "La largeur de la taille doit être inférieure à celles des épaules et des hanches",
       "positionsInOrder": "Les positions doivent être dans l’ordre et espacées d’au moins 20 mm",
+      "tailAtLeastNeck": "La profondeur en bas de caisse doit être au moins celle côté manche",
       "soundholeOnBody": "La rosace doit se trouver sur la caisse",
       "fretCountAboveJoin": "Le nombre de frettes doit dépasser la frette de jonction",
       "fretboardAtLeastNut": "La largeur de la touche à la 12e frette doit être au moins celle du sillet",

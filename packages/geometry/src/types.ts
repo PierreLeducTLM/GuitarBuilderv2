@@ -27,6 +27,8 @@ export const DESIGN_FIELDS = [
   "upperBoutPosition",
   "waistPosition",
   "lowerBoutPosition",
+  "depthNeck",
+  "depthTail",
   "soundholeDiameter",
   "soundholePosition",
   "scaleLength",

@@ -189,6 +189,8 @@ export type Database = {
           comp_treble_mm: number;
           created_at: string;
           curve: NonNullable<Json>;
+          depth_neck_mm: number;
+          depth_tail_mm: number;
           fret_count: number;
           fretboard_width_12_mm: number;
           guitar_type: string;
@@ -219,6 +221,8 @@ export type Database = {
           comp_treble_mm: number;
           created_at?: string;
           curve: NonNullable<Json>;
+          depth_neck_mm: number;
+          depth_tail_mm: number;
           fret_count: number;
           fretboard_width_12_mm: number;
           guitar_type: string;
@@ -248,6 +252,8 @@ export type Database = {
           comp_treble_mm?: number;
           created_at?: string;
           curve?: NonNullable<Json>;
+          depth_neck_mm?: number;
+          depth_tail_mm?: number;
           fret_count?: number;
           fretboard_width_12_mm?: number;
           guitar_type?: string;

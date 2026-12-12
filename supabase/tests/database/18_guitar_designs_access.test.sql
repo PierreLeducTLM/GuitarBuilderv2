@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(23);
 
 create schema tests;
 grant usage on schema tests to anon, authenticated, service_role;
@@ -29,10 +29,10 @@ language sql as $$
     upper_bout_position_mm, waist_position_mm, lower_bout_position_mm,
     soundhole_diameter_mm, soundhole_position_mm, scale_length_mm, body_join_fret, fret_count,
     nut_width_mm, fretboard_width_12_mm, comp_treble_mm, comp_bass_mm, saddle_spacing_mm,
-    headstock_length_mm, headstock_width_mm)
+    headstock_length_mm, headstock_width_mm, depth_neck_mm, depth_tail_mm)
   values (p_name, 'steel_string', 'orchestra',
     '{"shoulder": [0.78, 0.62], "upperWaist": [0.55, 0.45], "lowerWaist": [0.46, 0.6], "tail": [0.64, 0.72]}',
-    492, 286, 238, 381, 95, 188, 352, 100, 146, 645.2, 14, 20, 44.5, 57, 2.0, 4.5, 57, 175, 76);
+    492, 286, 238, 381, 95, 188, 352, 100, 146, 645.2, 14, 20, 44.5, 57, 2.0, 4.5, 57, 175, 76, 92, 105);
 $$;
 grant execute on all functions in schema tests to anon, authenticated;
 
@@ -55,6 +55,12 @@ select results_eq(
      select count(*)::integer from changed $$,
   $$ values (1) $$,
   'the owner changes the design'
+);
+select results_eq(
+  $$ with changed as (update public.guitar_designs set depth_neck_mm = 95, depth_tail_mm = 110 where name = 'OM #1' returning depth_neck_mm, depth_tail_mm)
+     select * from changed $$,
+  $$ values (95::double precision, 110::double precision) $$,
+  'the owner changes the depths'
 );
 select results_eq(
   $$ with changed as (update public.guitar_designs set name = 'OM #2' where name = 'OM #1' returning name)
@@ -96,10 +102,10 @@ select throws_ok(
        upper_bout_position_mm, waist_position_mm, lower_bout_position_mm,
        soundhole_diameter_mm, soundhole_position_mm, scale_length_mm, body_join_fret, fret_count,
        nut_width_mm, fretboard_width_12_mm, comp_treble_mm, comp_bass_mm, saddle_spacing_mm,
-       headstock_length_mm, headstock_width_mm)
+       headstock_length_mm, headstock_width_mm, depth_neck_mm, depth_tail_mm)
      values ('b0000000-0000-4000-8000-00000000000b', 'Forged', 'steel_string', 'orchestra',
        '{"shoulder": [0.78, 0.62], "upperWaist": [0.55, 0.45], "lowerWaist": [0.46, 0.6], "tail": [0.64, 0.72]}',
-       492, 286, 238, 381, 95, 188, 352, 100, 146, 645.2, 14, 20, 44.5, 57, 2.0, 4.5, 57, 175, 76) $$,
+       492, 286, 238, 381, 95, 188, 352, 100, 146, 645.2, 14, 20, 44.5, 57, 2.0, 4.5, 57, 175, 76, 92, 105) $$,
   '42501', null, 'nobody sets the owner of a design'
 );
 

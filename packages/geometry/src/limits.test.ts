@@ -32,6 +32,8 @@ describe("ranges", () => {
       upperBoutWidth: { min: 180, max: 360 },
       waistWidth: { min: 150, max: 320 },
       lowerBoutWidth: { min: 250, max: 460 },
+      depthNeck: { min: 60, max: 130 },
+      depthTail: { min: 70, max: 140 },
       soundholeDiameter: { min: 50, max: 130 },
       scaleLength: { min: 500, max: 700 },
       bodyJoinFret: { min: 12, max: 14, integer: true },
@@ -130,6 +132,14 @@ describe("rules between fields", () => {
       "headstockAtLeastNut:headstockWidth",
     ]);
     expect(codes({ nutWidth: 58, headstockWidth: 58, fretboardWidth12: 60 })).toEqual([]);
+  });
+
+  it("wants the tail at least as deep as the neck end", () => {
+    expect(codes({ depthNeck: 100, depthTail: 95 })).toEqual(["tailAtLeastNeck:depthTail"]);
+    expect(codes({ depthNeck: 100, depthTail: 99.9 })).toEqual(["tailAtLeastNeck:depthTail"]);
+    expect(codes({ depthNeck: 100, depthTail: 100 })).toEqual([]);
+    expect(codes({ depthNeck: 130, depthTail: 70 })).toEqual(["tailAtLeastNeck:depthTail"]);
+    expect(codes({ depthNeck: null, depthTail: 70 })).toEqual(["range:depthNeck"]);
   });
 
   it("skips a rule while one of its fields is out of range", () => {

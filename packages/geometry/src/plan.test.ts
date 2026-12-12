@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bridgeRect, fretboard, headstock, saddleLine } from "./neck.ts";
 import { outlinePath } from "./outline.ts";
 import { plan } from "./plan.ts";
+import { readouts, warnings } from "./readouts.ts";
 import { orchestra } from "./test-support/designs.ts";
 
 describe("plan", () => {
@@ -48,5 +49,14 @@ describe("plan", () => {
     expect(y).toBeLessThan(p.centreline.from[1]);
     expect(y + h).toBeGreaterThan(492);
     expect(x + w).toBeGreaterThan(196.5 + 30);
+  });
+});
+
+describe("Depths do not change the plan", () => {
+  it("draws the same plan and readouts at any valid depth", () => {
+    const deep = orchestra({ depthNeck: 130, depthTail: 140 });
+    expect(plan(deep)).toEqual(plan(orchestra()));
+    expect(readouts(deep)).toEqual(readouts(orchestra()));
+    expect(warnings(deep)).toEqual(warnings(orchestra()));
   });
 });

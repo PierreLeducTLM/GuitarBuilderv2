@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(127);
+select plan(143);
 
 create schema tests;
 grant usage on schema tests to anon, authenticated, service_role;
@@ -26,7 +26,8 @@ language sql as $$
     'soundhole_diameter_mm', 100, 'soundhole_position_mm', 146,
     'scale_length_mm', 645.2, 'body_join_fret', 14, 'fret_count', 20, 'nut_width_mm', 44.5,
     'fretboard_width_12_mm', 57, 'comp_treble_mm', 2.0, 'comp_bass_mm', 4.5, 'saddle_spacing_mm', 57,
-    'headstock_length_mm', 175, 'headstock_width_mm', 76) || p
+    'headstock_length_mm', 175, 'headstock_width_mm', 76,
+    'depth_neck_mm', 92, 'depth_tail_mm', 105) || p
 $$;
 create function tests.design(p jsonb default '{}') returns uuid
 language sql as $$
@@ -35,13 +36,13 @@ language sql as $$
     upper_bout_position_mm, waist_position_mm, lower_bout_position_mm,
     soundhole_diameter_mm, soundhole_position_mm, scale_length_mm, body_join_fret, fret_count,
     nut_width_mm, fretboard_width_12_mm, comp_treble_mm, comp_bass_mm, saddle_spacing_mm,
-    headstock_length_mm, headstock_width_mm)
+    headstock_length_mm, headstock_width_mm, depth_neck_mm, depth_tail_mm)
   select name, guitar_type, body_shape, curve,
     body_length_mm, upper_bout_width_mm, waist_width_mm, lower_bout_width_mm,
     upper_bout_position_mm, waist_position_mm, lower_bout_position_mm,
     soundhole_diameter_mm, soundhole_position_mm, scale_length_mm, body_join_fret, fret_count,
     nut_width_mm, fretboard_width_12_mm, comp_treble_mm, comp_bass_mm, saddle_spacing_mm,
-    headstock_length_mm, headstock_width_mm
+    headstock_length_mm, headstock_width_mm, depth_neck_mm, depth_tail_mm
     from jsonb_populate_record(null::public.guitar_designs, tests.design_row(p))
   returning id;
 $$;
@@ -74,6 +75,8 @@ select has_table('public', 'guitar_designs', 'guitar designs have a table');
 select col_type_is('public', 'guitar_designs', 'body_length_mm', 'double precision', 'lengths are double precision');
 select col_type_is('public', 'guitar_designs', 'fret_count', 'smallint', 'the fret count is a smallint');
 select col_type_is('public', 'guitar_designs', 'curve', 'jsonb', 'the curve is jsonb');
+select col_type_is('public', 'guitar_designs', 'depth_neck_mm', 'double precision', 'the depth at the neck end is double precision');
+select col_not_null('public', 'guitar_designs', 'depth_tail_mm', 'the depth at the tail is required');
 select has_index('public', 'guitar_designs', 'guitar_designs_owner_updated_idx', 'the library is served by an index');
 select has_trigger('public', 'guitar_designs', 'guitar_designs_set_updated_at', 'updates move updated_at');
 select ok(
@@ -185,7 +188,15 @@ select ok(case when r.expected is null then x.refused is null
     ('headstock_width_mm', 55, '{}', null),
     ('headstock_width_mm', 54.9, '{}', 'guitar_designs_headstock_width_mm_check'),
     ('headstock_width_mm', 110, '{}', null),
-    ('headstock_width_mm', 110.1, '{}', 'guitar_designs_headstock_width_mm_check')
+    ('headstock_width_mm', 110.1, '{}', 'guitar_designs_headstock_width_mm_check'),
+    ('depth_neck_mm', 60, '{"depth_tail_mm": 70}', null),
+    ('depth_neck_mm', 59.9, '{"depth_tail_mm": 70}', 'guitar_designs_depth_neck_mm_check'),
+    ('depth_neck_mm', 130, '{"depth_tail_mm": 130}', null),
+    ('depth_neck_mm', 130.1, '{"depth_tail_mm": 140}', 'guitar_designs_depth_neck_mm_check'),
+    ('depth_tail_mm', 70, '{"depth_neck_mm": 60}', null),
+    ('depth_tail_mm', 69.9, '{"depth_neck_mm": 60}', 'guitar_designs_depth_tail_mm_check'),
+    ('depth_tail_mm', 140, '{}', null),
+    ('depth_tail_mm', 140.1, '{}', 'guitar_designs_depth_tail_mm_check')
   ) as r (col, bound, fit, expected)
   cross join lateral (
     select tests.refusal(jsonb_build_object('name', 'r') || r.fit || jsonb_build_object(r.col, r.bound)) as refused
@@ -195,6 +206,9 @@ select ok(case when r.expected is null then x.refused is null
 select is(tests.refusal('{"name": "NaN", "body_length_mm": "NaN"}'), 'guitar_designs_body_length_mm_check', 'NaN is refused');
 select is(tests.refusal('{"name": "Inf", "scale_length_mm": "Infinity"}'), 'guitar_designs_scale_length_mm_check', 'infinity is refused');
 select is(tests.refusal('{"name": "-Inf", "comp_bass_mm": "-Infinity"}'), 'guitar_designs_comp_bass_mm_check', 'minus infinity is refused');
+select is(tests.refusal('{"name": "NaN depth", "depth_tail_mm": "NaN"}'), 'guitar_designs_depth_tail_mm_check', 'a NaN depth is refused');
+select is(tests.refusal('{"name": "Low neck", "depth_neck_mm": 50}'), 'guitar_designs_depth_neck_mm_check', 'a depth at the neck end of 50 is refused');
+select is(tests.refusal('{"name": "Deep tail", "depth_tail_mm": 150}'), 'guitar_designs_depth_tail_mm_check', 'a depth at the tail of 150 is refused');
 select throws_ok($$ select tests.design('{"name": "Half", "fret_count": 19.5}') $$, '22P02', null, 'a fractional fret count is refused');
 select is(tests.refusal('{"name": "Thirty", "fret_count": 30}'), 'guitar_designs_fret_count_check', 'a fret count of 30 is refused');
 
@@ -215,6 +229,9 @@ select is(tests.refusal('{"name": "f", "nut_width_mm": 52, "fretboard_width_12_m
 select is(tests.refusal('{"name": "f", "nut_width_mm": 52, "fretboard_width_12_mm": 52}'), null, 'a fretboard as wide as the nut is accepted');
 select is(tests.refusal('{"name": "h", "nut_width_mm": 58, "fretboard_width_12_mm": 60, "headstock_width_mm": 56}'), 'guitar_designs_headstock_at_least_nut', 'a headstock narrower than the nut is refused');
 select is(tests.refusal('{"name": "h", "nut_width_mm": 58, "fretboard_width_12_mm": 60, "headstock_width_mm": 58}'), null, 'a headstock as wide as the nut is accepted');
+select is(tests.refusal('{"name": "d", "depth_neck_mm": 100, "depth_tail_mm": 95}'), 'guitar_designs_tail_at_least_neck', 'a tail shallower than the neck end is refused');
+select is(tests.refusal('{"name": "d", "depth_neck_mm": 100, "depth_tail_mm": 99.9}'), 'guitar_designs_tail_at_least_neck', 'a tail 0.1 mm shallower than the neck end is refused');
+select is(tests.refusal('{"name": "d", "depth_neck_mm": 100, "depth_tail_mm": 100}'), null, 'a tail as deep as the neck end is accepted');
 select ok(
   exists (select 1 from pg_constraint where conname = 'guitar_designs_fret_count_above_join'),
   'the fret count must be above the body join fret'
