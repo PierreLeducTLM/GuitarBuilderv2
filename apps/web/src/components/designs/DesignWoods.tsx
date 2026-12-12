@@ -12,8 +12,8 @@ import {
 import { Chip, SelectField } from "@gb/ui";
 import { ChevronDown } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
+import { GuardedLink } from "@/components/shell/NavigationGuard";
 import { SLOT_DEFAULT, SPECIES_WOOD } from "@/lib/designs/model3d/woods";
 import type { DesignWoods as Woods } from "@/lib/designs/types";
 import type { WoodPart } from "@/lib/parts/types";
@@ -85,9 +85,9 @@ export function DesignWoods({ design, woods, parts, onChange }: DesignWoodsProps
               <div key={slot} data-slot={slot} className="flex flex-col gap-1">
                 <p className="text-sm font-semibold text-fg">{label}</p>
                 <p className="text-sm text-fg-dim">{t("none")}</p>
-                <Link href={"/parts" as Route} className={LINK}>
+                <GuardedLink href={"/parts" as Route} className={LINK}>
                   {t("addParts")}
-                </Link>
+                </GuardedLink>
               </div>
             );
           }
@@ -127,9 +127,9 @@ export function DesignWoods({ design, woods, parts, onChange }: DesignWoodsProps
                     </ul>
                   )}
                   {shownDefault ? <p className="text-sm text-fg-dim">{t("shownDefault")}</p> : null}
-                  <Link href={`/parts/${chosen.id}` as Route} className={LINK}>
+                  <GuardedLink href={`/parts/${chosen.id}` as Route} className={LINK}>
                     {t("openPart", { name: chosen.name })}
-                  </Link>
+                  </GuardedLink>
                 </div>
               ) : null}
             </div>

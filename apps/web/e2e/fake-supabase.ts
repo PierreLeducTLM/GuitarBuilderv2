@@ -26,6 +26,7 @@
  *          POST /__test/wood_panels, POST /__test/wood_panels/remove, GET /__test/wood_panels, POST /__test/default_wood_panels
  *          POST /__test/guitar_designs, POST /__test/guitar_designs/remove, GET /__test/guitar_designs
  *          POST /__test/parts, GET /__test/parts, POST /__test/part_objects, GET /__test/part_objects
+ *          GET /__test/rest_log (the method and path of every REST request since the reset)
  *
  * Builds, steps and photos follow the same rules as the database (owner writes,
  * administrators read, one step change at a time, owner-only photo files), and the
@@ -197,8 +198,11 @@ const defaults: Config = {
   failPartDelete: false,
 };
 let config: Config = { ...defaults };
+/** "<METHOD> <table>" of every REST request since the last reset. */
+const restLog: string[] = [];
 
 function reset() {
+  restLog.length = 0;
   users.clear();
   builds.clear();
   objects.clear();
@@ -1505,6 +1509,9 @@ const server = createServer(async (request, response) => {
 
   const url = new URL(request.url ?? "/", "http://fake.supabase");
   const route = `${request.method} ${url.pathname}`;
+  if (url.pathname.startsWith("/rest/v1/")) {
+    restLog.push(`${request.method} ${url.pathname.slice("/rest/v1/".length)}`);
+  }
 
   try {
     if (url.pathname === "/rest/v1/builds") return await handleBuilds(request, response, url);
@@ -1519,6 +1526,8 @@ const server = createServer(async (request, response) => {
       case "POST /__test/reset":
         reset();
         return send(response, 204);
+      case "GET /__test/rest_log":
+        return send(response, 200, restLog);
       case "POST /__test/users": {
         const { email, password, role } = await body(request);
         const user = addUser(String(email), String(password), role as User["role"] | undefined);
