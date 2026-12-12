@@ -126,7 +126,7 @@
 
 ## 7. End-to-end, review and docs
 
-- [ ] 7.1 Add `apps/web/e2e/designs-3d.spec.ts` (Chromium with SwiftShader WebGL). It covers:
+- [x] 7.1 Add `apps/web/e2e/designs-3d.spec.ts` (Chromium with SwiftShader WebGL). It covers:
   - switching to 3D and the address;
   - the canvas painting the model, with centre pixels different from the stage;
   - presets marking their selection;
@@ -140,15 +140,15 @@
   - French labels.
 
   Verify `pnpm test:e2e` passes, and the full suite still passes.
-- [ ] 7.2 Add a review capture script (Playwright, run by hand, not in CI). It saves the six presets and the reflection check for the Orchestra and Dreadnought defaults at 2× into `test-results/look/`. Verify it runs from a clean checkout with the command written in the README.
+- [x] 7.2 Add a review capture script (Playwright, run by hand, not in CI). It saves the six presets and the reflection check for the Orchestra and Dreadnought defaults at 2× into `test-results/look/`. Verify it runs from a clean checkout with the command written in the README.
 - [ ] 7.3 Owner review:
   - send the captures next to the references in `docs/design/guitar-3d-look/`, with the French terms and the default depths;
   - record the owner's answer in this change's design.md;
   - if the look was changed on purpose, replace the references in this change.
 
   Verify the recorded approval.
-- [ ] 7.4 Update the README's Designs section (the depths, the 3D view, how to run the capture script, the three.js dependency) and CLAUDE.md if the stack line changes. Verify the README commands run as written.
-- [ ] 7.5 Run `pnpm check`, `pnpm test:db`, `pnpm build` (with CI's placeholder Supabase variables), `pnpm test:e2e` and `openspec validate --all --strict`. Verify each passes.
+- [x] 7.4 Update the README's Designs section (the depths, the 3D view, how to run the capture script, the three.js dependency) and CLAUDE.md if the stack line changes. Verify the README commands run as written.
+- [x] 7.5 Run `pnpm check`, `pnpm test:db`, `pnpm build` (with CI's placeholder Supabase variables), `pnpm test:e2e` and `openspec validate --all --strict`. Verify each passes.
 
 ## Workflow follow-up
 
