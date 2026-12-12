@@ -1004,5 +1004,140 @@
       "fromNut": "From nut (mm)",
       "fromPrevious": "From previous fret (mm)"
     }
+  },
+  "parts": {
+    "title": "Parts ({count})",
+    "titlePlain": "Parts",
+    "loading": "Loading parts...",
+    "loadingPart": "Loading part...",
+    "newPart": "New Part",
+    "empty": "No parts yet",
+    "emptyHint": "Add the wood and hardware on your bench, with photos.",
+    "loadFailed": "Failed to load parts",
+    "filter": {
+      "label": "Category",
+      "all": "All categories",
+      "none": "No parts in this category"
+    },
+    "card": {
+      "pieces": "{count, plural, one {# piece} other {# pieces}}",
+      "noPhoto": "No photo"
+    },
+    "dims": {
+      "all": "{length} × {width} × {thickness} mm",
+      "length": "L {value}",
+      "width": "W {value}",
+      "thickness": "T {value}",
+      "partial": "{dims} mm"
+    },
+    "category": {
+      "top": "Top",
+      "back": "Back",
+      "sides": "Sides",
+      "neck": "Neck",
+      "fretboard": "Fretboard",
+      "bridge": "Bridge",
+      "binding": "Binding",
+      "tuners": "Tuners",
+      "nut": "Nut",
+      "saddle": "Saddle",
+      "pins": "Bridge pins",
+      "pickguard": "Pickguard",
+      "rosette": "Rosette",
+      "strings": "Strings",
+      "other": "Other"
+    },
+    "species": {
+      "spruce": "Spruce",
+      "cedar": "Cedar",
+      "mahogany": "Mahogany",
+      "rosewood": "Rosewood",
+      "maple": "Maple",
+      "koa": "Koa",
+      "walnut": "Walnut",
+      "ebony": "Ebony",
+      "other": "Other wood"
+    },
+    "create": {
+      "title": "New Part",
+      "nameLabel": "Name",
+      "namePlaceholder": "Sitka top",
+      "nameRequired": "Name is required",
+      "categoryLabel": "Category",
+      "categoryPlaceholder": "Choose a category",
+      "categoryRequired": "Category is required",
+      "submit": "Create Part",
+      "submitting": "Creating...",
+      "failed": "Failed to create part. Please try again."
+    },
+    "detail": {
+      "save": "Save",
+      "saving": "Saving...",
+      "saved": "Part saved",
+      "saveFailed": "Failed to save part. Please try again.",
+      "unsaved": "Unsaved changes",
+      "more": "More actions",
+      "delete": "Delete Part",
+      "inputs": "Part details"
+    },
+    "fields": {
+      "name": "Name",
+      "category": "Category",
+      "species": "Species",
+      "speciesNone": "Not set",
+      "length": "Length",
+      "width": "Width",
+      "widthHint": "For two pieces, the width of one piece.",
+      "thickness": "Thickness",
+      "pieces": "Pieces",
+      "panel": "Wood panel",
+      "panelNone": "None",
+      "notes": "Notes",
+      "optional": "Optional"
+    },
+    "errors": {
+      "nameRequired": "Name is required",
+      "length": "Length must be between 1 and 1500",
+      "width": "Width must be between 1 and 600",
+      "thickness": "Thickness must be between 0.1 and 150",
+      "notes": "Notes must be at most 2000 characters"
+    },
+    "panel": {
+      "target": "Target thickness {value} mm",
+      "open": "Open wood panels",
+      "none": "No wood panel linked.",
+      "noPanels": "You have no wood panels yet."
+    },
+    "photos": {
+      "title": "Photos ({count} of {max})",
+      "add": "Add Photos",
+      "camera": "Camera",
+      "uploading": "Uploading...",
+      "empty": "No photos yet",
+      "limit": "A part holds at most 8 photos",
+      "kind": "Only JPEG, PNG or WebP images up to 10 MB",
+      "uploadFailed": "Failed to upload photo",
+      "open": "Open photo {index}",
+      "alt": "Photo {index} of {name}",
+      "delete": "Delete photo {index}",
+      "deleteTitle": "Delete this photo?",
+      "deleteMessage": "The photo will be deleted. This cannot be undone.",
+      "deleteConfirm": "Delete",
+      "deleteFailed": "Failed to delete photo",
+      "close": "Close photo"
+    },
+    "deleteDialog": {
+      "title": "Delete \"{name}\"?",
+      "message": "The part and its photos will be deleted. This cannot be undone.",
+      "confirm": "Delete",
+      "deleted": "Part deleted",
+      "failed": "Failed to delete part. Please try again."
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "message": "This part has unsaved changes.",
+      "confirm": "Discard",
+      "cancel": "Keep editing"
+    }
   }
 }
