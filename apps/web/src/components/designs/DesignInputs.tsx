@@ -25,6 +25,8 @@ export const INPUT_GROUPS = [
       "upperBoutPosition",
       "waistPosition",
       "lowerBoutPosition",
+      "depthNeck",
+      "depthTail",
     ],
   },
   { id: "soundhole", fields: ["soundholeDiameter", "soundholePosition"] },
@@ -147,7 +149,7 @@ export function DesignInputs({
             {group.fields.map(field)}
             {group.id === "body" ? (
               <p className="text-sm text-fg-dim sm:col-span-2 lg:col-span-1 xl:col-span-2">
-                {t("hints.positions")}
+                {t("hints.positions")} {t("hints.depths")}
               </p>
             ) : null}
           </div>

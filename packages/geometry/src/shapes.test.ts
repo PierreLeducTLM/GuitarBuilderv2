@@ -23,6 +23,8 @@ describe("Built-in Body Shapes", () => {
       upperBoutPosition: 100,
       waistPosition: 195,
       lowerBoutPosition: 350,
+      depthNeck: 95,
+      depthTail: 100,
       soundholeDiameter: 86,
       soundholePosition: 153,
     });
@@ -37,6 +39,8 @@ describe("Built-in Body Shapes", () => {
       upperBoutPosition: 95,
       waistPosition: 188,
       lowerBoutPosition: 352,
+      depthNeck: 92,
+      depthTail: 105,
       soundholeDiameter: 100,
       soundholePosition: 146,
     });
@@ -51,6 +55,8 @@ describe("Built-in Body Shapes", () => {
       upperBoutPosition: 90,
       waistPosition: 195,
       lowerBoutPosition: 365,
+      depthNeck: 100,
+      depthTail: 124,
       soundholeDiameter: 102,
       soundholePosition: 150,
     });

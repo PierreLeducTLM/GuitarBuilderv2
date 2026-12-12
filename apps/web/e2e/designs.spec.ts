@@ -201,6 +201,8 @@ test.describe("new design dialog", () => {
       upper_bout_position_mm: 95,
       waist_position_mm: 188,
       lower_bout_position_mm: 352,
+      depth_neck_mm: 92,
+      depth_tail_mm: 105,
       soundhole_diameter_mm: 100,
       soundhole_position_mm: 146,
       scale_length_mm: 645.2,
@@ -495,6 +497,26 @@ test.describe("saving", () => {
     expect(after.created_at).toBe(design.created_at);
   });
 
+  test("saves a depth, keeps the plan and reloads it", async ({ page }) => {
+    const design = await openDesign(page);
+    const outline = await part(page, "outline").getAttribute("d");
+    await field(page, "depthTail").fill("115");
+    await expect(unsaved(page)).toHaveText(d.detail.unsaved);
+    await expect(part(page, "outline")).toHaveAttribute("d", outline ?? "");
+    await expect(readout(page, d.numbers.sideLength)).toHaveText("749.1 mm");
+    await field(page, "depthNeck").fill("120");
+    await expect(page.getByText(d.validation.tailAtLeastNeck)).toBeVisible();
+    await expect(saveButton(page)).toBeDisabled();
+    await field(page, "depthNeck").fill("95");
+    await saveButton(page).click();
+    await expect(toasts(page)).toContainText(d.detail.saved);
+    const after = await stored(design.id);
+    expect([after.depth_neck_mm, after.depth_tail_mm]).toEqual([95, 115]);
+    await page.reload();
+    await expect(field(page, "depthNeck")).toHaveValue("95");
+    await expect(field(page, "depthTail")).toHaveValue("115");
+  });
+
   test("shows Saving... while the request runs", async ({ page }) => {
     await fakeSupabase.configure({ designUpdateDelayMs: 800 });
     await openDesign(page);
@@ -592,6 +614,8 @@ test.describe("design actions", () => {
     await shapeDialog.getByRole("button", { name: d.shapeChange.confirm }).click();
     await expect(field(page, "bodyLength")).toHaveValue("508");
     await expect(field(page, "lowerBoutWidth")).toHaveValue("397");
+    await expect(field(page, "depthNeck")).toHaveValue("100");
+    await expect(field(page, "depthTail")).toHaveValue("124");
     await expect(field(page, "scaleLength")).toHaveValue("632.5");
     await expect(part(page, "outline")).not.toHaveAttribute("d", outline ?? "");
     await expect(unsaved(page)).toBeVisible();
@@ -602,6 +626,7 @@ test.describe("design actions", () => {
     const after = await stored(design.id);
     expect(after.body_shape).toBe("dreadnought");
     expect(after.body_length_mm).toBe(508);
+    expect([after.depth_neck_mm, after.depth_tail_mm]).toEqual([100, 124]);
     expect(after.curve).toMatchObject({ shoulder: [0.9, 0.68] });
   });
 
@@ -630,11 +655,12 @@ test.describe("design actions", () => {
   });
 
   test("duplicates the design into a copy that changes on its own", async ({ page }) => {
-    const original = await openDesign(page);
+    const original = await openDesign(page, { depth_tail_mm: 110 });
     await chooseMenu(page, d.detail.duplicate);
     await expect(heading(page)).toHaveText("OM #1 (copy)");
     await expect(page).not.toHaveURL(new RegExp(`/designs/${original.id}$`));
     await expect(field(page, "lowerBoutWidth")).toHaveValue("381");
+    await expect(field(page, "depthTail")).toHaveValue("110");
 
     await field(page, "lowerBoutWidth").fill("400");
     await saveButton(page).click();

@@ -4,13 +4,13 @@ A rewrite of Guitar Builder, a web app for luthiers: build tracking along a 132-
 
 ## Workflow: OpenSpec first
 
-- Specs: `openspec/specs/<capability>/spec.md` (14 capabilities). Project context, stack and design tokens: `openspec/config.yaml`. Read the relevant spec in full before changing behavior.
+- Specs: `openspec/specs/<capability>/spec.md` (17 capabilities). Project context, stack and design tokens: `openspec/config.yaml`. Read the relevant spec in full before changing behavior.
 - Every piece of work is an OpenSpec change in `openspec/changes/<name>/` (proposal, design, tasks, delta specs when behavior changes): `/opsx:propose` → `/opsx:apply` → `/opsx:archive`. Keep `openspec validate --strict` green.
 - Background, decisions and the legacy audit: `docs/rewrite/README.md`. The legacy code is reference material only; never port it line by line or copy its access rules.
 
 ## Stack
 
-pnpm monorepo: `apps/web` (Next.js App Router, React, TypeScript strict), `packages/ui` (design tokens and components), `packages/dsp` (pure-TypeScript signal processing, no DOM), `packages/geometry` (pure-TypeScript guitar design geometry, no DOM), `packages/db` (generated database types). Supabase (Postgres + RLS, Auth, Storage, Realtime) with migrations in `supabase/migrations`. Google Gemini for AI, server-side only. next-intl for English and French.
+pnpm monorepo: `apps/web` (Next.js App Router, React, TypeScript strict), `packages/ui` (design tokens and components), `packages/dsp` (pure-TypeScript signal processing, no DOM), `packages/geometry` (pure-TypeScript guitar design geometry, no DOM), `packages/db` (generated database types). Supabase (Postgres + RLS, Auth, Storage, Realtime) with migrations in `supabase/migrations`. Google Gemini for AI, server-side only. three.js for the designer's 3D view, loaded only when it is shown. next-intl for English and French.
 
 ## Rules that matter
 

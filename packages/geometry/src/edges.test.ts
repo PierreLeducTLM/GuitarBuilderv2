@@ -51,6 +51,7 @@ describe("built-in lists", () => {
     expect(RULE_FIELDS).toEqual({
       waistNarrower: ["waistWidth"],
       positionsInOrder: ["upperBoutPosition", "waistPosition", "lowerBoutPosition"],
+      tailAtLeastNeck: ["depthTail"],
       soundholeOnBody: ["soundholePosition"],
       fretCountAboveJoin: ["fretCount"],
       fretboardAtLeastNut: ["fretboardWidth12"],

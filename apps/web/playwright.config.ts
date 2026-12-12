@@ -27,7 +27,11 @@ export default defineConfig({
   use: {
     baseURL: appUrl,
     trace: "retain-on-failure",
-    launchOptions: executablePath ? { executablePath } : {},
+    launchOptions: {
+      ...(executablePath ? { executablePath } : {}),
+      // WebGL for the 3D view in headless Chromium, drawn on the CPU by SwiftShader.
+      args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    },
   },
   projects: [
     {

@@ -13,6 +13,7 @@
     "mutation": "stryker run",
     "mutation:incremental": "stryker run --incremental",
     "test:e2e": "playwright test",
+    "look": "playwright test -c playwright.look.config.ts",
     "fixtures:tap-tone": "node scripts/tap-tone-fixtures.ts"
   },
   "dependencies": {
@@ -28,7 +29,8 @@
     "next-intl": "4.14.9",
     "pdf-lib": "1.17.1",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
@@ -40,6 +42,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@types/three": "0.187.0",
     "jsdom": "30.1.3",
     "tailwindcss": "4.3.3",
     "typescript": "catalog:",

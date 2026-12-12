@@ -730,7 +730,8 @@ function seededPanel(input: Record<string, unknown>, ownerId: string | null): Wo
 }
 
 // ---------------------------------------------------------------------------
-// Guitar designs (mirrors supabase/migrations/20261212120000_guitar_designs.sql)
+// Guitar designs (mirrors supabase/migrations/20261212120000_guitar_designs.sql and
+// 20261213120000_guitar_design_depths.sql)
 // ---------------------------------------------------------------------------
 
 const DESIGN_VALUE_COLUMNS: Record<DesignField, string> = {
@@ -741,6 +742,8 @@ const DESIGN_VALUE_COLUMNS: Record<DesignField, string> = {
   upperBoutPosition: "upper_bout_position_mm",
   waistPosition: "waist_position_mm",
   lowerBoutPosition: "lower_bout_position_mm",
+  depthNeck: "depth_neck_mm",
+  depthTail: "depth_tail_mm",
   soundholeDiameter: "soundhole_diameter_mm",
   soundholePosition: "soundhole_position_mm",
   scaleLength: "scale_length_mm",

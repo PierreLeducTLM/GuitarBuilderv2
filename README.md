@@ -18,7 +18,7 @@ This repository is a rewrite of [the original app](https://github.com/PierreLedu
 | `packages/ui/` | Oscilloscope design tokens (`src/tokens/themes.ts`), Tailwind theme and components |
 | `packages/db/` | Database types for the Supabase schema |
 | `packages/dsp/` | Signal processing shared by the acoustic features (pure TypeScript) |
-| `packages/geometry/` | Guitar design geometry: the built-in body shapes, the outline curve, frets, saddle, readouts and design validation (pure TypeScript) |
+| `packages/geometry/` | Guitar design geometry: the built-in body shapes, the outline curve, frets, saddle, readouts, design validation and the description of the 3D model (pure TypeScript) |
 | `supabase/` | Local Supabase config, migrations, pgTAP tests and email templates |
 | `openspec/config.yaml` | Project context: stack, design direction and spec-writing rules |
 | `openspec/changes/` | Work in progress, one folder per change |
@@ -105,6 +105,16 @@ A build's process is shown three ways (`build-sequence`): the Steps checklist (w
 ## Designs
 
 "Designs" (`/designs`, under Tools) is the guitar designer (`guitar-design`): a library of the user's designs, each started from a built-in body shape (Classical, Orchestra or Dreadnought) and a guitar type, and a designer at `/designs/<id>` with the Body, Soundhole, Neck, Bridge and Headstock inputs, a plan drawing to scale, the readouts, the design warnings and the fret table. All the geometry is in `packages/geometry` (`@gb/geometry`), shared by the app, the fake Supabase server of the end-to-end tests and the drawing. Designs live in `public.guitar_designs` (migration `supabase/migrations/20261212120000_guitar_designs.sql`), which checks every range and rule between fields itself; a unit test (`apps/web/src/lib/designs/limits.test.ts`) fails when the migration's bounds and `LIMITS` in `@gb/geometry` disagree. The browser's Back button leaves the designer without the "Discard changes?" dialog, and unsaved changes are lost (recorded in `apps/web/e2e/designs.spec.ts`); the page bar, the shell navigation, a reload and closing the tab all ask first.
+
+Each design also has two body depths, measured from the top to the back at the body's edge: at the neck end and at the tail (Classical 95 and 100 mm, Orchestra 92 and 105, Dreadnought 100 and 124). They are stored in `guitar_designs` (migration `supabase/migrations/20261213120000_guitar_design_depths.sql`) and only shape the 3D view; the plan drawing ignores them.
+
+The Plan / 3D switch above the drawing (`guitar-3d-view`) shows a steel-string design as a 3D instrument, rebuilt from the design on every valid change: spruce top, rosewood back and sides, mahogany neck, ebony fretboard and bridge. The view is kept in the address as `?view=3d`. It has six preset views, "Reset view", a "Reflection lines" check that mirrors the body in a striped studio so a bump in the outline shows as a kink in the stripes, and arrow-key orbit. `@gb/geometry` describes the model in millimetres (`guitarModel`); `apps/web/src/lib/designs/model3d/` turns it into [three.js](https://threejs.org) meshes, with the wood and metal colours from the `finish` tokens in `@gb/ui`. three.js is loaded only when 3D is chosen, as its own chunk. Classical designs show a message instead, for now. The end-to-end tests draw the model with SwiftShader WebGL (`apps/web/e2e/designs-3d.spec.ts`).
+
+The reference images for the look are in `docs/design/guitar-3d-look/`. To compare after a change, the capture script saves the six presets and the reflection check for the Orchestra and Dreadnought defaults at 2× into `apps/web/test-results/look/`. It is run by hand, not in CI, and builds and starts the app as the end-to-end tests do:
+
+```bash
+pnpm --filter @gb/web look
+```
 
 ## Wood panels
 

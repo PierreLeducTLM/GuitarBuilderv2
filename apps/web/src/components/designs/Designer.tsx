@@ -51,7 +51,9 @@ import type { StoredDesign } from "@/lib/designs/types";
 import { createClient } from "@/lib/supabase/client";
 import { DesignInputs } from "./DesignInputs";
 import { DesignReadouts, DesignWarnings, FretTable } from "./DesignNumbers";
+import { ModelView } from "./ModelView";
 import { PlanDrawing } from "./PlanDrawing";
+import { useDesignView, ViewSwitch } from "./ViewSwitch";
 
 const LIBRARY = "/designs";
 
@@ -85,6 +87,7 @@ export function Designer({ design, readOnly }: DesignerProps) {
   const prompt = usePrompt();
   const toast = useToast();
   const readoutsId = useId();
+  const [view, setView] = useDesignView();
 
   const [name, setName] = useState(design.name);
   const [saved, setSaved] = useState<Saved>({
@@ -103,9 +106,12 @@ export function Designer({ design, readOnly }: DesignerProps) {
 
   const validation = useMemo(() => validateDesign(parseInputs(inputs)), [inputs]);
   const errors = useMemo(() => fieldErrors(validation.errors), [validation]);
-  const current: Design | null = validation.valid
-    ? { ...validation.values, guitarType: design.guitarType, curve }
-    : null;
+  // Memoized, so the 3D view rebuilds only when the valid design changes.
+  const current: Design | null = useMemo(
+    () =>
+      validation.valid ? { ...validation.values, guitarType: design.guitarType, curve } : null,
+    [validation, design.guitarType, curve],
+  );
   const lastValid = useRef<Design>({
     ...design.values,
     guitarType: design.guitarType,
@@ -373,14 +379,19 @@ export function Designer({ design, readOnly }: DesignerProps) {
       </PageBar>
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start">
-        <div className="lg:col-start-2 lg:row-start-1">
-          <PlanDrawing
-            name={name}
-            design={shown}
-            warnings={shownWarnings}
-            stale={!current}
-            describedBy={readoutsId}
-          />
+        <div className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1">
+          <ViewSwitch value={view} onChange={setView} />
+          {view === "3d" ? (
+            <ModelView name={name} design={shown} stale={!current} describedBy={readoutsId} />
+          ) : (
+            <PlanDrawing
+              name={name}
+              design={shown}
+              warnings={shownWarnings}
+              stale={!current}
+              describedBy={readoutsId}
+            />
+          )}
         </div>
         <section
           aria-label={t("detail.inputs")}
