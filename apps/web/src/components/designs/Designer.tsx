@@ -37,7 +37,9 @@ import {
   DESIGN_COLUMNS,
   designInsert,
   rowToDesign,
+  sameWoods,
   valueColumns,
+  woodColumns,
 } from "@/lib/designs/columns";
 import {
   fieldErrors,
@@ -47,10 +49,13 @@ import {
   parseInputs,
   sameValues,
 } from "@/lib/designs/form";
-import type { StoredDesign } from "@/lib/designs/types";
+import type { WoodChoices } from "@/lib/designs/model3d/woods";
+import type { StoredDesign, DesignWoods as Woods } from "@/lib/designs/types";
+import type { WoodPart } from "@/lib/parts/types";
 import { createClient } from "@/lib/supabase/client";
 import { DesignInputs } from "./DesignInputs";
 import { DesignReadouts, DesignWarnings, FretTable } from "./DesignNumbers";
+import { DesignWoods } from "./DesignWoods";
 import { ModelView } from "./ModelView";
 import { PlanDrawing } from "./PlanDrawing";
 import { useDesignView, ViewSwitch } from "./ViewSwitch";
@@ -59,12 +64,15 @@ const LIBRARY = "/designs";
 
 type DesignRow = Tables<"guitar_designs">;
 
-/** What "Save" stores: the shape, its curve and the values. */
+/** What "Save" stores: the shape, its curve, the values and the woods. */
 interface Saved {
   bodyShape: BodyShapeId;
   curve: DesignCurve;
   values: DesignValues;
+  woods: Woods;
 }
+
+const NO_PARTS: readonly WoodPart[] = [];
 
 const sameCurve = (a: DesignCurve, b: DesignCurve) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -72,13 +80,15 @@ export interface DesignerProps {
   design: StoredDesign;
   /** An administrator viewing another user's design (Administrator Access to Designs). */
   readOnly: boolean;
+  /** The owner's wood parts, offered in the Woods group (design-woods). */
+  parts?: readonly WoodPart[];
 }
 
 /**
  * guitar-design: Designer Page. Holds the inputs as typed strings and the last stored
  * values; every valid change redraws the plan and recomputes the numbers at once.
  */
-export function Designer({ design, readOnly }: DesignerProps) {
+export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) {
   const t = useTranslations("designs");
   const tNav = useTranslations("nav");
   const tDialog = useTranslations("dialog");
@@ -94,7 +104,9 @@ export function Designer({ design, readOnly }: DesignerProps) {
     bodyShape: design.bodyShape,
     curve: design.curve,
     values: design.values,
+    woods: design.woods,
   });
+  const [woods, setWoods] = useState<Woods>(design.woods);
   const [inputs, setInputs] = useState<Inputs>(() => inputsFromValues(design.values));
   const [bodyShape, setBodyShape] = useState<BodyShapeId>(design.bodyShape);
   const [curve, setCurve] = useState<DesignCurve>(design.curve);
@@ -125,7 +137,19 @@ export function Designer({ design, readOnly }: DesignerProps) {
     !readOnly &&
     (bodyShape !== saved.bodyShape ||
       !sameCurve(curve, saved.curve) ||
-      !sameValues(inputs, saved.values));
+      !sameValues(inputs, saved.values) ||
+      !sameWoods(woods, saved.woods));
+
+  // The species and pieces of each chosen part, for the 3D view (Woods on the Model).
+  const modelWoods = useMemo(() => {
+    const choices: Record<string, { species: WoodPart["species"]; pieces: 1 | 2 }> = {};
+    for (const part of parts) {
+      if (woods[part.category] === part.id) {
+        choices[part.category] = { species: part.species, pieces: part.pieces };
+      }
+    }
+    return choices as WoodChoices;
+  }, [parts, woods]);
 
   // Closing or reloading the page with unsaved changes: the browser's own warning.
   useEffect(() => {
@@ -227,11 +251,16 @@ export function Designer({ design, readOnly }: DesignerProps) {
   async function save() {
     if (!validation.valid || !dirty) return;
     const { values } = validation;
-    const snapshot: Saved = { bodyShape, curve, values };
+    const snapshot: Saved = { bodyShape, curve, values, woods };
     const ok = await run("save", async () => {
       const { data, error } = await createClient()
         .from("guitar_designs")
-        .update({ body_shape: bodyShape, curve: curveJson(curve), ...valueColumns(values) })
+        .update({
+          body_shape: bodyShape,
+          curve: curveJson(curve),
+          ...valueColumns(values),
+          ...woodColumns(woods),
+        })
         .eq("id", design.id)
         .select("id");
       return !error && (data?.length ?? 0) === 1;
@@ -382,7 +411,13 @@ export function Designer({ design, readOnly }: DesignerProps) {
         <div className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1">
           <ViewSwitch value={view} onChange={setView} />
           {view === "3d" ? (
-            <ModelView name={name} design={shown} stale={!current} describedBy={readoutsId} />
+            <ModelView
+              name={name}
+              design={shown}
+              stale={!current}
+              woods={readOnly ? undefined : modelWoods}
+              describedBy={readoutsId}
+            />
           ) : (
             <PlanDrawing
               name={name}
@@ -405,6 +440,16 @@ export function Designer({ design, readOnly }: DesignerProps) {
             onChange={change}
             onShapeChange={(shape) => void changeShape(shape)}
           />
+          {readOnly ? null : (
+            <div className="mt-3">
+              <DesignWoods
+                design={shown}
+                woods={woods}
+                parts={parts}
+                onChange={(slot, partId) => setWoods((before) => ({ ...before, [slot]: partId }))}
+              />
+            </div>
+          )}
         </section>
         <div className="flex flex-col gap-4 lg:col-start-2">
           <DesignWarnings warnings={shownWarnings} />

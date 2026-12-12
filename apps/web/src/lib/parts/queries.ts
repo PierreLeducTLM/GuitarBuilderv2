@@ -2,8 +2,9 @@ import "server-only";
 import { PART_PHOTOS_BUCKET, partPhotoPath, type Tables } from "@gb/db";
 import { isUuid } from "@/lib/builds/validation";
 import { createClient } from "@/lib/supabase/server";
+import { isWoodCategory, WOOD_CATEGORIES } from "./catalog";
 import { PART_COLUMNS, rowToPart, type StoredPart } from "./form";
-import type { PanelOption, PartPhoto, PartSummary } from "./types";
+import type { PanelOption, PartPhoto, PartSummary, WoodPart } from "./types";
 
 type PartRow = Tables<"parts">;
 
@@ -91,4 +92,32 @@ export async function listPanelOptions(userId: string): Promise<PanelOption[]> {
     name: row.name,
     targetThickness: row.target_thickness_mm,
   }));
+}
+
+/** The user's own wood parts, by name, for the designer's Woods group (design-woods). */
+export async function listWoodParts(userId: string): Promise<WoodPart[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("parts")
+    .select(PART_COLUMNS)
+    .eq("owner_id", userId)
+    .in("category", [...WOOD_CATEGORIES])
+    .order("name", { ascending: true });
+  if (error || !data) return [];
+  return (data as unknown as PartRow[]).flatMap((row) => {
+    const part = rowToPart(row);
+    if (!part || !isWoodCategory(part.category)) return [];
+    return [
+      {
+        id: part.id,
+        name: part.name,
+        category: part.category,
+        species: part.species,
+        length: part.length,
+        width: part.width,
+        thickness: part.thickness,
+        pieces: part.pieces,
+      },
+    ];
+  });
 }

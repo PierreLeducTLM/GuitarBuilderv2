@@ -9,8 +9,10 @@ import {
   type DesignValues,
   GUITAR_TYPES,
   type GuitarType,
+  WOOD_SLOTS,
+  type WoodSlot,
 } from "@gb/geometry";
-import type { StoredDesign } from "./types";
+import type { DesignWoods, StoredDesign } from "./types";
 
 type DesignRow = Tables<"guitar_designs">;
 
@@ -41,6 +43,44 @@ export const FIELD_COLUMNS = {
 
 type ValueColumn = (typeof FIELD_COLUMNS)[DesignField];
 
+/** The column of each wood slot (design-woods: Wood Slots). */
+export const SLOT_COLUMNS = {
+  top: "top_part_id",
+  back: "back_part_id",
+  sides: "sides_part_id",
+  neck: "neck_part_id",
+  fretboard: "fretboard_part_id",
+  bridge: "bridge_part_id",
+  binding: "binding_part_id",
+} as const satisfies Record<WoodSlot, keyof DesignRow>;
+
+type SlotColumn = (typeof SLOT_COLUMNS)[WoodSlot];
+
+/** Every slot empty: the default woods. */
+export const NO_WOODS: DesignWoods = Object.fromEntries(
+  WOOD_SLOTS.map((slot) => [slot, null]),
+) as Record<WoodSlot, null>;
+
+/** The part chosen for each slot of a row. */
+export function rowWoods(row: Pick<DesignRow, SlotColumn>): DesignWoods {
+  return Object.fromEntries(
+    WOOD_SLOTS.map((slot) => [slot, row[SLOT_COLUMNS[slot]] ?? null]),
+  ) as Record<WoodSlot, string | null>;
+}
+
+/** The slot columns of a choice of woods, for an insert or an update. */
+export function woodColumns(woods: DesignWoods): Record<SlotColumn, string | null> {
+  return Object.fromEntries(WOOD_SLOTS.map((slot) => [SLOT_COLUMNS[slot], woods[slot]])) as Record<
+    SlotColumn,
+    string | null
+  >;
+}
+
+/** True when two choices of woods are the same. */
+export function sameWoods(a: DesignWoods, b: DesignWoods): boolean {
+  return WOOD_SLOTS.every((slot) => a[slot] === b[slot]);
+}
+
 /** Every column the designer reads, for `select`. */
 export const DESIGN_COLUMNS = [
   "id",
@@ -50,6 +90,7 @@ export const DESIGN_COLUMNS = [
   "body_shape",
   "curve",
   ...DESIGN_FIELDS.map((f) => FIELD_COLUMNS[f]),
+  ...WOOD_SLOTS.map((slot) => SLOT_COLUMNS[slot]),
   "created_at",
   "updated_at",
 ].join(", ");
@@ -91,6 +132,7 @@ export function rowToDesign(row: DesignRow): StoredDesign | null {
     bodyShape: row.body_shape,
     curve: row.curve as DesignCurve,
     values: rowValues(row),
+    woods: rowWoods(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -103,6 +145,7 @@ export function designInsert(design: {
   bodyShape: BodyShapeId;
   curve: DesignCurve;
   values: DesignValues;
+  woods?: DesignWoods;
 }): TablesInsert<"guitar_designs"> {
   return {
     name: design.name,
@@ -110,6 +153,7 @@ export function designInsert(design: {
     body_shape: design.bodyShape,
     curve: curveJson(design.curve),
     ...valueColumns(design.values),
+    ...(design.woods ? woodColumns(design.woods) : {}),
   };
 }
 

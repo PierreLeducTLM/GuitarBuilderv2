@@ -14,9 +14,9 @@
 
 ## 4. Designer
 
-- [ ] 4.1 Load the owner's wood parts on the designer page, and the seven columns with the design. Verify the read-only page loads no parts
-- [ ] 4.2 Build the Woods group with the choices, the need, the fit result and the part link, wired into dirty, discard, Save and Duplicate. Verify component tests for every scenario of "Woods Section", "Wood Needs" (as shown), "Fit Check" and "Woods Localization"
-- [ ] 4.3 Extend the fake Supabase server with the new columns and rules. Verify the existing end-to-end suite still passes
+- [x] 4.1 Load the owner's wood parts on the designer page, and the seven columns with the design. Verify the read-only page loads no parts
+- [x] 4.2 Build the Woods group with the choices, the need, the fit result and the part link, wired into dirty, discard, Save and Duplicate. Verify component tests for every scenario of "Woods Section", "Wood Needs" (as shown), "Fit Check" and "Woods Localization"
+- [x] 4.3 Extend the fake Supabase server with the new columns and rules. Verify the existing end-to-end suite still passes
 - [ ] 4.4 Write end-to-end tests: choosing and saving a wood, unsaved and discard, duplicate, a part deleted and a part moved emptying the slot, the administrator view, the 3D view drawing with a chosen wood, and the phone layout
 
 ## 5. Integration

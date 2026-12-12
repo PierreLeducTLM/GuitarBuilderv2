@@ -48,7 +48,8 @@ export const SPECIES_WOOD: Readonly<Record<Species, WoodName | null>> = {
 };
 
 /** The default wood of each slot (guitar-3d-view: Default Finish). */
-export const SLOT_DEFAULT: Readonly<Record<WoodSlot, WoodName | "ivoroid">> = {
+export type DefaultWood = "spruce" | "rosewood" | "mahogany" | "ebony" | "ivoroid";
+export const SLOT_DEFAULT: Readonly<Record<WoodSlot, DefaultWood>> = {
   top: "spruce",
   back: "rosewood",
   sides: "rosewood",

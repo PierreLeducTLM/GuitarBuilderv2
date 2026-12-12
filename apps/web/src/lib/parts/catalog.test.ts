@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { WOOD_SLOTS } from "@gb/geometry";
 import { describe, expect, it } from "vitest";
 import { PART_CATEGORIES, PART_LIMITS, SPECIES, WOOD_CATEGORIES } from "./catalog";
 import { catalogFromMigration } from "./migrationCatalog";
@@ -45,5 +46,9 @@ describe("parts catalogue", () => {
     expect(PART_CATEGORIES).toHaveLength(15);
     expect(WOOD_CATEGORIES).toEqual(PART_CATEGORIES.slice(0, 7));
     expect(SPECIES).toHaveLength(9);
+  });
+
+  it("names the wood slots of a design after the wood categories, in order", () => {
+    expect([...WOOD_CATEGORIES]).toEqual([...WOOD_SLOTS]);
   });
 });

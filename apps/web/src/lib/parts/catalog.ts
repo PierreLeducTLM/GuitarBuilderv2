@@ -69,6 +69,8 @@ export function isSpecies(value: unknown): value is Species {
   return (SPECIES as readonly unknown[]).includes(value);
 }
 
-export function isWoodCategory(category: PartCategory): boolean {
+export type WoodCategory = (typeof WOOD_CATEGORIES)[number];
+
+export function isWoodCategory(category: PartCategory): category is WoodCategory {
   return (WOOD_CATEGORIES as readonly PartCategory[]).includes(category);
 }

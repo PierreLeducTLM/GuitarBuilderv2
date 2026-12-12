@@ -1003,6 +1003,37 @@
       "fret": "Fret",
       "fromNut": "From nut (mm)",
       "fromPrevious": "From previous fret (mm)"
+    },
+    "woods": {
+      "title": "Woods",
+      "hint": "Choose the wood from your parts. The 3D view shows it, and each part is checked against the design.",
+      "default": "Default ({wood})",
+      "defaultWood": {
+        "spruce": "Spruce",
+        "rosewood": "Rosewood",
+        "mahogany": "Mahogany",
+        "ebony": "Ebony",
+        "ivoroid": "Ivoroid"
+      },
+      "option": "{name} · {species}",
+      "none": "No parts in this category",
+      "addParts": "Open Parts",
+      "openPart": "Open {name}",
+      "need": "Needs {size} mm",
+      "needPieces": "Needs 2 pieces of {size} mm",
+      "needBinding": "Needs {length} mm long and {thickness} mm thick",
+      "fits": "Fits",
+      "small": {
+        "length": "Too short: {value} mm, needs {need} mm",
+        "width": "Too narrow: {value} mm, needs {need} mm",
+        "thickness": "Too thin: {value} mm, needs {need} mm"
+      },
+      "unknown": {
+        "length": "Length not measured",
+        "width": "Width not measured",
+        "thickness": "Thickness not measured"
+      },
+      "shownDefault": "The 3D view shows the default wood for this part."
     }
   },
   "parts": {

@@ -1,4 +1,7 @@
-import type { BodyShapeId, DesignCurve, DesignValues, GuitarType } from "@gb/geometry";
+import type { BodyShapeId, DesignCurve, DesignValues, GuitarType, WoodSlot } from "@gb/geometry";
+
+/** The part chosen for each wood slot, or null for the default wood (design-woods). */
+export type DesignWoods = Readonly<Record<WoodSlot, string | null>>;
 
 /** A design as stored, read by the designer (guitar-design: Persisted Design Attributes). */
 export interface StoredDesign {
@@ -9,6 +12,7 @@ export interface StoredDesign {
   bodyShape: BodyShapeId;
   curve: DesignCurve;
   values: DesignValues;
+  woods: DesignWoods;
   createdAt: string;
   updatedAt: string;
 }
