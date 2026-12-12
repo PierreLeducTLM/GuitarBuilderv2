@@ -73,7 +73,7 @@
 ## 7. Integration
 
 - [x] 7.1 Update `README.md` (the "Where things are" table, the Tools row of "Navigation and URLs", a short "Designs" section) and the Stack line of `CLAUDE.md` for `packages/geometry`. Verify every path and command written there exists and runs
-- [ ] 7.2 Owner review: render the three built-in shapes at their defaults from the built app, in both themes, and list the defaults, the compensation values and the French labels (design.md, Risks). Apply the owner's corrections to the constants, the spec's worked examples and the tests. Verify the owner has approved the shapes and values
+- [x] 7.2 Owner review: render the three built-in shapes at their defaults from the built app, in both themes, and list the defaults, the compensation values and the French labels (design.md, Risks). Apply the owner's corrections to the constants, the spec's worked examples and the tests. Verify the owner has approved the shapes and values
 - [ ] 7.3 Run `pnpm check`, `pnpm test:db`, `pnpm build` and `pnpm test:e2e`, and `openspec validate guitar-design-core --strict`. Verify all pass
 
 ## Workflow follow-up
