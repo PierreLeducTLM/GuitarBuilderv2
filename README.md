@@ -167,6 +167,12 @@ The slots are the columns `top_part_id` … `binding_part_id` of `guitar_designs
 - `guitar_designs_check_woods` refuses a part that is missing, belongs to someone else or is of another category (error 23514);
 - `parts_clear_moved` empties the slots that hold a part whose category changes; deleting a part empties them through `on delete set null`.
 
+### A build's design
+
+A build can point to one of its owner's designs (`guitar-builds`: Build Design). The build's Overview has a Design section after Construction: the design's name (a link to the designer), its type and shape, and its figures: scale length, body length, lower bout width, the air volume (outline area × mean depth, `bodyAcoustics` in `@gb/geometry`) and the sound hole area, the V and A_h of the body-response simulator. A note says when the design is for the other guitar type. The owner uses "Choose design", "Change" and "Unlink"; an administrator sees the design without them. The database checks the link (`builds_check_design`): only the owner's own designs, and deleting a design empties it.
+
+"Open in wood calculator" opens `/wood-properties?design=<id>`, which starts the calculator with the design's body length and lower bout width as the target plate (`wood-panel-properties`: Plate Size from a Design). "Reset to defaults" or opening a saved panel removes the note.
+
 ## Parts
 
 "Parts" (`/parts`, under Tools) is the user's inventory of wood and hardware (`parts-inventory`): each part has a name, one of fifteen categories, a species and a linked wood panel for the seven wood categories, optional length, width and thickness in mm, one or two pieces, notes and up to eight photos. Parts are private to their owner, administrators included. They live in `public.parts` (migration `supabase/migrations/20261214120000_parts.sql`), which checks every value rule itself; a unit test (`apps/web/src/lib/parts/catalog.test.ts`) fails when the migration's categories, species and ranges and `apps/web/src/lib/parts/catalog.ts` disagree. Deleting a wood panel clears the parts linked to it.

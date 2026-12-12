@@ -3,7 +3,6 @@
 import {
   type Box,
   bodyTemplate,
-  type Design,
   neckTemplate,
   PAPER_SIZES,
   type Paper,
@@ -15,6 +14,7 @@ import { Download, Printer } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { PageBar } from "@/components/shell/PageBar";
+import { storedToDesign } from "@/lib/designs/design";
 import type { StoredDesign } from "@/lib/designs/types";
 import { fullSizeSvg, saveFile, svgFileName } from "./download";
 import { FretSheetContent } from "./FretSheet";
@@ -24,16 +24,6 @@ import { LANDSCAPE_PAGE, Sheet, templateSheets } from "./TemplateSheets";
 
 type Output = "fretTable" | "bodyTemplate" | "neckTemplate";
 const OUTPUTS: readonly Output[] = ["fretTable", "bodyTemplate", "neckTemplate"];
-
-/** The design the outputs draw: the stored values, type, curve and shapes. */
-export function storedToDesign(design: StoredDesign): Design {
-  return {
-    ...design.values,
-    guitarType: design.guitarType,
-    curve: design.curve,
-    ...design.shapes,
-  };
-}
 
 /**
  * The page's print rules: the paper's size with no margin (each sheet pads itself),

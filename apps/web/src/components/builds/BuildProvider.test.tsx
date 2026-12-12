@@ -24,6 +24,7 @@ const build = (overrides: Partial<BuildDetailData> = {}): BuildDetailData => ({
   createdAt: "2026-11-01T10:00:00.000Z",
   updatedAt: "2026-11-01T10:00:00.000Z",
   sequenceState: [{ key: "TrussRod", completed: true }],
+  designId: null,
   ...overrides,
 });
 

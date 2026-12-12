@@ -4,6 +4,7 @@ import { Panel } from "@gb/ui";
 import { useTranslations } from "next-intl";
 import { useBuild } from "./BuildProvider";
 import { ConstructionSection } from "./ConstructionSection";
+import { DesignSection } from "./DesignSection";
 
 /** guitar-builds: Build Overview Tab, shown as the build's Overview view. */
 export function OverviewView() {
@@ -17,6 +18,7 @@ export function OverviewView() {
         canEdit={canEdit}
         onChanged={setVariant}
       />
+      <DesignSection />
       <Panel as="section" aria-labelledby="acoustics-title" className="flex flex-col gap-2">
         <h2 id="acoustics-title" className="text-xl font-semibold text-fg">
           {t("acoustics.title")}

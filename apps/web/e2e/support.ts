@@ -182,6 +182,7 @@ export interface SeedBuild {
   created_at?: string;
   updated_at?: string;
   sequence_state?: Record<string, unknown>[];
+  design_id?: string | null;
   id?: string;
 }
 
@@ -203,6 +204,7 @@ export interface StoredBuild {
       roles?: Record<string, { frequency: number; origin: string }>;
     }[];
   }[];
+  design_id: string | null;
   created_at: string;
   updated_at: string;
 }

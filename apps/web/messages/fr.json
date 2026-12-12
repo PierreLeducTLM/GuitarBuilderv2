@@ -244,7 +244,32 @@
       "confirm": "Supprimer",
       "failed": "Impossible de supprimer la fabrication"
     },
-    "saveFailed": "Impossible d'enregistrer les modifications"
+    "saveFailed": "Impossible d'enregistrer les modifications",
+    "design": {
+      "title": "Modèle",
+      "none": "Aucun modèle lié",
+      "noneHint": "Liez le modèle d’après lequel cette guitare est construite pour voir ses chiffres ici.",
+      "choose": "Choisir un modèle",
+      "change": "Modifier",
+      "unlink": "Délier",
+      "open": "Ouvrir dans le calculateur de bois",
+      "figures": "Chiffres du modèle",
+      "scaleLength": "Diapason",
+      "bodyLength": "Longueur de caisse",
+      "lowerBoutWidth": "Largeur des hanches",
+      "airVolume": "Volume d’air (V du simulateur)",
+      "soundholeArea": "Surface de la rosace (A_h du simulateur)",
+      "mm": "{value} mm",
+      "litres": "{value} L",
+      "cm2": "{value} cm²",
+      "mismatch": "Ce modèle est pour guitare {design, select, classical {classique} other {à cordes acier}} ; la construction est pour guitare {build, select, classical {classique} other {à cordes acier}}.",
+      "dialogTitle": "Choisir un modèle",
+      "field": "Modèle",
+      "loading": "Chargement des modèles...",
+      "loadFailed": "Impossible de charger vos modèles",
+      "empty": "Vous n’avez pas encore de modèle. Créez-en un dans Modèles.",
+      "saveFailed": "Impossible d’enregistrer le lien vers le modèle"
+    }
   },
   "sequence": {
     "legend": {
@@ -789,7 +814,8 @@
     "plate": {
       "measure": "Mesurer la plaque",
       "quality": "Q spectral {spectral} · Q de décroissance {decay}",
-      "missing": "—"
+      "missing": "—",
+      "fromDesign": "Taille de la plaque d’après le modèle « {name} » : {length} × {width} mm."
     },
     "report": {
       "action": "PDF",

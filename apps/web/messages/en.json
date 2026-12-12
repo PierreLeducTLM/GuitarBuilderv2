@@ -244,7 +244,32 @@
       "confirm": "Delete",
       "failed": "Failed to delete guitar build"
     },
-    "saveFailed": "Failed to save changes"
+    "saveFailed": "Failed to save changes",
+    "design": {
+      "title": "Design",
+      "none": "No design linked",
+      "noneHint": "Link the design this guitar is built from to see its numbers here.",
+      "choose": "Choose design",
+      "change": "Change",
+      "unlink": "Unlink",
+      "open": "Open in wood calculator",
+      "figures": "Design figures",
+      "scaleLength": "Scale length",
+      "bodyLength": "Body length",
+      "lowerBoutWidth": "Lower bout width",
+      "airVolume": "Air volume (simulator V)",
+      "soundholeArea": "Sound hole area (simulator A_h)",
+      "mm": "{value} mm",
+      "litres": "{value} L",
+      "cm2": "{value} cm²",
+      "mismatch": "This design is {design, select, classical {classical} other {steel-string}}; the build is {build, select, classical {classical} other {steel-string}}.",
+      "dialogTitle": "Choose a Design",
+      "field": "Design",
+      "loading": "Loading designs...",
+      "loadFailed": "Failed to load your designs",
+      "empty": "You have no designs yet. Create one in Designs.",
+      "saveFailed": "Failed to save the design link"
+    }
   },
   "sequence": {
     "legend": {
@@ -789,7 +814,8 @@
     "plate": {
       "measure": "Measure plate",
       "quality": "Spectral Q {spectral} · Decay Q {decay}",
-      "missing": "—"
+      "missing": "—",
+      "fromDesign": "Plate size from the design “{name}”: {length} × {width} mm."
     },
     "report": {
       "action": "PDF",

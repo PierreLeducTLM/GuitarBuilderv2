@@ -3,6 +3,8 @@
  * saddle, fretboard, bridge, headstock, readouts, warnings and validation
  * (spec: guitar-design). This package must stay free of DOM APIs.
  */
+
+export { type BodyAcoustics, bodyAcoustics } from "./acoustics.ts";
 export {
   BODY_JOIN_FRETS,
   CURVE_LIMIT,
