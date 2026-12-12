@@ -15,6 +15,7 @@
     "adminOnly": "Administrators only",
     "tools": "Tools",
     "designs": "Designs",
+    "parts": "Parts",
     "assistant": "Assistant",
     "you": "You",
     "woodPanels": "Wood panels",
@@ -24,6 +25,7 @@
   "tools": {
     "title": "Tools",
     "designs": "Shape a guitar: body outline, scale length, frets and bridge position.",
+    "parts": "Wood and hardware on your bench, with photos.",
     "woodPanels": "Density, stiffness and target thickness of a top or back from sample measurements.",
     "simulator": "See how body and plate choices change the guitar’s response."
   },

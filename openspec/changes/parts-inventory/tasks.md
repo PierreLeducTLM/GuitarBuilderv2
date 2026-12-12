@@ -28,7 +28,7 @@
 
 ## 3. Navigation
 
-- [ ] 3.1 Add Parts to `destinations`, `classifyPath`, the entry icons, the Tools page and both message catalogs (decision 8). Verify unit tests:
+- [x] 3.1 Add Parts to `destinations`, `classifyPath`, the entry icons, the Tools page and both message catalogs (decision 8). Verify unit tests:
   - the Tools order Designs, Parts, Wood panels, Simulator;
   - `/parts` and `/parts/<id>` as sections, and `/parts/a/b` as unknown;
   - the Tools tab and the Parts sidebar entry active on `/parts/<id>`
