@@ -81,6 +81,7 @@ interface Build {
   sequence_state: Record<string, unknown>[];
   share_enabled: boolean;
   share_token: string | null;
+  design_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -333,6 +334,7 @@ const BUILD_COLUMNS = [
   "bobo_neck",
   "sequence_state",
   "share_enabled",
+  "design_id",
   "created_at",
   "updated_at",
 ] as const;
@@ -397,6 +399,12 @@ function sortRows(rows: Build[], params: URLSearchParams): Build[] {
     const right = String(b[column as keyof Build]);
     return left < right ? -sign : left > right ? sign : 0;
   });
+}
+
+/** Deletes a design; builds.design_id references it `on delete set null`. */
+function removeDesign(id: string) {
+  designs.delete(id);
+  for (const build of builds.values()) if (build.design_id === id) build.design_id = null;
 }
 
 function isGuitarType(value: unknown): value is Build["guitar_type"] {
@@ -992,7 +1000,7 @@ async function handleDesigns(request: IncomingMessage, response: ServerResponse,
         return restError(response, 500, "XX000", "fake-supabase: design delete failure");
       }
       const rows = owned(eqFilter(readable, params));
-      for (const row of rows) designs.delete(row.id);
+      for (const row of rows) removeDesign(row.id);
       return sendRows(
         request,
         response,
@@ -1276,6 +1284,7 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
         sequence_state: [],
         share_enabled: false,
         share_token: null,
+        design_id: null,
         created_at: now,
         updated_at: now,
       };
@@ -1284,7 +1293,7 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
     }
     case "PATCH": {
       const input = await body(request);
-      const allowed = ["guitar_type", "bobo_neck"];
+      const allowed = ["guitar_type", "bobo_neck", "design_id"];
       if (!viewer || Object.keys(input).some((column) => !allowed.includes(column))) {
         return restError(response, 401, "42501", "permission denied for table builds");
       }
@@ -1294,7 +1303,15 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
       if ("guitar_type" in input && !isGuitarType(input.guitar_type)) {
         return restError(response, 403, "42501", "new row violates row-level security policy");
       }
+      // builds_check_design: the design must exist and belong to the build's owner.
+      if ("design_id" in input && input.design_id !== null) {
+        const design = designs.get(String(input.design_id));
+        if (rows.some((row) => design?.owner_id !== row.owner_id)) {
+          return restError(response, 400, "23514", "design must be one of the owner's designs");
+        }
+      }
       for (const row of rows) {
+        if ("design_id" in input) row.design_id = (input.design_id ?? null) as string | null;
         if ("guitar_type" in input) row.guitar_type = input.guitar_type as Build["guitar_type"];
         if ("bobo_neck" in input) row.bobo_neck = input.bobo_neck === true;
         row.updated_at = new Date().toISOString();
@@ -1569,6 +1586,7 @@ const server = createServer(async (request, response) => {
           sequence_state: (input.sequence_state ?? []) as Build["sequence_state"],
           share_enabled: false,
           share_token: null,
+          design_id: (input.design_id ?? null) as string | null,
           created_at: created,
           updated_at: String(input.updated_at ?? created),
         };
@@ -1604,7 +1622,7 @@ const server = createServer(async (request, response) => {
       }
       case "POST /__test/guitar_designs/remove": {
         const input = await body(request);
-        designs.delete(String(input.id));
+        removeDesign(String(input.id));
         return send(response, 204, null);
       }
       case "POST /__test/parts": {
