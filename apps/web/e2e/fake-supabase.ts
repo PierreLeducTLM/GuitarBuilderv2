@@ -14,14 +14,18 @@
  *          story page applies too)
  *          GET|POST|PATCH|DELETE /rest/v1/wood_panels, GET /rest/v1/default_wood_panels,
  *          POST /rest/v1/rpc/load_default_wood_panels
- *          GET|POST|PATCH|DELETE /rest/v1/guitar_designs
+ *          GET|POST|PATCH|DELETE /rest/v1/guitar_designs, GET|POST|PATCH|DELETE /rest/v1/parts
  * Storage: POST /storage/v1/object/step-photos/<path> (upload),
  *          DELETE /storage/v1/object/step-photos (remove),
  *          GET|HEAD /storage/v1/object/public/step-photos/<path> (public read)
+ *          POST /storage/v1/object/part-photos/<path> (upload), DELETE /storage/v1/object/part-photos
+ *          (remove), POST /storage/v1/object/sign/part-photos[/<path>] (signed links) and
+ *          GET /storage/v1/object/sign/part-photos/<path>?token=... (signed read); the bucket is private
  * Test control: POST /__test/reset, POST /__test/users, POST /__test/config,
  *          POST /__test/builds, GET /__test/builds, GET /__test/objects,
  *          POST /__test/wood_panels, POST /__test/wood_panels/remove, GET /__test/wood_panels, POST /__test/default_wood_panels
  *          POST /__test/guitar_designs, POST /__test/guitar_designs/remove, GET /__test/guitar_designs
+ *          POST /__test/parts, GET /__test/parts, POST /__test/part_objects, GET /__test/part_objects
  *
  * Builds, steps and photos follow the same rules as the database (owner writes,
  * administrators read, one step change at a time, owner-only photo files), and the
@@ -42,6 +46,15 @@ import {
   newDesignValues,
   validateDesign,
 } from "@gb/geometry";
+import {
+  isPartCategory,
+  isSpecies,
+  isWoodCategory,
+  PART_LIMITS,
+  type PartCategory,
+} from "../src/lib/parts/catalog.ts";
+import { validatePart } from "../src/lib/parts/form.ts";
+import { PHOTO_NAME } from "../src/lib/parts/photos.ts";
 
 interface User {
   id: string;
@@ -122,6 +135,18 @@ interface Config {
   designUpdateDelayMs: number;
   /** Refuse design deletion (Delete Design). */
   failDesignDelete: boolean;
+  /** Answer the parts library with a server error (Parts List Loading, Errors). */
+  failPartList: boolean;
+  /** Refuse new parts (New Part Submission). */
+  failPartInsert: boolean;
+  /** Delay before answering a new part, to observe "Creating...". */
+  partInsertDelayMs: number;
+  /** Refuse part saves (Saving a Part). */
+  failPartUpdate: boolean;
+  /** Delay before answering a part save, to observe "Saving...". */
+  partUpdateDelayMs: number;
+  /** Refuse part deletion (Delete Part). */
+  failPartDelete: boolean;
 }
 
 const users = new Map<string, User>();
@@ -132,6 +157,10 @@ const objects = new Map<string, StoredObject>();
 const woodPanels = new Map<string, WoodPanel>();
 const referencePanels = new Map<string, WoodPanel>();
 const designs = new Map<string, Design>();
+const parts = new Map<string, Part>();
+const partObjects = new Map<string, StoredObject>();
+/** Signed-link tokens of part photos: token -> path. */
+const signedTokens = new Map<string, string>();
 const defaults: Config = {
   failLogout: false,
   failBuildList: false,
@@ -158,6 +187,12 @@ const defaults: Config = {
   failDesignUpdate: false,
   designUpdateDelayMs: 0,
   failDesignDelete: false,
+  failPartList: false,
+  failPartInsert: false,
+  partInsertDelayMs: 0,
+  failPartUpdate: false,
+  partUpdateDelayMs: 0,
+  failPartDelete: false,
 };
 let config: Config = { ...defaults };
 
@@ -168,6 +203,9 @@ function reset() {
   woodPanels.clear();
   referencePanels.clear();
   designs.clear();
+  parts.clear();
+  partObjects.clear();
+  signedTokens.clear();
   accessTokens.clear();
   refreshTokens.clear();
   config = { ...defaults };
@@ -697,7 +735,10 @@ async function handleWoodPanels(request: IncomingMessage, response: ServerRespon
       if (config.failWoodDelete)
         return restError(response, 500, "XX000", "fake-supabase: wood delete failure");
       const rows = owned(eqFilter(readable, params));
-      for (const row of rows) woodPanels.delete(row.id);
+      for (const row of rows) {
+        woodPanels.delete(row.id);
+        unlinkPanel(row.id);
+      }
       return sendRows(
         request,
         response,
@@ -898,6 +939,195 @@ async function handleDesigns(request: IncomingMessage, response: ServerResponse,
 }
 
 // ---------------------------------------------------------------------------
+// Parts (mirrors supabase/migrations/20261214120000_parts.sql)
+// ---------------------------------------------------------------------------
+
+interface Part extends Record<string, unknown> {
+  id: string;
+  owner_id: string;
+  name: string;
+  category: PartCategory;
+  species: string | null;
+  length_mm: number | null;
+  width_mm: number | null;
+  thickness_mm: number | null;
+  pieces: number;
+  wood_panel_id: string | null;
+  notes: string | null;
+  photos: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+const PART_WRITABLE: readonly string[] = [
+  "name",
+  "category",
+  "species",
+  "length_mm",
+  "width_mm",
+  "thickness_mm",
+  "pieces",
+  "wood_panel_id",
+  "notes",
+  "photos",
+];
+
+/** The migration's checks on a part row, by constraint, or null when it holds. */
+function partRefusal(row: Record<string, unknown>): string | null {
+  if (typeof row.name !== "string" || !/\S/.test(row.name)) return "parts_name_check";
+  if (!isPartCategory(row.category)) return "parts_category_check";
+  if (row.species != null && !isSpecies(row.species)) return "parts_species_check";
+  if (row.pieces !== 1 && row.pieces !== 2) return "parts_pieces_check";
+  const entry = (value: unknown) => (value == null ? "" : String(value));
+  const result = validatePart({
+    name: row.name,
+    category: row.category,
+    species: "",
+    length: entry(row.length_mm),
+    width: entry(row.width_mm),
+    thickness: entry(row.thickness_mm),
+    pieces: "1",
+    woodPanelId: "",
+    notes: "",
+  });
+  if (!result.valid) return `parts_${result.errors[0]?.field}_mm_check`;
+  if (typeof row.notes === "string" && [...row.notes].length > PART_LIMITS.notes) {
+    return "parts_notes_check";
+  }
+  if (!isWoodCategory(row.category) && (row.species != null || row.wood_panel_id != null)) {
+    return "parts_wood_fields";
+  }
+  const photos = row.photos;
+  if (
+    !Array.isArray(photos) ||
+    photos.length > PART_LIMITS.photos ||
+    new Set(photos).size !== photos.length ||
+    !photos.every((name) => typeof name === "string" && PHOTO_NAME.test(name))
+  ) {
+    return "parts_photos_valid";
+  }
+  return null;
+}
+
+/** The insert and update policies: a part links only to one of its owner's panels. */
+function ownsPanelLink(row: Record<string, unknown>, viewer: User): boolean {
+  return (
+    row.wood_panel_id == null || woodPanels.get(String(row.wood_panel_id))?.owner_id === viewer.id
+  );
+}
+
+function partRow(input: Record<string, unknown>, ownerId: string): Part {
+  const created = String(input.created_at ?? new Date().toISOString());
+  return {
+    species: null,
+    length_mm: null,
+    width_mm: null,
+    thickness_mm: null,
+    pieces: 1,
+    wood_panel_id: null,
+    notes: null,
+    photos: [],
+    ...input,
+    id: String(input.id ?? randomUUID()),
+    owner_id: ownerId,
+    name: String(input.name),
+    category: input.category as PartCategory,
+    created_at: created,
+    updated_at: String(input.updated_at ?? created),
+  };
+}
+
+async function handleParts(request: IncomingMessage, response: ServerResponse, url: URL) {
+  const viewer = bearerUser(request);
+  const params = url.searchParams;
+  const denied = () => restError(response, 401, "42501", "permission denied for table parts");
+  const policy = () =>
+    restError(
+      response,
+      403,
+      "42501",
+      'new row violates row-level security policy for table "parts"',
+    );
+  if (!viewer) return denied();
+  // Owners only, administrators included (Part Ownership).
+  const own = [...parts.values()].filter((part) => part.owner_id === viewer.id);
+  const refuse = (refusal: string) =>
+    restError(response, 400, "23514", `violates check constraint "${refusal}"`);
+  switch (request.method) {
+    case "GET": {
+      if (config.failPartList && params.has("order")) {
+        return restError(response, 500, "XX000", "fake-supabase: part list failure");
+      }
+      const rows = orderRows(eqFilter(own, params), params);
+      return sendRows(
+        request,
+        response,
+        rows.map((row) => projectColumns(row, params)),
+      );
+    }
+    case "POST": {
+      if (config.partInsertDelayMs > 0) await delay(config.partInsertDelayMs);
+      const input = await body(request);
+      if (Object.keys(input).some((column) => !PART_WRITABLE.includes(column))) return denied();
+      if (config.failPartInsert) {
+        return restError(response, 500, "XX000", "fake-supabase: part insert failure");
+      }
+      const part = partRow({ ...input, created_at: new Date().toISOString() }, viewer.id);
+      const refusal = partRefusal(part);
+      if (refusal) return refuse(refusal);
+      if (!ownsPanelLink(part, viewer)) return policy();
+      parts.set(part.id, part);
+      return sendRows(request, response, [projectColumns(part, params)], 201);
+    }
+    case "PATCH": {
+      if (config.partUpdateDelayMs > 0) await delay(config.partUpdateDelayMs);
+      const input = await body(request);
+      if (Object.keys(input).some((column) => !PART_WRITABLE.includes(column))) return denied();
+      if (config.failPartUpdate) {
+        return restError(response, 500, "XX000", "fake-supabase: part update failure");
+      }
+      const rows = eqFilter(own, params);
+      for (const row of rows) {
+        const refusal = partRefusal({ ...row, ...input });
+        if (refusal) return refuse(refusal);
+        if (!ownsPanelLink({ ...row, ...input }, viewer)) return policy();
+      }
+      const updated = rows.map((row) => {
+        const next: Part = { ...row, ...input, updated_at: new Date().toISOString() };
+        parts.set(next.id, next);
+        return next;
+      });
+      return sendRows(
+        request,
+        response,
+        updated.map((row) => projectColumns(row, params)),
+      );
+    }
+    case "DELETE": {
+      if (config.failPartDelete) {
+        return restError(response, 500, "XX000", "fake-supabase: part delete failure");
+      }
+      const rows = eqFilter(own, params);
+      for (const row of rows) parts.delete(row.id);
+      return sendRows(
+        request,
+        response,
+        rows.map((row) => projectColumns(row, params)),
+      );
+    }
+    default:
+      return restError(response, 405, "PGRST000", "method not allowed");
+  }
+}
+
+/** Deleting a wood panel clears the parts linked to it (`on delete set null`). */
+function unlinkPanel(panelId: string) {
+  for (const part of parts.values()) {
+    if (part.wood_panel_id === panelId) parts.set(part.id, { ...part, wood_panel_id: null });
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Storage (step-photos bucket)
 // ---------------------------------------------------------------------------
 
@@ -1023,7 +1253,129 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
   }
 }
 
+const PART_BUCKET = "part-photos";
+const ONE_PIXEL_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const PART_PHOTO_PATH = /^[0-9a-f-]{36}\/[0-9]{1,16}_[a-z0-9]{8}\.(jpg|png|webp)$/;
+
+/** Whether `path` is <part id>/<file> for a part the user owns (the Storage policies). */
+function ownsPartPhotoPath(user: User | undefined, path: string): boolean {
+  if (!user || !PART_PHOTO_PATH.test(path)) return false;
+  return parts.get(path.split("/")[0] ?? "")?.owner_id === user.id;
+}
+
+function signedLink(path: string): string {
+  const token = randomBytes(12).toString("hex");
+  signedTokens.set(token, path);
+  return `/object/sign/${PART_BUCKET}/${path}?token=${token}`;
+}
+
+/** The private part-photos bucket: upload, remove, signed links and signed reads. */
+async function handlePartStorage(
+  request: IncomingMessage,
+  response: ServerResponse,
+  url: URL,
+): Promise<boolean> {
+  const viewer = bearerUser(request);
+  const objectPrefix = `/storage/v1/object/${PART_BUCKET}/`;
+  const signPrefix = `/storage/v1/object/sign/${PART_BUCKET}`;
+
+  if (request.method === "GET" && url.pathname.startsWith(`${signPrefix}/`)) {
+    const path = decodeURIComponent(url.pathname.slice(signPrefix.length + 1));
+    const stored = partObjects.get(path);
+    if (!stored || signedTokens.get(url.searchParams.get("token") ?? "") !== path) {
+      storageError(response, 400, "InvalidJWT", "invalid signature");
+      return true;
+    }
+    response.statusCode = 200;
+    response.setHeader("content-type", stored.contentType);
+    response.end(stored.data);
+    return true;
+  }
+
+  if (request.method === "POST" && url.pathname === signPrefix) {
+    const { paths } = await body(request);
+    const list = Array.isArray(paths) ? paths.map(String) : [];
+    send(
+      response,
+      200,
+      list.map((path) =>
+        partObjects.has(path) && ownsPartPhotoPath(viewer, path)
+          ? { path, signedURL: signedLink(path), error: null }
+          : {
+              path,
+              signedURL: null,
+              error: "Either the object does not exist or you do not have access to it",
+            },
+      ),
+    );
+    return true;
+  }
+
+  if (request.method === "POST" && url.pathname.startsWith(`${signPrefix}/`)) {
+    const path = decodeURIComponent(url.pathname.slice(signPrefix.length + 1));
+    if (!partObjects.has(path) || !ownsPartPhotoPath(viewer, path)) {
+      storageError(response, 400, "not_found", "Object not found");
+    } else {
+      send(response, 200, { signedURL: signedLink(path) });
+    }
+    return true;
+  }
+
+  if (request.method === "POST" && url.pathname.startsWith(objectPrefix)) {
+    const path = decodeURIComponent(url.pathname.slice(objectPrefix.length));
+    const part = filePart(await rawBody(request), request.headers["content-type"] ?? "");
+    if (config.uploadDelayMs > 0) await delay(config.uploadDelayMs);
+    if (config.failUploadsMatching && new RegExp(config.failUploadsMatching).test(part.fileName)) {
+      storageError(response, 500, "internal", "fake-supabase: upload failure");
+    } else if (!(PART_LIMITS.mediaTypes as readonly string[]).includes(part.contentType)) {
+      storageError(
+        response,
+        415,
+        "invalid_mime_type",
+        `mime type ${part.contentType} is not supported`,
+      );
+    } else if (part.data.length > PART_LIMITS.fileSize) {
+      storageError(
+        response,
+        413,
+        "Payload too large",
+        "The object exceeded the maximum allowed size",
+      );
+    } else if (!ownsPartPhotoPath(viewer, path)) {
+      storageError(response, 403, "Unauthorized", "new row violates row-level security policy");
+    } else if (partObjects.has(path)) {
+      storageError(response, 409, "Duplicate", "The resource already exists");
+    } else {
+      partObjects.set(path, {
+        ownerId: viewer?.id ?? "",
+        contentType: part.contentType,
+        data: part.data,
+      });
+      send(response, 200, { Key: `${PART_BUCKET}/${path}`, Id: randomUUID() });
+    }
+    return true;
+  }
+
+  if (request.method === "DELETE" && url.pathname === `/storage/v1/object/${PART_BUCKET}`) {
+    const { prefixes } = await body(request);
+    const removed: { name: string; bucket_id: string }[] = [];
+    if (!config.failStorageRemove) {
+      for (const path of Array.isArray(prefixes) ? (prefixes as string[]) : []) {
+        if (partObjects.has(path) && ownsPartPhotoPath(viewer, path)) {
+          partObjects.delete(path);
+          removed.push({ name: path, bucket_id: PART_BUCKET });
+        }
+      }
+    }
+    send(response, 200, removed);
+    return true;
+  }
+  return false;
+}
+
 async function handleStorage(request: IncomingMessage, response: ServerResponse, url: URL) {
+  if (await handlePartStorage(request, response, url)) return;
   const viewer = bearerUser(request);
   const publicPrefix = `/storage/v1/object/public/${BUCKET}/`;
   const objectPrefix = `/storage/v1/object/${BUCKET}/`;
@@ -1113,6 +1465,7 @@ const server = createServer(async (request, response) => {
       return await handleWoodPanels(request, response, url);
     if (url.pathname === "/rest/v1/guitar_designs")
       return await handleDesigns(request, response, url);
+    if (url.pathname === "/rest/v1/parts") return await handleParts(request, response, url);
     if (url.pathname.startsWith("/storage/v1/")) return await handleStorage(request, response, url);
 
     switch (route) {
@@ -1162,6 +1515,7 @@ const server = createServer(async (request, response) => {
       case "POST /__test/wood_panels/remove": {
         const input = await body(request);
         woodPanels.delete(String(input.id));
+        unlinkPanel(String(input.id));
         return send(response, 204, null);
       }
       case "POST /__test/guitar_designs": {
@@ -1178,6 +1532,30 @@ const server = createServer(async (request, response) => {
         designs.delete(String(input.id));
         return send(response, 204, null);
       }
+      case "POST /__test/parts": {
+        const input = await body(request);
+        const owner = users.get(String(input.ownerEmail).toLowerCase());
+        if (!owner) return send(response, 400, { message: "unknown owner" });
+        const { ownerEmail: _, ...columns } = input;
+        const part = partRow(columns, owner.id);
+        parts.set(part.id, part);
+        return send(response, 201, part);
+      }
+      case "GET /__test/parts":
+        return send(response, 200, [...parts.values()]);
+      case "POST /__test/part_objects": {
+        // A stored photo file: { path, contentType?, base64? } (a 1x1 PNG by default).
+        const input = await body(request);
+        const part = parts.get(String(input.path).split("/")[0] ?? "");
+        partObjects.set(String(input.path), {
+          ownerId: part?.owner_id ?? "",
+          contentType: String(input.contentType ?? "image/png"),
+          data: Buffer.from(String(input.base64 ?? ONE_PIXEL_PNG), "base64"),
+        });
+        return send(response, 204, null);
+      }
+      case "GET /__test/part_objects":
+        return send(response, 200, [...partObjects.keys()]);
       case "GET /__test/guitar_designs":
         return send(response, 200, [...designs.values()]);
       case "GET /__test/wood_panels":

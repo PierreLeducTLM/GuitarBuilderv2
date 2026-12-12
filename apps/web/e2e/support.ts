@@ -75,6 +75,12 @@ export const fakeSupabase = {
     failDesignUpdate?: boolean;
     designUpdateDelayMs?: number;
     failDesignDelete?: boolean;
+    failPartList?: boolean;
+    failPartInsert?: boolean;
+    partInsertDelayMs?: number;
+    failPartUpdate?: boolean;
+    partUpdateDelayMs?: number;
+    failPartDelete?: boolean;
   }) {
     await fetch(`${FAKE_SUPABASE}/__test/config`, { method: "POST", body: JSON.stringify(config) });
   },
@@ -134,6 +140,29 @@ export const fakeSupabase = {
       method: "POST",
       body: JSON.stringify({ id }),
     });
+  },
+  /** Creates a part directly, as if it had been made earlier. */
+  async seedPart(part: SeedPart): Promise<StoredPart> {
+    const response = await fetch(`${FAKE_SUPABASE}/__test/parts`, {
+      method: "POST",
+      body: JSON.stringify(part),
+    });
+    return (await response.json()) as StoredPart;
+  },
+  /** Every stored part, of every user. */
+  async parts(): Promise<StoredPart[]> {
+    return (await (await fetch(`${FAKE_SUPABASE}/__test/parts`)).json()) as StoredPart[];
+  },
+  /** Stores a part photo file (a 1x1 PNG unless given) at <part id>/<name>. */
+  async seedPartObject(path: string) {
+    await fetch(`${FAKE_SUPABASE}/__test/part_objects`, {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    });
+  },
+  /** Every stored part photo file path. */
+  async partObjects(): Promise<string[]> {
+    return (await (await fetch(`${FAKE_SUPABASE}/__test/part_objects`)).json()) as string[];
   },
   /** Every stored photo file path. */
   async objects(): Promise<string[]> {
@@ -225,6 +254,33 @@ export interface StoredDesign extends Record<string, unknown> {
   name: string;
   guitar_type: "classical" | "steel_string";
   body_shape: "classical" | "orchestra" | "dreadnought";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SeedPart extends Record<string, unknown> {
+  ownerEmail: string;
+  name: string;
+  category: string;
+  photos?: string[];
+  created_at?: string;
+  updated_at?: string;
+  id?: string;
+}
+
+export interface StoredPart {
+  id: string;
+  owner_id: string;
+  name: string;
+  category: string;
+  species: string | null;
+  length_mm: number | null;
+  width_mm: number | null;
+  thickness_mm: number | null;
+  pieces: number;
+  wood_panel_id: string | null;
+  notes: string | null;
+  photos: string[];
   created_at: string;
   updated_at: string;
 }

@@ -14,7 +14,7 @@ This repository is a rewrite of [the original app](https://github.com/PierreLedu
 | Path | What it holds |
 |---|---|
 | `openspec/specs/` | The behavior of every capability, in [OpenSpec](https://github.com/Fission-AI/OpenSpec) format. This is the source of truth. |
-| `apps/web/` | The Next.js app (App Router): shell, sign-in, builds, the build sequence, the guitar designer and the wood panel calculator; the assistant and simulator are placeholders |
+| `apps/web/` | The Next.js app (App Router): shell, sign-in, builds, the build sequence, the guitar designer, the parts inventory and the wood panel calculator; the assistant and simulator are placeholders |
 | `packages/ui/` | Oscilloscope design tokens (`src/tokens/themes.ts`), Tailwind theme and components |
 | `packages/db/` | Database types for the Supabase schema |
 | `packages/dsp/` | Signal processing shared by the acoustic features (pure TypeScript) |
@@ -96,7 +96,7 @@ The app has four destinations (`app-shell`). On screens 1024 px wide or more a s
 | Destination | URLs |
 |---|---|
 | Builds | `/builds`; a build's Steps view `/builds/<id>`, Map `/builds/<id>/map`, a part flow `/builds/<id>/map/<group>`, Overview `/builds/<id>/overview` and a step screen `/builds/<id>/steps/<step key>` |
-| Tools | `/tools`, listing Designs (`/designs`, a design `/designs/<id>`), Wood panels (`/wood-properties`) and Simulator (`/simulator`) |
+| Tools | `/tools`, listing Designs (`/designs`, a design `/designs/<id>`), Parts (`/parts`, a part `/parts/<id>`), Wood panels (`/wood-properties`) and Simulator (`/simulator`) |
 | Assistant | `/chat` |
 | You | `/you`: account, language, theme, the admin entries for administrators, and Sign Out |
 
@@ -114,6 +114,28 @@ The reference images for the look are in `docs/design/guitar-3d-look/`. To compa
 
 ```bash
 pnpm --filter @gb/web look
+```
+
+## Parts
+
+"Parts" (`/parts`, under Tools) is the user's inventory of wood and hardware (`parts-inventory`): each part has a name, one of fifteen categories, a species and a linked wood panel for the seven wood categories, optional length, width and thickness in mm, one or two pieces, notes and up to eight photos. Parts are private to their owner, administrators included. They live in `public.parts` (migration `supabase/migrations/20261214120000_parts.sql`), which checks every value rule itself; a unit test (`apps/web/src/lib/parts/catalog.test.ts`) fails when the migration's categories, species and ranges and `apps/web/src/lib/parts/catalog.ts` disagree. Deleting a wood panel clears the parts linked to it.
+
+Part photos live in the **private** Storage bucket `part-photos`, created by the same migration, as `<part id>/<upload time>_<random>.<jpg|png|webp>`:
+- only the part's owner can upload, read, list or delete them; the path policy (`public.is_own_part_photo_path`) checks that the part exists and is theirs;
+- the bucket accepts JPEG, PNG and WebP up to 10 MB, and the part's row holds at most eight names;
+- the app shows them through links signed for one hour (`apps/web/src/lib/parts/queries.ts`), created on the server when a page loads.
+
+A new photo is uploaded first and then recorded on the part; if the record fails, the new files are removed. Deleting a photo takes it off the part, then removes the file. Deleting a part removes its files first, while the path policy can still see the part, then the row. A file can still be left behind when a removal fails; nobody else can see it. To find such files, run this in the SQL editor, then delete the listed paths from the bucket with the Storage API (the dashboard's Storage page, or `supabase.storage.from("part-photos").remove(paths)` with the service role key), since Storage does not allow deleting rows of `storage.objects` directly:
+
+```sql
+select o.name
+from storage.objects o
+where o.bucket_id = 'part-photos'
+  and not exists (
+    select 1 from public.parts p
+    where p.id::text = split_part(o.name, '/', 1)
+      and split_part(o.name, '/', 2) = any (p.photos)
+  );
 ```
 
 ## Wood panels

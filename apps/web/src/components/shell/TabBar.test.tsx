@@ -30,6 +30,12 @@ describe("TabBar", () => {
     expect(tabs().filter((tab) => tab.hasAttribute("aria-current"))).toHaveLength(1);
   });
 
+  it("highlights Tools on a part", () => {
+    renderWithIntl(<TabBar pathname="/parts/7f3c-example" />);
+    expect(screen.getByRole("link", { name: "Tools" }).getAttribute("aria-current")).toBe("page");
+    expect(tabs().filter((tab) => tab.hasAttribute("aria-current"))).toHaveLength(1);
+  });
+
   it("highlights no tab on an admin page", () => {
     renderWithIntl(<TabBar pathname="/admin" />);
     expect(tabs().filter((tab) => tab.hasAttribute("aria-current"))).toHaveLength(0);
