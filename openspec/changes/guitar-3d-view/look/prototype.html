@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar 3D look prototype</title>
+<meta name="claude:search" content="A rotatable 3D model of a steel-string acoustic guitar, generated from exact flat design geometry: spruce top, rosewood back and sides, mahogany neck, ebony fretboard and bridge. Switch between Orchestra and Dreadnought bodies, jump to preset views, and turn on reflection lines to check the smoothness of the sides. A throwaway look prototype for a guitar designer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3F5F7,#0A0D10);--panel:light-dark(#FFFFFF,#12171C);--raised:light-dark(#EEF1F4,#182029);--line:light-dark(#D3DAE0,#26313B);--strong:light-dark(#A5B0BA,#3A4651);--ink:light-dark(#0D1318,#E6EBEF);--dim:light-dark(#4A5663,#A3AEB9);--amber:#FFB23E;--amberInk:light-dark(#8A4F00,#FFB23E);--teal:light-dark(#06705F,#4CD4C0);--stage:light-dark(#dfe4e9,#0e1317)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:14px max(16px,3vw) 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{margin:0;font-size:clamp(22px,2.6vw,32px);line-height:1.05;font-weight:700}
+header p{margin:0;color:var(--dim);font-size:15px}
+main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 300px}
+#stage{position:relative;background:radial-gradient(120% 90% at 50% 40%,var(--raised),var(--stage) 70%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#status{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font:14px "JetBrains Mono",monospace}
+aside{border-left:1px solid var(--line);background:var(--panel);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+legend{font-weight:600;font-size:15px;margin-bottom:8px;padding:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.toggle{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#1a1205;font-weight:600}
+.seg button:focus-visible,.toggle:focus-visible{outline:2px solid var(--amberInk);outline-offset:2px}
+.toggle{display:flex;align-items:center;gap:10px;text-align:left}
+.toggle input{width:18px;height:18px;accent-color:var(--amber)}
+dl{margin:0;display:grid;grid-template-columns:auto auto;gap:6px 12px;font-size:14px}
+dt{color:var(--dim)}dd{margin:0;text-align:right;font:700 14px "JetBrains Mono",monospace;white-space:nowrap}
+.woods{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:14px}
+.woods li{display:flex;align-items:center;gap:10px}
+.sw{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);flex:none}
+.note{font-size:13px;color:var(--dim);margin:0}
+@media(max-width:820px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:62vh auto}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Guitar 3D look prototype</h1>
+  <p>Steel-string, generated from the designer's exact plan geometry. Drag to orbit, scroll or pinch to zoom.</p>
+</header>
+<main>
+  <div id="stage"><canvas id="view" tabindex="0" aria-label="3D model of the guitar"></canvas><div id="status">Loading three.js…</div></div>
+  <aside>
+    <fieldset><legend>Body shape</legend><div class="seg" id="shapes"></div></fieldset>
+    <fieldset><legend>View</legend><div class="seg" id="views"></div></fieldset>
+    <fieldset><legend>Checks</legend>
+      <label class="toggle"><input type="checkbox" id="zebra"> Reflection lines on the body</label>
+      <label class="toggle"><input type="checkbox" id="spin"> Turn slowly</label>
+    </fieldset>
+    <fieldset><legend>Numbers</legend><dl id="nums"></dl></fieldset>
+    <fieldset><legend>Woods</legend><ul class="woods" id="woods"></ul></fieldset>
+    <p class="note">Throwaway prototype for the look of change 2. Outline, frets, nut, saddle, bridge and headstock come from the geometry package; body depths, neck profile, tuners and finish are proposals to approve.</p>
+  </aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const DATA = {"orchestra":{"values":{"bodyLength":492,"upperBoutWidth":286,"waistWidth":238,"lowerBoutWidth":381,"upperBoutPosition":95,"waistPosition":188,"lowerBoutPosition":352,"soundholeDiameter":100,"soundholePosition":146,"scaleLength":645.2,"bodyJoinFret":14,"fretCount":20,"nutWidth":44.5,"fretboardWidth12":57,"compTreble":2,"compBass":4.5,"saddleSpacing":57,"headstockLength":175,"headstockWidth":76,"guitarType":"steel_string","curve":{"shoulder":[0.78,0.62],"upperWaist":[0.55,0.45],"lowerWaist":[0.46,0.6],"tail":[0.64,0.72]}},"outline":[[0,0],[5.51,0.03],[10.889,0.12],[16.136,0.269],[21.255,0.477],[26.245,0.744],[31.108,1.07],[35.846,1.453],[40.46,1.894],[44.952,2.392],[49.322,2.947],[53.572,3.558],[57.703,4.226],[61.718,4.949],[65.616,5.727],[69.4,6.561],[73.07,7.449],[76.629,8.392],[80.077,9.388],[83.416,10.438],[86.647,11.541],[89.772,12.697],[92.792,13.905],[95.708,15.165],[98.521,16.477],[101.234,17.84],[103.846,19.254],[106.361,20.719],[108.778,22.234],[111.1,23.798],[113.328,25.413],[115.462,27.076],[117.505,28.788],[119.458,30.548],[121.321,32.356],[123.098,34.212],[124.788,36.115],[126.393,38.065],[127.914,40.062],[129.354,42.104],[130.713,44.193],[131.992,46.326],[133.193,48.505],[134.318,50.729],[135.367,52.996],[136.342,55.308],[137.244,57.663],[138.075,60.061],[138.836,62.502],[139.528,64.986],[140.153,67.512],[140.712,70.079],[141.207,72.688],[141.638,75.337],[142.008,78.027],[142.316,80.758],[142.566,83.528],[142.758,86.338],[142.893,89.186],[142.974,92.074],[143,95],[142.98,97.515],[142.922,99.948],[142.826,102.3],[142.694,104.576],[142.528,106.776],[142.328,108.904],[142.096,110.962],[141.834,112.952],[141.542,114.879],[141.222,116.743],[140.876,118.548],[140.504,120.296],[140.108,121.99],[139.69,123.632],[139.25,125.225],[138.79,126.772],[138.312,128.274],[137.816,129.735],[137.304,131.158],[136.778,132.544],[136.238,133.897],[135.686,135.219],[135.124,136.512],[134.552,137.78],[133.972,139.024],[133.386,140.248],[132.794,141.454],[132.198,142.644],[131.6,143.821],[131,144.988],[130.4,146.147],[129.802,147.3],[129.206,148.452],[128.614,149.603],[128.028,150.757],[127.448,151.916],[126.876,153.083],[126.314,154.26],[125.762,155.45],[125.222,156.656],[124.696,157.879],[124.184,159.123],[123.688,160.391],[123.21,161.684],[122.75,163.006],[122.31,164.359],[121.892,165.745],[121.496,167.168],[121.124,168.629],[120.778,170.132],[120.458,171.679],[120.166,173.272],[119.904,174.914],[119.672,176.608],[119.472,178.356],[119.306,180.16],[119.174,182.025],[119.078,183.951],[119.02,185.942],[119,188],[119.059,191.702],[119.233,195.267],[119.518,198.701],[119.911,202.008],[120.407,205.195],[121.002,208.267],[121.693,211.229],[122.474,214.086],[123.344,216.845],[124.296,219.509],[125.328,222.085],[126.436,224.579],[127.615,226.994],[128.862,229.337],[130.172,231.614],[131.542,233.829],[132.967,235.987],[134.444,238.095],[135.969,240.158],[137.537,242.181],[139.145,244.169],[140.789,246.128],[142.465,248.062],[144.168,249.979],[145.895,251.882],[147.642,253.778],[149.405,255.671],[151.18,257.567],[152.963,259.472],[154.75,261.39],[156.537,263.327],[158.32,265.289],[160.095,267.281],[161.858,269.308],[163.605,271.376],[165.332,273.49],[167.035,275.655],[168.711,277.877],[170.355,280.161],[171.963,282.513],[173.531,284.937],[175.056,287.44],[176.533,290.026],[177.958,292.701],[179.328,295.471],[180.638,298.341],[181.885,301.315],[183.064,304.401],[184.172,307.602],[185.204,310.924],[186.156,314.373],[187.026,317.954],[187.807,321.672],[188.498,325.534],[189.093,329.543],[189.589,333.706],[189.982,338.028],[190.267,342.514],[190.441,347.169],[190.5,352],[190.455,356.447],[190.321,360.829],[190.096,365.145],[189.78,369.394],[189.371,373.577],[188.869,377.693],[188.274,381.742],[187.583,385.723],[186.797,389.636],[185.914,393.481],[184.934,397.258],[183.855,400.966],[182.678,404.605],[181.401,408.175],[180.023,411.675],[178.543,415.105],[176.961,418.465],[175.275,421.754],[173.486,424.972],[171.591,428.119],[169.591,431.194],[167.484,434.197],[165.269,437.128],[162.946,439.987],[160.514,442.773],[157.972,445.486],[155.318,448.125],[152.554,450.691],[149.676,453.183],[146.685,455.6],[143.58,457.943],[140.359,460.21],[137.023,462.403],[133.57,464.519],[129.999,466.56],[126.309,468.525],[122.5,470.413],[118.571,472.224],[114.521,473.958],[110.349,475.615],[106.054,477.194],[101.636,478.694],[97.093,480.117],[92.424,481.46],[87.63,482.725],[82.709,483.91],[77.659,485.016],[72.481,486.042],[67.174,486.987],[61.736,487.852],[56.167,488.636],[50.466,489.339],[44.632,489.96],[38.664,490.499],[32.561,490.956],[26.323,491.331],[19.949,491.623],[13.438,491.832],[6.788,491.958],[0,492]],"nutY":-357.796,"scaleLine":287.404,"fretboard":{"corners":[[-22.25,-357.796],[22.25,-357.796],[30.968,92.179],[-30.968,92.179]],"endY":92.179},"frets":[{"n":1,"y":-321.584,"half":22.952},{"n":2,"y":-287.404,"half":23.614},{"n":3,"y":-255.142,"half":24.239},{"n":4,"y":-224.692,"half":24.829},{"n":5,"y":-195.95,"half":25.386},{"n":6,"y":-168.821,"half":25.911},{"n":7,"y":-143.215,"half":26.407},{"n":8,"y":-119.047,"half":26.875},{"n":9,"y":-96.234,"half":27.317},{"n":10,"y":-74.702,"half":27.735},{"n":11,"y":-54.379,"half":28.128},{"n":12,"y":-35.196,"half":28.5},{"n":13,"y":-17.09,"half":28.851},{"n":14,"y":0,"half":29.182},{"n":15,"y":16.131,"half":29.494},{"n":16,"y":31.356,"half":29.789},{"n":17,"y":45.727,"half":30.068},{"n":18,"y":59.291,"half":30.331},{"n":19,"y":72.094,"half":30.579},{"n":20,"y":84.179,"half":30.813}],"bridge":{"x":-76,"y":277.40392647207346,"width":152,"height":35},"saddle":{"from":[-28.5,291.90392647207346],"to":[28.5,289.40392647207346]},"headstock":[[-22.25,-357.796],[-38,-382.796],[-38,-532.796],[38,-532.796],[38,-382.796],[22.25,-357.796]]},"dreadnought":{"values":{"bodyLength":508,"upperBoutWidth":292,"waistWidth":273,"lowerBoutWidth":397,"upperBoutPosition":90,"waistPosition":195,"lowerBoutPosition":365,"soundholeDiameter":102,"soundholePosition":150,"scaleLength":645.2,"bodyJoinFret":14,"fretCount":20,"nutWidth":44.5,"fretboardWidth12":57,"compTreble":2,"compBass":4.5,"saddleSpacing":57,"headstockLength":175,"headstockWidth":76,"guitarType":"steel_string","curve":{"shoulder":[0.9,0.68],"upperWaist":[0.55,0.45],"lowerWaist":[0.46,0.6],"tail":[0.66,0.76]}},"outline":[[0,0],[6.473,0.024],[12.754,0.096],[18.847,0.216],[24.753,0.385],[30.476,0.602],[36.018,0.868],[41.383,1.182],[46.573,1.545],[51.591,1.956],[56.44,2.417],[61.122,2.926],[65.642,3.485],[70,4.093],[74.201,4.75],[78.247,5.456],[82.141,6.212],[85.885,7.018],[89.483,7.873],[92.938,8.778],[96.252,9.733],[99.428,10.738],[102.469,11.793],[105.377,12.899],[108.157,14.054],[110.81,15.26],[113.339,16.517],[115.747,17.824],[118.037,19.182],[120.212,20.59],[122.275,22.05],[124.228,23.561],[126.075,25.122],[127.818,26.735],[129.459,28.399],[131.003,30.115],[132.451,31.882],[133.807,33.7],[135.073,35.571],[136.253,37.493],[137.348,39.467],[138.363,41.493],[139.299,43.571],[140.159,45.701],[140.947,47.884],[141.666,50.119],[142.317,52.406],[142.904,54.746],[143.43,57.139],[143.898,59.585],[144.31,62.083],[144.67,64.635],[144.979,67.239],[145.242,69.897],[145.46,72.608],[145.637,75.373],[145.775,78.191],[145.878,81.063],[145.948,83.988],[145.987,86.967],[146,90],[145.992,92.84],[145.969,95.586],[145.931,98.242],[145.879,100.811],[145.813,103.295],[145.734,105.698],[145.642,108.021],[145.538,110.269],[145.423,112.444],[145.296,114.549],[145.159,116.586],[145.012,118.56],[144.855,120.472],[144.69,122.326],[144.516,124.125],[144.334,125.871],[144.144,127.568],[143.948,129.217],[143.745,130.824],[143.537,132.389],[143.323,133.916],[143.105,135.409],[142.882,136.869],[142.656,138.3],[142.427,139.705],[142.194,141.086],[141.96,142.448],[141.724,143.791],[141.487,145.12],[141.25,146.438],[141.013,147.746],[140.776,149.049],[140.54,150.349],[140.306,151.649],[140.073,152.951],[139.844,154.26],[139.618,155.577],[139.395,156.906],[139.177,158.25],[138.963,159.611],[138.755,160.993],[138.552,162.397],[138.356,163.829],[138.166,165.289],[137.984,166.781],[137.81,168.309],[137.645,169.874],[137.488,171.48],[137.341,173.13],[137.204,174.826],[137.077,176.573],[136.962,178.371],[136.858,180.225],[136.766,182.138],[136.687,184.111],[136.621,186.149],[136.569,188.254],[136.531,190.429],[136.508,192.676],[136.5,195],[136.551,198.837],[136.702,202.533],[136.949,206.092],[137.29,209.521],[137.72,212.824],[138.236,216.009],[138.835,219.079],[139.513,222.041],[140.266,224.9],[141.093,227.662],[141.988,230.332],[142.948,232.917],[143.97,235.421],[145.051,237.85],[146.188,240.209],[147.375,242.505],[148.611,244.743],[149.892,246.928],[151.214,249.066],[152.574,251.163],[153.968,253.224],[155.394,255.254],[156.847,257.26],[158.324,259.246],[159.822,261.219],[161.337,263.184],[162.866,265.147],[164.405,267.112],[165.951,269.086],[167.5,271.075],[169.049,273.083],[170.595,275.117],[172.135,277.182],[173.663,279.283],[175.178,281.427],[176.676,283.618],[178.153,285.862],[179.606,288.165],[181.032,290.533],[182.426,292.97],[183.786,295.484],[185.108,298.078],[186.389,300.759],[187.625,303.532],[188.813,306.403],[189.949,309.378],[191.03,312.461],[192.052,315.659],[193.012,318.977],[193.907,322.421],[194.734,325.996],[195.487,329.709],[196.165,333.563],[196.764,337.565],[197.28,341.721],[197.71,346.037],[198.051,350.516],[198.298,355.167],[198.449,359.993],[198.5,365],[198.46,369.681],[198.339,374.285],[198.136,378.813],[197.848,383.265],[197.475,387.64],[197.015,391.938],[196.466,396.16],[195.827,400.305],[195.097,404.373],[194.273,408.363],[193.354,412.277],[192.339,416.114],[191.225,419.873],[190.013,423.556],[188.699,427.16],[187.283,430.688],[185.763,434.137],[184.137,437.51],[182.403,440.804],[180.561,444.021],[178.609,447.16],[176.545,450.22],[174.368,453.203],[172.076,456.108],[169.667,458.935],[167.14,461.683],[164.494,464.353],[161.727,466.945],[158.837,469.458],[155.823,471.893],[152.683,474.248],[149.416,476.526],[146.02,478.724],[142.493,480.843],[138.835,482.884],[135.044,484.845],[131.117,486.728],[127.054,488.531],[122.853,490.255],[118.512,491.899],[114.03,493.464],[109.405,494.95],[104.636,496.356],[99.722,497.682],[94.66,498.928],[89.449,500.095],[84.088,501.182],[78.574,502.188],[72.907,503.115],[67.086,503.962],[61.107,504.728],[54.971,505.414],[48.674,506.019],[42.217,506.544],[35.597,506.989],[28.812,507.353],[21.862,507.636],[14.744,507.838],[7.457,507.959],[0,508]],"nutY":-357.796,"scaleLine":287.404,"fretboard":{"corners":[[-22.25,-357.796],[22.25,-357.796],[30.968,92.179],[-30.968,92.179]],"endY":92.179},"frets":[{"n":1,"y":-321.584,"half":22.952},{"n":2,"y":-287.404,"half":23.614},{"n":3,"y":-255.142,"half":24.239},{"n":4,"y":-224.692,"half":24.829},{"n":5,"y":-195.95,"half":25.386},{"n":6,"y":-168.821,"half":25.911},{"n":7,"y":-143.215,"half":26.407},{"n":8,"y":-119.047,"half":26.875},{"n":9,"y":-96.234,"half":27.317},{"n":10,"y":-74.702,"half":27.735},{"n":11,"y":-54.379,"half":28.128},{"n":12,"y":-35.196,"half":28.5},{"n":13,"y":-17.09,"half":28.851},{"n":14,"y":0,"half":29.182},{"n":15,"y":16.131,"half":29.494},{"n":16,"y":31.356,"half":29.789},{"n":17,"y":45.727,"half":30.068},{"n":18,"y":59.291,"half":30.331},{"n":19,"y":72.094,"half":30.579},{"n":20,"y":84.179,"half":30.813}],"bridge":{"x":-76,"y":277.40392647207346,"width":152,"height":35},"saddle":{"from":[-28.5,291.90392647207346],"to":[28.5,289.40392647207346]},"headstock":[[-22.25,-357.796],[-38,-382.796],[-38,-532.796],[38,-532.796],[38,-382.796],[22.25,-357.796]]}};
+// Proposed body depths (mm) at the neck end and the tail.
+const DEPTH = { orchestra: [92, 105], dreadnought: [100, 124] };
+const SHAPES = [["orchestra", "Orchestra"], ["dreadnought", "Dreadnought"]];
+const VIEWS = [["front", "Front"], ["three", "Three-quarter"], ["side", "Side"], ["back", "Back"], ["head", "Headstock"], ["bridge", "Bridge"]];
+const WOODS = [["Top", "Sitka spruce", "#e2c48e"], ["Back and sides", "East Indian rosewood", "#5a2a18"], ["Neck", "Mahogany", "#8a4526"], ["Fretboard, bridge, pins", "Ebony", "#1b1513"], ["Binding", "Ivoroid", "#efe3c8"]];
+const status = document.getElementById("status");
+const canvas = document.getElementById("view");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+if (!window.THREE) { status.textContent = "three.js could not load."; }
+else {
+const T = THREE;
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(28, 1, 100, 20000);
+const controls = new T.OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 150; controls.maxDistance = 6000;
+const pmrem = new T.PMREMGenerator(renderer);
+// A dim photo studio: a dark graded dome and three softboxes (key upper left front, strip on the right, a top light).
+function studio() {
+  const env = new T.Scene();
+  const dome = new T.SphereGeometry(50, 48, 24); const col = [];
+  const pa = dome.attributes.position; for (let i = 0; i < pa.count; i++) { const k = (pa.getY(i) / 50 + 1) / 2; const c = new T.Color(0x07080a).lerp(new T.Color(0x3a3f47), Math.pow(k, 1.6)); col.push(c.r, c.g, c.b); }
+  dome.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  env.add(new T.Mesh(dome, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+  const box = (w, h, pos, power) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(power, power, power * 0.96), side: T.DoubleSide })); m.position.set(...pos); m.lookAt(0, 0, 0); env.add(m); };
+  box(26, 18, [-24, 22, 30], 5);
+  box(6, 40, [42, 4, -14], 3.2);
+  box(30, 8, [0, 45, 6], 2.2);
+  return env;
+}
+const roomEnv = pmrem.fromScene(studio(), 0.02).texture;
+scene.environment = roomEnv;
+
+// Lights: a key from the upper left front that casts the string shadows, and a soft fill.
+// A spot at a finite distance, so that a flat gloss surface shows a highlight rather than turning white all over at the mirror angle.
+const key = new T.SpotLight(0xfff3e0, 1.25, 0, 0.42, 1, 0);
+key.position.set(-1500, 1900, 2600); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { near: 1500, far: 5500 });
+key.shadow.bias = -0.0004; key.shadow.radius = 4;
+scene.add(key);
+scene.add(new T.HemisphereLight(0xdfe8ff, 0x2a1d14, 0.5));
+const rim = new T.DirectionalLight(0xcfe0ff, 0.6); rim.position.set(900, 200, -900); scene.add(rim);
+
+// ---------- Procedural textures ----------
+const rand = (() => { let a = 7; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8;
+  if (repeat) { t.wrapS = t.wrapT = T.RepeatWrapping; }
+  return t;
+}
+// Grain running along the canvas height; mirrored for a bookmatched pair.
+function grain(ctx, w, h, base, lines, bookmatch, wave) {
+  const half = bookmatch ? w / 2 : w;
+  const g = ctx.createLinearGradient(0, 0, half, 0);
+  g.addColorStop(0, base[0]); g.addColorStop(1, base[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, half, h);
+  for (const [color, count, minW, maxW, alpha] of lines) {
+    for (let i = 0; i < count; i++) {
+      const x0 = rand() * half, lw = minW + rand() * (maxW - minW), amp = wave * (0.4 + rand()), f = 1 + rand() * 3, ph = rand() * 6;
+      ctx.strokeStyle = color; ctx.globalAlpha = alpha * (0.4 + rand() * 0.6); ctx.lineWidth = lw;
+      ctx.beginPath();
+      for (let y = 0; y <= h; y += 16) { const x = x0 + amp * Math.sin((y / h) * Math.PI * f + ph); y ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (bookmatch) { ctx.save(); ctx.translate(w, 0); ctx.scale(-1, 1); ctx.drawImage(ctx.canvas, 0, 0, half, h, 0, 0, half, h); ctx.restore(); }
+}
+const spruceTex = canvasTex(1024, 2048, (c, w, h) => {
+  const half = w / 2;
+  const g = c.createLinearGradient(0, 0, half, 0); g.addColorStop(0, "#d2a96a"); g.addColorStop(1, "#e0c08a");
+  c.fillStyle = g; c.fillRect(0, 0, half, h);
+  // Straight, tight annual rings, closer towards the centre joint.
+  let x = 0; while (x < half) { const s = 3 + (x / half) * 6 * (0.6 + rand() * 0.8); c.fillStyle = `rgba(150,96,40,${0.18 + rand() * 0.22})`; c.fillRect(x, 0, 1 + rand() * 1.6, h); x += s; }
+  // Faint silk (medullary rays) across the grain.
+  for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(255,240,210,${0.05 + rand() * 0.08})`; c.fillRect(rand() * half, rand() * h, 6 + rand() * 30, 2 + rand() * 3); }
+  c.save(); c.translate(w, 0); c.scale(-1, 1); c.drawImage(c.canvas, 0, 0, half, h, 0, 0, half, h); c.restore();
+});
+function rosewood(w, h, bookmatch, strip) {
+  return canvasTex(w, h, (c) => {
+    grain(c, w, h, ["#4b2014", "#5e2a19"], [["#1c0905", 260, 1, 5, 0.55], ["#8a4426", 120, 1, 4, 0.35], ["#2a0f08", 60, 6, 18, 0.25]], bookmatch, 22);
+    if (strip) { const s = 10; for (let y = 0; y < h; y += 8) for (let i = 0; i < 3; i++) { c.fillStyle = (Math.floor(y / 8) + i) % 2 ? "#efe3c8" : "#151010"; c.fillRect(w / 2 - s / 2 + i * (s / 3), y, s / 3, 8); } }
+  });
+}
+const backTex = rosewood(1024, 2048, true, true);
+const sideTex = canvasTex(2048, 256, (c, w, h) => {
+  c.fillStyle = "#53241a"; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) { const y0 = rand() * h, amp = 6 + rand() * 12, f = 1 + rand() * 4, ph = rand() * 6; c.strokeStyle = rand() < 0.7 ? "#1c0905" : "#8a4426"; c.globalAlpha = 0.25 + rand() * 0.35; c.lineWidth = 1 + rand() * 3; c.beginPath(); for (let x = 0; x <= w; x += 16) { const y = y0 + amp * Math.sin((x / w) * Math.PI * f + ph); x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
+  c.globalAlpha = 1;
+});
+const mahoganyTex = canvasTex(512, 2048, (c, w, h) => {
+  grain(c, w, h, ["#7a3a1e", "#8d4727"], [["#4a1e0c", 160, 1, 3, 0.45], ["#a85a32", 40, 8, 26, 0.22]], false, 6);
+});
+const ebonyTex = canvasTex(512, 2048, (c, w, h) => {
+  grain(c, w, h, ["#17120f", "#1d1612"], [["#2c231d", 120, 1, 3, 0.5], ["#0a0807", 60, 2, 6, 0.6]], false, 4);
+}, true);
+const tortoiseTex = canvasTex(512, 512, (c, w, h) => {
+  c.fillStyle = "#2a130a"; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 160; i++) { const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, "rgba(176,84,24,0.55)"); g.addColorStop(1, "rgba(176,84,24,0)"); c.save(); c.translate(rand() * w, rand() * h); c.scale(20 + rand() * 60, 8 + rand() * 20); c.rotate(rand()); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore(); }
+}, true);
+
+// ---------- Materials ----------
+const gloss = { clearcoat: 1, clearcoatRoughness: 0.06, roughness: 0.55 };
+const M = {
+  top: new T.MeshPhysicalMaterial({ map: spruceTex, ...gloss }),
+  back: new T.MeshPhysicalMaterial({ map: backTex, ...gloss, side: T.DoubleSide }),
+  sides: new T.MeshPhysicalMaterial({ map: sideTex, ...gloss }),
+  neck: new T.MeshPhysicalMaterial({ map: mahoganyTex, clearcoat: 0.5, clearcoatRoughness: 0.25, roughness: 0.55 }),
+  ebony: new T.MeshPhysicalMaterial({ map: ebonyTex, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.2 }),
+  face: new T.MeshPhysicalMaterial({ map: rosewood(512, 1024, false, false), ...gloss, clearcoatRoughness: 0.15 }),
+  binding: new T.MeshPhysicalMaterial({ color: 0xefe3c8, ...gloss, roughness: 0.3 }),
+  purfling: new T.MeshPhysicalMaterial({ color: 0x141010, roughness: 0.4, clearcoat: 1 }),
+  bone: new T.MeshPhysicalMaterial({ color: 0xf2ead8, roughness: 0.45, clearcoat: 0.4 }),
+  nickel: new T.MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.18 }),
+  chrome: new T.MeshStandardMaterial({ color: 0xf0f2f5, metalness: 1, roughness: 0.08 }),
+  bronze: new T.MeshStandardMaterial({ color: 0xc99a5b, metalness: 1, roughness: 0.3 }),
+  steel: new T.MeshStandardMaterial({ color: 0xe6e8ea, metalness: 1, roughness: 0.2 }),
+  abalone: new T.MeshPhysicalMaterial({ color: 0x5fa6a0, roughness: 0.2, metalness: 0.3, iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [200, 900], clearcoat: 1 }),
+  pearl: new T.MeshPhysicalMaterial({ color: 0xf4f1ea, roughness: 0.25, iridescence: 0.6, clearcoat: 1 }),
+  tortoise: new T.MeshPhysicalMaterial({ map: tortoiseTex, roughness: 0.25, clearcoat: 1, transparent: true, opacity: 0.94 }),
+  interior: new T.MeshStandardMaterial({ color: 0x160d07, roughness: 0.95, side: T.DoubleSide, envMapIntensity: 0.12 }),
+  endgrain: new T.MeshStandardMaterial({ color: 0xc9a46c, roughness: 0.8 }),
+};
+const zebraEnv = pmrem.fromEquirectangular(canvasTex(2048, 1024, (c, w, h) => { for (let i = 0; i < 24; i++) { c.fillStyle = i % 2 ? "#0b0b0b" : "#f4f4f4"; c.fillRect(0, (i * h) / 24, w, h / 24 + 1); } })).texture;
+const zebraMat = new T.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.03, envMap: zebraEnv, side: T.DoubleSide });
+
+// ---------- Helpers ----------
+const V = (x, y, z) => new T.Vector3(x, -y, z); // plan (x, y down) and height z to world
+function mesh(geometry, material, shadow = true) { const m = new T.Mesh(geometry, material); m.castShadow = shadow; m.receiveShadow = true; return m; }
+function bufferMesh(positions, uvs, index, material) {
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+  g.setIndex(index); g.computeVertexNormals();
+  return mesh(g, material);
+}
+function rod(a, b, radius, material, segments = 10) {
+  const dir = new T.Vector3().subVectors(b, a); const len = dir.length();
+  const m = mesh(new T.CylinderGeometry(radius, radius, len, segments, 1), material);
+  m.position.copy(a).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize());
+  return m;
+}
+// Grid of rows (each an array of [x, y, z]) to an indexed surface; u across, v along.
+function gridMesh(rows, material, uv) {
+  const pos = [], uvs = [], idx = []; const n = rows[0].length;
+  rows.forEach((row, i) => row.forEach((p, j) => { pos.push(p[0], -p[1], p[2]); uvs.push(...uv(p, i, j)); }));
+  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + 1, c = a + n, d = c + 1; idx.push(a, c, b, b, c, d); }
+  return bufferMesh(pos, uvs, idx, material);
+}
+
+let guitar = null, bodyMeshes = [];
+function build(shapeId) {
+  const D = DATA[shapeId], v = D.values;
+  const L = v.bodyLength, [d0, d1] = DEPTH[shapeId];
+  const depth = (y) => d0 + (d1 - d0) * Math.max(0, Math.min(1, y / L));
+  const side = D.outline; // one side, neck end to tail
+  const maxHW = Math.max(...side.map((p) => p[0]));
+  const g = new T.Group(); bodyMeshes = [];
+  // Closed loop: right side down, left side back up.
+  const loop = [...side, ...side.slice(1, -1).reverse().map(([x, y]) => [-x, y])];
+  const per = [0]; for (let i = 1; i <= loop.length; i++) { const a = loop[i - 1], b = loop[i % loop.length]; per.push(per[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const total = per[loop.length];
+  // Sides: three stacked bands (binding, rosewood, binding) closed around the loop.
+  const B = 2.2;
+  function band(z0f, z1f, material) {
+    const pos = [], uvs = [], idx = []; const n = loop.length;
+    loop.forEach(([x, y], i) => { const dz = depth(y); const zA = z0f(dz), zB = z1f(dz); pos.push(x, -y, zA, x, -y, zB); uvs.push(per[i] / total, zA / -dz, per[i] / total, zB / -dz); });
+    for (let i = 0; i < n; i++) { const a = 2 * i, b = 2 * ((i + 1) % n); idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    const m = bufferMesh(pos, uvs, idx, material); g.add(m); return m;
+  }
+  bodyMeshes.push(band(() => -B, (dz) => -dz + B, M.sides));
+  bodyMeshes.push(band(() => 0, () => -B, M.binding));
+  bodyMeshes.push(band((dz) => -dz + B, (dz) => -dz, M.binding));
+  // Back: a grid over the outline rows, domed 4 mm at its centre.
+  const backRows = side.map(([hw, y]) => Array.from({ length: 33 }, (_, j) => { const u = -1 + (2 * j) / 32; const x = u * hw; return [x, y, -depth(y) - 4 * (1 - u * u) * Math.sin(Math.PI * y / L)]; }));
+  const back = gridMesh(backRows, M.back, (p) => [p[0] / (2 * maxHW) + 0.5, p[1] / L]);
+  g.add(back); bodyMeshes.push(back);
+  // Top: flat, with the soundhole cut out.
+  const shY = v.soundholePosition, shR = v.soundholeDiameter / 2;
+  const topShape = new T.Shape(loop.map(([x, y]) => new T.Vector2(x, -y)));
+  const hole = new T.Path(); hole.absarc(0, -shY, shR, 0, Math.PI * 2, true); topShape.holes.push(hole);
+  const topGeo = new T.ShapeGeometry(topShape, 48);
+  const tp = topGeo.attributes.position, tuv = topGeo.attributes.uv;
+  for (let i = 0; i < tp.count; i++) tuv.setXY(i, tp.getX(i) / (2 * maxHW) + 0.5, -tp.getY(i) / L);
+  const top = mesh(topGeo, M.top); g.add(top); bodyMeshes.push(top);
+  // Binding and purfling on the top, inset from the edge.
+  const inset = (dist) => loop.map(([x, y], i) => { const a = loop[(i - 1 + loop.length) % loop.length], b = loop[(i + 1) % loop.length]; let nx = b[1] - a[1], ny = -(b[0] - a[0]); const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; return [x - nx * dist, y - ny * dist]; });
+  function ring(outer, inner, z, material) {
+    const pos = [], idx = []; const n = loop.length;
+    for (let i = 0; i < n; i++) pos.push(outer[i][0], -outer[i][1], z, inner[i][0], -inner[i][1], z);
+    for (let i = 0; i < n; i++) { const a = 2 * i, b = 2 * ((i + 1) % n); idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    g.add(bufferMesh(pos, new Array(pos.length / 3 * 2).fill(0), idx, material));
+  }
+  ring(loop, inset(2.4), 0.05, M.binding); ring(inset(2.4), inset(3.4), 0.05, M.purfling);
+  // Rosette: purfling rings around an abalone ring, and the top's end grain inside the hole.
+  [[shR + 6, shR + 7, M.purfling], [shR + 7, shR + 8, M.binding], [shR + 8, shR + 13, M.abalone], [shR + 13, shR + 14, M.binding], [shR + 14, shR + 15, M.purfling], [shR + 19, shR + 20, M.purfling]].forEach(([r0, r1, mat]) => { const m = mesh(new T.RingGeometry(r0, r1, 96), mat, false); m.position.set(0, -shY, 0.08); g.add(m); });
+  const edge = mesh(new T.CylinderGeometry(shR, shR, 3, 96, 1, true), M.endgrain, false); edge.rotation.x = Math.PI / 2; edge.position.set(0, -shY, -1.5); g.add(edge);
+  const inside = mesh(new T.CircleGeometry(shR + 60, 64), M.interior, false); inside.position.set(0, -shY, -depth(shY) + 6); g.add(inside);
+  // Pickguard on the treble side, following the rosette.
+  const pg = new T.Shape(); const R = shR + 17, cy = -shY;
+  pg.absarc(0, cy, R, -0.15, -1.25, true);
+  const end = [R * Math.cos(-1.25), cy + R * Math.sin(-1.25)];
+  pg.quadraticCurveTo(end[0] + 40, end[1] - 60, R + 52, cy - R * 0.55);
+  pg.quadraticCurveTo(R + 62, cy - 10, R * Math.cos(-0.15), cy + R * Math.sin(-0.15));
+  const pgm = mesh(new T.ShapeGeometry(pg, 32), M.tortoise, false); pgm.position.z = 0.1; g.add(pgm);
+  const pgUV = pgm.geometry.attributes.uv; for (let i = 0; i < pgUV.count; i++) pgUV.setXY(i, pgUV.getX(i) / 120, pgUV.getY(i) / 120);
+
+  // Fretboard (ebony, 6 mm) with nickel frets and pearl dots.
+  const FB = 6; const fc = D.fretboard.corners;
+  const fbShape = new T.Shape(fc.map(([x, y]) => new T.Vector2(x, -y)));
+  const fbGeo = new T.ExtrudeGeometry(fbShape, { depth: FB, bevelEnabled: true, bevelThickness: 0.6, bevelSize: 0.6, bevelSegments: 2 });
+  fbGeo.translate(0, 0, -0.6);
+  const fuv = fbGeo.attributes.uv; for (let i = 0; i < fuv.count; i++) fuv.setXY(i, fuv.getX(i) / 70, fuv.getY(i) / 460);
+  const fb = mesh(fbGeo, M.ebony); g.add(fb);
+  const nutY = D.nutY;
+  D.frets.forEach((f) => { g.add(rod(V(-f.half, f.y, FB + 0.2), V(f.half, f.y, FB + 0.2), 1.1, M.nickel, 8)); });
+  const fretY = (n) => (n === 0 ? nutY : D.frets[n - 1].y);
+  const dot = (x, y) => { const m = mesh(new T.CircleGeometry(3, 32), M.pearl, false); m.position.set(x, -y, FB + 0.62); g.add(m); };
+  [3, 5, 7, 9, 15, 17].forEach((n) => { if (n <= v.fretCount) dot(0, (fretY(n - 1) + fretY(n)) / 2); });
+  dot(-9, (fretY(11) + fretY(12)) / 2); dot(9, (fretY(11) + fretY(12)) / 2);
+  // Nut (bone).
+  const nut = mesh(new T.BoxGeometry(v.nutWidth, 5, 9.5), M.bone); nut.position.set(0, -(nutY - 2.5), 4.75); g.add(nut);
+
+  // Neck (mahogany): a U section from the nut to the body, growing into the heel.
+  const hwAt = (y) => { const t = (y - fc[0][1]) / (fc[3][1] - fc[0][1]); return (fc[0][0] * -1) * (1 - t) + (fc[3][0] * -1) * t; };
+  const rows = []; const STEPS = 60, K = 24;
+  for (let i = 0; i <= STEPS; i++) {
+    const y = (nutY - 10) + ((0 - (nutY - 10)) * i) / STEPS;
+    const t = Math.max(0, (y - nutY) / -nutY);
+    let dz = 20.5 + 2.8 * t; let hw = hwAt(Math.max(y, nutY)) - 0.2;
+    const heel = Math.max(0, Math.min(1, (y + 80) / 80));
+    const s = heel * heel * (3 - 2 * heel);
+    dz += (depth(0) - 2 - dz) * s;
+    rows.push(Array.from({ length: K + 1 }, (_, k) => { const th = (Math.PI * k) / K; const w = hw * (1 - 0.18 * s * Math.sin(th)); return [w * Math.cos(th), y, -dz * Math.pow(Math.sin(th), 0.85)]; }));
+  }
+  g.add(gridMesh(rows, M.neck, (p, i, k) => [k / K, i / STEPS]));
+  // Heel cap at the back.
+  const capY = 0; const hcap = mesh(new T.CircleGeometry(1, 32, Math.PI, Math.PI), M.binding, false);
+
+  // Headstock: the plan paddle, tilted back 14 degrees from the nut, rosewood face veneer.
+  const head = new T.Group(); head.position.set(0, -nutY, 0); head.rotation.x = -THREE.MathUtils.degToRad(14);
+  const hp = D.headstock.map(([x, y]) => new T.Vector2(x, nutY - y));
+  const hShape = new T.Shape(hp);
+  const hGeo = new T.ExtrudeGeometry(hShape, { depth: 14, bevelEnabled: true, bevelThickness: 1.2, bevelSize: 1.2, bevelSegments: 3 });
+  hGeo.translate(0, 0, -14);
+  const huv = hGeo.attributes.uv; for (let i = 0; i < huv.count; i++) huv.setXY(i, huv.getX(i) / 90, huv.getY(i) / 200);
+  head.add(mesh(hGeo, M.neck));
+  const faceGeo = new T.ShapeGeometry(hShape, 8); const fuv2 = faceGeo.attributes.uv; for (let i = 0; i < fuv2.count; i++) fuv2.setXY(i, fuv2.getX(i) / 90 + 0.5, fuv2.getY(i) / 200);
+  const face = mesh(faceGeo, M.face); face.position.z = 1.25; head.add(face);
+  const headW = v.headstockWidth / 2;
+  const posts = [];
+  [55, 92, 129].forEach((s) => [-1, 1].forEach((side) => {
+    const x = side * (headW - 13);
+    const bush = mesh(new T.CylinderGeometry(4.6, 5, 2.5, 24), M.chrome); bush.rotation.x = Math.PI / 2; bush.position.set(x, s, 2.5); head.add(bush);
+    const post = mesh(new T.CylinderGeometry(3, 3, 13, 20), M.chrome); post.rotation.x = Math.PI / 2; post.position.set(x, s, 9); head.add(post);
+    const housing = mesh(new T.BoxGeometry(14, 13, 11), M.chrome); housing.position.set(x + side * 3, s, -20.5); head.add(housing);
+    const shaft = mesh(new T.CylinderGeometry(1.6, 1.6, 16, 12), M.chrome); shaft.rotation.z = Math.PI / 2; shaft.position.set(x + side * 16, s, -20.5); head.add(shaft);
+    const button = mesh(new T.SphereGeometry(10, 24, 16), M.chrome); button.scale.set(0.35, 1, 0.8); button.position.set(x + side * 26, s, -20.5); head.add(button);
+    posts.push({ side, s, x, z: 14 });
+  }));
+  g.add(head);
+
+  // Bridge (ebony belly bridge), bone saddle on the compensated line, six pins.
+  const br = D.bridge; const BH = 9;
+  const bShape = new T.Shape(); const bx = br.x, by = -br.y, bw = br.width, bh = br.height, rr = 8;
+  bShape.moveTo(bx + rr, by); bShape.lineTo(bx + bw - rr, by); bShape.quadraticCurveTo(bx + bw, by, bx + bw, by - rr); bShape.lineTo(bx + bw, by - bh + rr); bShape.quadraticCurveTo(bx + bw, by - bh, bx + bw - rr, by - bh);
+  bShape.lineTo(bx + rr, by - bh); bShape.quadraticCurveTo(bx, by - bh, bx, by - bh + rr); bShape.lineTo(bx, by - rr); bShape.quadraticCurveTo(bx, by, bx + rr, by);
+  const bGeo = new T.ExtrudeGeometry(bShape, { depth: BH - 1.5, bevelEnabled: true, bevelThickness: 1.5, bevelSize: 2.5, bevelSegments: 4, curveSegments: 12 });
+  const bp = bGeo.attributes.position;
+  for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), z = bp.getZ(i); if (z > 0.5) { const wing = Math.max(0, (Math.abs(x) - 38) / 38); bp.setZ(i, z * (1 - 0.45 * Math.min(1, wing))); } }
+  bGeo.computeVertexNormals();
+  const buv = bGeo.attributes.uv; for (let i = 0; i < buv.count; i++) buv.setXY(i, buv.getX(i) / 160, buv.getY(i) / 60);
+  g.add(mesh(bGeo, M.ebony));
+  const sa = D.saddle; const sMid = [(sa.from[0] + sa.to[0]) / 2, (sa.from[1] + sa.to[1]) / 2];
+  const sLen = Math.hypot(sa.to[0] - sa.from[0], sa.to[1] - sa.from[1]) + 16;
+  const saddle = mesh(new T.BoxGeometry(sLen, 3, 4.5), M.bone); saddle.position.set(sMid[0], -sMid[1], BH + 1.2);
+  saddle.rotation.z = -Math.atan2(sa.to[1] - sa.from[1], sa.to[0] - sa.from[0]); g.add(saddle);
+  const strings = [0, 1, 2, 3, 4, 5].map((i) => {
+    const t = i / 5; const sx = sa.from[0] + (sa.to[0] - sa.from[0]) * t, sy = sa.from[1] + (sa.to[1] - sa.from[1]) * t;
+    const nx = -(v.nutWidth / 2 - 3.6) + (v.nutWidth - 7.2) * t;
+    return { sx, sy, nx, r: [0.66, 0.53, 0.41, 0.31, 0.2, 0.16][i], wound: i < 4 };
+  });
+  strings.forEach((s) => {
+    const pin = new T.Group(); pin.position.set(s.sx, -(s.sy + 10), BH * 0.8);
+    pin.add(mesh(new T.CylinderGeometry(2.9, 2.6, 3, 20), M.ebony)); pin.children[0].rotation.x = Math.PI / 2; pin.children[0].position.z = 1.5;
+    const pd = mesh(new T.CircleGeometry(1.1, 16), M.abalone, false); pd.position.z = 3.02; pin.add(pd); g.add(pin);
+  });
+  // Strings: pin, over the saddle, to the nut, to the tuner posts (low E nearest the nut).
+  head.updateMatrixWorld(true); g.updateMatrixWorld(true);
+  const postOrder = [[-1, 55], [-1, 92], [-1, 129], [1, 129], [1, 92], [1, 55]];
+  strings.forEach((s, i) => {
+    const mat = s.wound ? M.bronze : M.steel;
+    const pinP = V(s.sx, s.sy + 10, BH * 0.8 + 3), sadP = V(s.sx, s.sy, BH + 3.4), nutP = V(s.nx, nutY - 0.5, 9.6);
+    const [side, sPos] = postOrder[i]; const post = posts.find((p) => p.side === side && p.s === sPos);
+    const postP = head.localToWorld(new T.Vector3(post.x - side * 2.6, post.s, 12));
+    [[pinP, sadP], [sadP, nutP], [nutP, postP]].forEach(([a, b]) => { const m = rod(a, b, s.r, mat, 6); m.castShadow = true; g.add(m); });
+  });
+
+  // Strap button at the tail.
+  const sb = mesh(new T.CylinderGeometry(4, 6, 10, 24), M.ebony); sb.position.set(0, -(L + 4), -depth(L) / 2); g.add(sb);
+  return { group: g, L, d0, d1, v, D };
+}
+
+let current = null;
+function setShape(id) {
+  if (guitar) { scene.remove(guitar); guitar.traverse((o) => o.geometry && o.geometry.dispose()); }
+  current = build(id); guitar = current.group; scene.add(guitar);
+  applyZebra(); renderNumbers(id); document.querySelectorAll("#shapes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
+}
+function applyZebra() { const on = document.getElementById("zebra").checked; const mats = [M.sides, M.binding, M.binding, M.back, M.top]; bodyMeshes.forEach((m, i) => { m.material = on ? zebraMat : mats[i]; }); }
+function renderNumbers(id) {
+  const { v, d0, d1, D } = current; const f = (n) => `${Math.round(n * 10) / 10} mm`;
+  const rows = [["Body length", f(v.bodyLength)], ["Lower bout", f(v.lowerBoutWidth)], ["Depth at neck end", f(d0)], ["Depth at tail", f(d1)], ["Scale length", f(v.scaleLength)], ["Frets to the body", String(v.bodyJoinFret)], ["Saddle from neck end", f(D.scaleLine)], ["Headstock angle", "14°"]];
+  const dl = document.getElementById("nums"); dl.replaceChildren(...rows.flatMap(([k, val]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = val; return [dt, dd]; }));
+}
+
+// ---------- Views ----------
+const VIEW_DEF = {
+  front: { target: [0, 20, 0], dir: [0, 0, 1], fit: 1140 },
+  three: { target: [0, 10, -40], dir: [0.62, -0.22, 0.75], fit: 1180 },
+  side: { target: [0, 20, -50], dir: [1, 0.08, 0.12], fit: 1160 },
+  back: { target: [0, 20, -60], dir: [-0.12, 0.05, -1], fit: 1140 },
+  head: { target: [0, 450, -20], dir: [-0.45, -0.15, 0.88], fit: 260 },
+  bridge: { target: [0, -250, 10], dir: [-0.4, -0.55, 0.73], fit: 330 },
+};
+let anim = null;
+function setView(id, instant) {
+  const d = VIEW_DEF[id]; const dir = new T.Vector3(...d.dir).normalize();
+  const vfov = T.MathUtils.degToRad(camera.fov); const aspect = camera.aspect;
+  const fitH = d.fit / 2 / Math.tan(vfov / 2), fitW = (d.fit * 0.55) / 2 / Math.tan(vfov / 2) / aspect;
+  const dist = Math.max(fitH, fitW) * 1.08;
+  const to = { pos: new T.Vector3(...d.target).addScaledVector(dir, dist), target: new T.Vector3(...d.target) };
+  if (instant || reduce) { camera.position.copy(to.pos); controls.target.copy(to.target); controls.update(); anim = null; }
+  else anim = { from: { pos: camera.position.clone(), target: controls.target.clone() }, to, t0: performance.now() };
+  document.querySelectorAll("#views button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
+}
+
+// ---------- UI ----------
+function seg(el, items, on) { el.innerHTML = items.map(([id, label]) => `<button type="button" data-id="${id}" aria-pressed="false">${label}</button>`).join(""); el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) on(b.dataset.id); }); }
+seg(document.getElementById("shapes"), SHAPES, (id) => setShape(id));
+seg(document.getElementById("views"), VIEWS, (id) => setView(id));
+document.getElementById("zebra").addEventListener("change", applyZebra);
+document.getElementById("woods").innerHTML = WOODS.map(([part, wood, c]) => `<li><span class="sw" style="background:${c}"></span><span><b>${part}</b> · ${wood}</span></li>`).join("");
+
+function resize() { const r = canvas.parentElement.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(canvas.parentElement);
+resize();
+setShape("orchestra");
+setView("three", true);
+status.remove();
+function frame(now) {
+  if (anim) { const k = Math.min(1, (now - anim.t0) / 700); const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; camera.position.lerpVectors(anim.from.pos, anim.to.pos, e); controls.target.lerpVectors(anim.from.target, anim.to.target, e); if (k === 1) anim = null; }
+  controls.autoRotate = document.getElementById("spin").checked && !reduce; controls.autoRotateSpeed = 0.8;
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.proto = { setShape, setView, zebra: (on) => { document.getElementById("zebra").checked = on; applyZebra(); }, ready: true };
+}
+}
+</script>
+</body>
+</html>
