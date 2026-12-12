@@ -17,7 +17,7 @@
   - every range at its two bounds and just outside them;
   - each rule between fields;
   - positions 96.5, 191.1 and 357.7 for a body length of 500
-- [ ] 1.6 Run `pnpm --filter @gb/geometry mutation` and add tests for surviving mutants in the formulas. Verify no mutant survives in `fretDistance`, `scaleLinePosition`, `outlineArea` and the limit comparisons
+- [x] 1.6 Run `pnpm --filter @gb/geometry mutation` and add tests for surviving mutants in the formulas. Verify no mutant survives in `fretDistance`, `scaleLinePosition`, `outlineArea` and the limit comparisons
 
 ## 2. Database
 

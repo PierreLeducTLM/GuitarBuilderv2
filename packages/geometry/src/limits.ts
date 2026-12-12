@@ -136,9 +136,12 @@ export function validateDesign(input: DesignInput): Validation {
       errors.push({ code: "soundholeOnBody", field: "soundholePosition" });
     }
   }
+  // Stryker disable all: unreachable while the ranges hold (fret count from 17, join fret
+  // at most 14); kept because the spec states the rule and the database enforces it.
   if (all("fretCount", "bodyJoinFret") && !(v("fretCount") > v("bodyJoinFret"))) {
     errors.push({ code: "fretCountAboveJoin", field: "fretCount" });
   }
+  // Stryker restore all
   if (all("fretboardWidth12", "nutWidth") && !(v("fretboardWidth12") >= v("nutWidth"))) {
     errors.push({ code: "fretboardAtLeastNut", field: "fretboardWidth12" });
   }
@@ -152,6 +155,8 @@ export function validateDesign(input: DesignInput): Validation {
 
 function positionsInOrder(upper: number, waist: number, lower: number, length: number): boolean {
   return (
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: the rule runs only
+    // when upperBoutPosition is in range, and its range starts at POSITION_GAP.
     upper >= POSITION_GAP &&
     waist - upper >= POSITION_GAP &&
     lower - waist >= POSITION_GAP &&

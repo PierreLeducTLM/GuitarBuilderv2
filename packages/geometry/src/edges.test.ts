@@ -12,6 +12,7 @@ import {
   fretboardWidthAt,
   fretDistance,
   GUITAR_TYPES,
+  LIMITS,
   nutPosition,
   outlinePath,
   outlineSpans,
@@ -24,6 +25,7 @@ import {
   sideLength,
   validateDesign,
   warnings,
+  withinLimit,
 } from "./index.ts";
 import { classical, orchestra } from "./test-support/designs.ts";
 
@@ -76,6 +78,13 @@ describe("validateDesign", () => {
         expect(result.errors.map((e) => e.code)).toEqual(["range"]);
       }
     }
+  });
+});
+
+describe("withinLimit", () => {
+  it("refuses a missing value even where the range starts at 0", () => {
+    expect(withinLimit(null, LIMITS.compTreble)).toBe(false);
+    expect(withinLimit(0, LIMITS.compTreble)).toBe(true);
   });
 });
 
