@@ -13,6 +13,7 @@
     "mutation": "stryker run",
     "mutation:incremental": "stryker run --incremental",
     "test:e2e": "playwright test",
+    "look": "playwright test -c playwright.look.config.ts",
     "fixtures:tap-tone": "node scripts/tap-tone-fixtures.ts"
   },
   "dependencies": {

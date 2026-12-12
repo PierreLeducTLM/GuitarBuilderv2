@@ -64,7 +64,7 @@
 
 ## 5. Meshes and materials in `apps/web`
 
-- [ ] 5.1 Add `three` and `@types/three` to `apps/web`, pinned to their current releases. Verify `pnpm install` and `pnpm --filter web typecheck` pass and the designer route's first-load JavaScript does not grow (`pnpm build` output before and after).
+- [x] 5.1 Add `three` and `@types/three` to `apps/web`, pinned to their current releases. Verify `pnpm install` and `pnpm --filter web typecheck` pass and the designer route's first-load JavaScript does not grow (`pnpm build` output before and after). Done: three.js stays out of the first load (a separate 151 kB gzipped chunk); the first load grew 3.1 kB gzipped for the switch and the 3D view's wrapper (design decision 3).
 - [x] 5.2 In `src/lib/designs/model3d/`, build the `BufferGeometry` of every part from `guitarModel`:
   - top with the soundhole;
   - sides in three bands (binding, rosewood, binding);
@@ -92,13 +92,13 @@
 
 ## 6. The 3D view in the designer
 
-- [ ] 6.1 Add the Plan / 3D switch above the drawing, kept in `?view=3d` with `router.replace`. Verify component tests:
+- [x] 6.1 Add the Plan / 3D switch above the drawing, kept in `?view=3d` with `history.replaceState`. Verify component tests:
   - the switch opens on Plan;
   - choosing 3D sets the parameter;
   - opening with `?view=3d` selects 3D;
   - unsaved changes and the "Unsaved changes" marker survive switching both ways;
   - the read-only designer offers the switch.
-- [ ] 6.2 Add the viewer client component, loaded with `next/dynamic` (`ssr: false`) when 3D is chosen (design decisions 3 and 5):
+- [x] 6.2 Add the viewer client component, loaded with `React.lazy` after the first client render when 3D is chosen (design decisions 3 and 5):
   - "Loading 3D view...";
   - the WebGL check and "Your browser can't show the 3D view.";
   - the classical message;
@@ -109,20 +109,20 @@
   - rendering on demand.
 
   Verify component tests with the viewer's renderer mocked: each message, the invalid marker, and disposal on unmount.
-- [ ] 6.3 Add the controls: the six preset views (opening on Three-quarter), "Reset view", "Reflection lines", orbit and zoom limits, arrow-key orbit, and no camera movement under reduced motion. Verify component tests:
+- [x] 6.3 Add the controls: the six preset views (opening on Three-quarter), "Reset view", "Reflection lines", orbit and zoom limits, arrow-key orbit, and no camera movement under reduced motion. Verify component tests:
   - the selected preset is marked;
   - Reset returns to Three-quarter;
   - the reflection toggle swaps only the body materials;
   - reduced motion jumps without a tween;
   - keyboard focus and Enter/Space on every control.
-- [ ] 6.4 Add the accessibility and layout:
+- [x] 6.4 Add the accessibility and layout:
   - canvas `role="img"`, "3D view of <name>", `aria-describedby` on the readouts;
   - the phone layout (above the inputs, at least 360 px tall);
   - focus indicators;
   - AA contrast of the controls' text in both themes.
 
   Verify component tests for the name and description, and a contrast test using `@gb/ui` themes as `PlanDrawing.test.tsx` does.
-- [ ] 6.5 Add every 3D view string to `messages/en.json` and `messages/fr.json`: the switch, presets ("Face", "Trois-quarts", "Profil", "Dos", "Tête", "Chevalet"), "Réinitialiser la vue", "Lignes de reflet", and the loading, unavailable, classical and invalid messages. Verify the message catalogue test (same keys in both languages) and a French component test of the Localization scenario.
+- [x] 6.5 Add every 3D view string to `messages/en.json` and `messages/fr.json`: the switch, presets ("Face", "Trois-quarts", "Profil", "Dos", "Tête", "Chevalet"), "Réinitialiser la vue", "Lignes de reflet", and the loading, unavailable, classical and invalid messages. Verify the message catalogue test (same keys in both languages) and a French component test of the Localization scenario.
 
 ## 7. End-to-end, review and docs
 

@@ -951,6 +951,30 @@
       "label": "Plan of {name}",
       "invalid": "Fix input errors to update the plan"
     },
+    "view": {
+      "label": "View",
+      "plan": "Plan",
+      "model": "3D"
+    },
+    "view3d": {
+      "label": "3D view of {name}",
+      "loading": "Loading 3D view...",
+      "unavailable": "Your browser can't show the 3D view.",
+      "classical": "The 3D view is available for steel-string designs for now.",
+      "invalid": "Fix input errors to update the 3D view",
+      "views": "Preset views",
+      "presets": {
+        "front": "Front",
+        "threeQuarter": "Three-quarter",
+        "side": "Side",
+        "back": "Back",
+        "headstock": "Headstock",
+        "bridge": "Bridge"
+      },
+      "reset": "Reset view",
+      "reflection": "Reflection lines",
+      "hint": "Drag to turn, scroll or pinch to zoom, or use the arrow keys."
+    },
     "numbers": {
       "title": "Numbers",
       "saddleFromNeckEnd": "Saddle from neck end",

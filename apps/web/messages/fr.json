@@ -951,6 +951,30 @@
       "label": "Plan de {name}",
       "invalid": "Corrigez les erreurs de saisie pour mettre le plan à jour"
     },
+    "view": {
+      "label": "Vue",
+      "plan": "Plan",
+      "model": "3D"
+    },
+    "view3d": {
+      "label": "Vue 3D de {name}",
+      "loading": "Chargement de la vue 3D...",
+      "unavailable": "Votre navigateur ne peut pas afficher la vue 3D.",
+      "classical": "La vue 3D n'est disponible que pour les guitares à cordes acier pour l'instant.",
+      "invalid": "Corrigez les erreurs de saisie pour mettre la vue 3D à jour",
+      "views": "Vues prédéfinies",
+      "presets": {
+        "front": "Face",
+        "threeQuarter": "Trois-quarts",
+        "side": "Profil",
+        "back": "Dos",
+        "headstock": "Tête",
+        "bridge": "Chevalet"
+      },
+      "reset": "Réinitialiser la vue",
+      "reflection": "Lignes de reflet",
+      "hint": "Faites glisser pour tourner, faites défiler ou pincez pour zoomer, ou utilisez les flèches."
+    },
     "numbers": {
       "title": "Cotes",
       "saddleFromNeckEnd": "Sillet de chevalet depuis le haut de caisse",

@@ -91,7 +91,8 @@ three.js runs in Node, so Vitest can check without WebGL that:
 ### 3. Plain three.js, loaded on demand
 
 - **Packages:** `three` and `@types/three` are added to `apps/web`, pinned to exact versions like every other dependency.
-- **Loading:** the viewer is a client component imported with `next/dynamic` (`ssr: false`) only when the view is "3D".
+- **Loading:** the viewer is a client component imported with `React.lazy` only when the view is "3D", and rendered only after the first client render (WebGL exists only in the browser). This is what `next/dynamic` with `ssr: false` does; `next/dynamic` was the first plan, but its loader added about 1.5 kB gzipped to the designer's first load.
+  - Measured with `pnpm build`: three.js and the viewer are a separate chunk of 151 kB gzipped, fetched only when "3D" is chosen. The designer route's first-load JavaScript went from 137.5 kB to 140.6 kB gzipped. The 3.1 kB are the Plan / 3D switch and the 3D view's wrapper and messages, which the plan view must load to offer the switch.
 - **Controls:** `OrbitControls` from `three/addons`, with damping, distance limits and a polar limit that stops the camera from going under the stage.
 - **Lifecycle:** a React effect owns the renderer, the scene and the controls. It rebuilds the guitar group when the parsed design changes, keeps the camera, and disposes geometries, materials and textures on rebuild and unmount.
 - **Rendering on demand:** a frame is rendered on control changes, during a camera move and after a rebuild, not in a constant loop. This saves battery on a page that is mostly read.
@@ -120,7 +121,7 @@ three.js runs in Node, so Vitest can check without WebGL that:
 
 ### 5. The switch, the address and the designer
 
-- **The switch** is a two-option segmented control. Its state is read from and written to the `view` search parameter with `router.replace`, so it neither adds history entries nor triggers the unsaved-changes guard.
+- **The switch** is a two-option segmented control. Its state is read from the `view` search parameter and written with `history.replaceState`, which the App Router keeps in step with `useSearchParams`. It neither adds history entries, nor fetches the page again from the server, nor triggers the unsaved-changes guard. (`router.replace` was the first plan; it made a server round trip on every switch.)
 - **Plan and 3D read the same last valid parsed design**, so live update and the "Fix input errors" marker follow the existing logic.
 - **The read-only designer** (administrator) shows the same view; nothing in the 3D view writes.
 - **Classical designs:** the "3D" option is still offered. Choosing it shows the steel-string-only message, so the user learns why rather than meeting a disabled control.

@@ -3,6 +3,7 @@ import {
   CanvasTexture,
   Color,
   DoubleSide,
+  LinearSRGBColorSpace,
   type Material,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -324,7 +325,7 @@ export function createMaterials(
   textures: Record<TextureKey, Texture>,
 ): Record<MaterialKey, Material> {
   const gloss = { clearcoat: 1, clearcoatRoughness: 0.06, roughness: 0.55 };
-  const color = (hex: string) => new Color(hex);
+  const color = linearColor;
   return {
     spruce: new MeshPhysicalMaterial({ map: textures.spruce, ...gloss }),
     rosewoodBack: new MeshPhysicalMaterial({
@@ -423,10 +424,20 @@ export function createMaterials(
   };
 }
 
+/**
+ * A plain colour of the finish, read as linear light. The approved look was rendered by
+ * three.js r147, which read hex colours that way; current three.js reads them as sRGB,
+ * which would make the metals, trim and abalone darker and more saturated than approved.
+ * The procedural textures are sRGB in both, so they are not affected.
+ */
+export function linearColor(hex: string): Color {
+  return new Color().setStyle(hex, LinearSRGBColorSpace);
+}
+
 /** The mirror of the Reflection lines check; its environment is set by the stage. */
 export function createMirrorMaterial(): MeshStandardMaterial {
   return new MeshStandardMaterial({
-    color: new Color(finish.stripes[1]),
+    color: linearColor(finish.stripes[1]),
     metalness: 1,
     roughness: 0.03,
     side: DoubleSide,

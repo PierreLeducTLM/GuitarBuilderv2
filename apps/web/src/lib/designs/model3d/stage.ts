@@ -4,7 +4,6 @@ import {
   ACESFilmicToneMapping,
   BackSide,
   type CanvasTexture,
-  Color,
   DirectionalLight,
   DoubleSide,
   EquirectangularReflectionMapping,
@@ -25,7 +24,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { type Finish, PART_MATERIAL, partMaterial } from "./finish";
+import { type Finish, linearColor, PART_MATERIAL, partMaterial } from "./finish";
 import {
   BODY_PARTS,
   buildGeometries,
@@ -52,12 +51,19 @@ const TWEEN = 700;
 /** One arrow key press turns the camera by this angle. */
 const KEY_STEP = Math.PI / 18;
 
+/**
+ * Studio colours are read as linear light, as the approved prototype's three.js r147
+ * read them (see `linearColor`). Read as sRGB, the dome is about five times darker and
+ * the metals, which mostly reflect it, turn black.
+ */
+const linear = linearColor;
+
 /** A dim photo studio: a dark graded dome and three softboxes. */
 function studio(): Scene {
   const env = new Scene();
   const dome = new SphereGeometry(50, 48, 24);
-  const low = new Color(tokens.light.domeLow);
-  const high = new Color(tokens.light.domeHigh);
+  const low = linear(tokens.light.domeLow);
+  const high = linear(tokens.light.domeHigh);
   const position = dome.getAttribute("position");
   const colors: number[] = [];
   for (let i = 0; i < position.count; i++) {
@@ -68,7 +74,7 @@ function studio(): Scene {
   dome.setAttribute("color", new Float32BufferAttribute(colors, 3));
   env.add(new Mesh(dome, new MeshBasicMaterial({ vertexColors: true, side: BackSide })));
   const box = (w: number, h: number, at: [number, number, number], power: number) => {
-    const color = new Color(tokens.light.key).multiplyScalar(power);
+    const color = linear(tokens.light.key).multiplyScalar(power);
     const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color, side: DoubleSide }));
     m.position.set(...at);
     m.lookAt(0, 0, 0);
@@ -137,7 +143,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
   const stripeEnvironment: Texture = pmrem.fromEquirectangular(stripes).texture;
   options.finish.mirror.envMap = stripeEnvironment;
 
-  const key = new SpotLight(new Color(tokens.light.key), KEY, 0, 0.42, 1, 0);
+  const key = new SpotLight(linear(tokens.light.key), KEY, 0, 0.42, 1, 0);
   key.position.set(-1500, 1900, 2600);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -146,8 +152,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
   key.shadow.bias = -0.0004;
   key.shadow.radius = 4;
   scene.add(key, key.target);
-  scene.add(new HemisphereLight(new Color(tokens.light.sky), new Color(tokens.light.ground), FILL));
-  const rim = new DirectionalLight(new Color(tokens.light.rim), RIM);
+  scene.add(new HemisphereLight(linear(tokens.light.sky), linear(tokens.light.ground), FILL));
+  const rim = new DirectionalLight(linear(tokens.light.rim), RIM);
   rim.position.set(900, 200, -900);
   scene.add(rim);
 

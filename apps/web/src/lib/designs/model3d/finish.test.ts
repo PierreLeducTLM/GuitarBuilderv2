@@ -2,7 +2,12 @@
 
 import { newDesignValues } from "@gb/geometry";
 import { finish } from "@gb/ui/tokens";
-import { Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial } from "three";
+import {
+  LinearSRGBColorSpace,
+  Mesh,
+  type MeshPhysicalMaterial,
+  type MeshStandardMaterial,
+} from "three";
 import { describe, expect, it, vi } from "vitest";
 import {
   type CanvasFactory,
@@ -64,9 +69,14 @@ describe("default finish", () => {
   it("takes the colours from the finish tokens", () => {
     const f = createFinish(stubCanvas().factory);
     const bone = f.materials.bone as MeshPhysicalMaterial;
-    expect(`#${bone.color.getHexString().toUpperCase()}`).toBe(finish.solid.bone);
+    // Read as linear light, as in the approved prototype (see linearColor).
+    expect(`#${bone.color.getHexString(LinearSRGBColorSpace).toUpperCase()}`).toBe(
+      finish.solid.bone,
+    );
     const chrome = f.materials.chrome as MeshStandardMaterial;
-    expect(`#${chrome.color.getHexString().toUpperCase()}`).toBe(finish.solid.chrome);
+    expect(`#${chrome.color.getHexString(LinearSRGBColorSpace).toUpperCase()}`).toBe(
+      finish.solid.chrome,
+    );
     expect(chrome.metalness).toBe(1);
     expect((f.materials.spruce as MeshPhysicalMaterial).clearcoat).toBe(1);
     expect((f.materials.abalone as MeshPhysicalMaterial).iridescence).toBe(1);
