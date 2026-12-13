@@ -69,12 +69,31 @@ describe("Preparing a Rosette Photo", () => {
       kind: "rosette",
       photo: PHOTOS[0]?.name,
       size: [1000, 800],
+      neck: "top",
       centre: [500, 400],
       inner: 300,
       outer: 400,
       diameter: 120,
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("keeps the side of the photo the neck points to", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderDialog("rosette");
+    const photo = loadPhoto();
+    const side = screen.getByRole("combobox", {
+      name: "Neck side of the photo",
+    }) as HTMLSelectElement;
+    expect(side.value).toBe("top");
+    await user.selectOptions(side, "Right");
+    expect(screen.getByTestId("motif-neck").className).toContain("right-2");
+    click(photo, 500, 400);
+    click(photo, 800, 400);
+    click(photo, 900, 400);
+    await user.type(screen.getByRole("spinbutton", { name: "Outer diameter" }), "120");
+    await user.click(saveButton());
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ neck: "right" }));
   });
 
   it("refuses a diameter out of range", async () => {
@@ -124,6 +143,7 @@ describe("Preparing a Rosette Photo", () => {
       kind: "rosette",
       photo: PHOTOS[1]?.name as string,
       size: [500, 400],
+      neck: "top",
       centre: [250, 200],
       inner: 150,
       outer: 200,
@@ -175,6 +195,7 @@ describe("Preparing a Pickguard Photo", () => {
       kind: "pickguard",
       photo: PHOTOS[0]?.name,
       size: [600, 900],
+      neck: "top",
       outline: [
         [10, 10],
         [500, 40],

@@ -212,6 +212,7 @@ describe("Preparing for the 3D model", () => {
       kind: "rosette" as const,
       photo: photo.name,
       size: [1000, 800] as const,
+      neck: "top" as const,
       centre: [500, 400] as const,
       inner: 300,
       outer: 400,

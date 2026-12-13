@@ -2,6 +2,8 @@
 
 import {
   type Motif,
+  NECK_SIDES,
+  type NeckSide,
   OUTLINE_POINTS,
   PICKGUARD_LENGTH,
   type Point,
@@ -10,7 +12,7 @@ import {
   type TrimSlot,
   withinLimit,
 } from "@gb/geometry";
-import { Button, DialogFrame, TextField } from "@gb/ui";
+import { Button, DialogFrame, SelectField, TextField } from "@gb/ui";
 import { TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { type KeyboardEvent, type MouseEvent, useEffect, useState } from "react";
@@ -46,6 +48,14 @@ export interface MotifDialogProps {
 
 const ROSETTE_MARKS = ["centre", "inner", "outer"] as const;
 
+/** Where the "Neck" tag sits on the photo, for each neck side. */
+const NECK_TAG: Record<NeckSide, string> = {
+  top: "top-2 left-1/2 -translate-x-1/2",
+  right: "right-2 top-1/2 -translate-y-1/2",
+  bottom: "bottom-2 left-1/2 -translate-x-1/2",
+  left: "left-2 top-1/2 -translate-y-1/2",
+};
+
 const svgPoints = (points: readonly Point[]) =>
   points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
@@ -77,6 +87,7 @@ export function MotifDialog({
   const [marks, setMarks] = useState<RosetteMarks>(NO_ROSETTE_MARKS);
   const [points, setPoints] = useState<Point[]>([]);
   const [entry, setEntry] = useState("");
+  const [neck, setNeck] = useState<NeckSide>(motif?.neck ?? "top");
   const [busy, setBusy] = useState<null | "save" | "remove">(null);
   const [failed, setFailed] = useState(false);
 
@@ -89,6 +100,7 @@ export function MotifDialog({
     setMarks(NO_ROSETTE_MARKS);
     setPoints([]);
     setFailed(false);
+    setNeck(motif?.neck ?? "top");
     setEntry(motif ? String(motif.kind === "rosette" ? motif.diameter : motif.length) : "");
   }, [open]);
 
@@ -177,8 +189,8 @@ export function MotifDialog({
   const built: Motif | null =
     photo && size
       ? kind === "rosette"
-        ? rosetteMotif(photo.name, names, size, marks, value)
-        : pickguardMotif(photo.name, names, size, points, value)
+        ? rosetteMotif(photo.name, names, size, marks, value, neck)
+        : pickguardMotif(photo.name, names, size, points, value, neck)
       : null;
 
   const radii = rosetteRadii(marks);
@@ -273,6 +285,18 @@ export function MotifDialog({
         {photo ? (
           <>
             <p className="text-sm text-fg-dim">{t("straight")}</p>
+            <SelectField
+              label={t("neck.label")}
+              hint={t("neck.hint")}
+              value={neck}
+              onChange={(event) => setNeck(event.target.value as NeckSide)}
+            >
+              {NECK_SIDES.map((side) => (
+                <option key={side} value={side}>
+                  {t(`neck.side.${side}`)}
+                </option>
+              ))}
+            </SelectField>
             <p aria-live="polite" className="text-sm font-medium text-fg">
               {prompt}
             </p>
@@ -356,6 +380,15 @@ export function MotifDialog({
                     </g>
                   ) : null}
                 </svg>
+              ) : null}
+              {size ? (
+                <span
+                  aria-hidden="true"
+                  data-testid="motif-neck"
+                  className={`pointer-events-none absolute rounded-md bg-panel/80 px-2 py-0.5 font-mono text-xs font-bold text-fg ${NECK_TAG[neck]}`}
+                >
+                  {t("neck.tag")}
+                </span>
               ) : null}
               {size && kind === "rosette"
                 ? ROSETTE_MARKS.map((mark, index) => {

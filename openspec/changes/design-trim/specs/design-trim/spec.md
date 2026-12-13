@@ -55,11 +55,27 @@ The system SHALL let the owner of a Pickguard part with photos open "Prepare for
 - **WHEN** the owner has clicked 5 points and selects "Undo last point"
 - **THEN** 4 points remain
 
+### Requirement: Neck Side of a Photo
+The system SHALL ask, when a rosette or pickguard photo is prepared, on which side of the photo the guitar's neck points: "Top", "Right", "Bottom" or "Left", "Top" by default, with a "Neck" tag on that side of the photo. The model turns the photo so that side faces the neck, without mirroring it. Marks stored without a side have the neck at the top.
+
+#### Scenario: Neck on the photo's right
+- **GIVEN** a rosette photo taken with the neck pointing to the photo's right, an abalone arc on the photo's left
+- **WHEN** the owner chooses "Right", marks the rosette and the design shows it
+- **THEN** the photo is turned a quarter counterclockwise: its right faces the neck, and the arc is round the tail side of the soundhole
+
+#### Scenario: Default side
+- **WHEN** the owner opens the dialog on a part with no marks
+- **THEN** "Neck side of the photo" reads "Top"
+
 ### Requirement: Motif Storage Rules
 The system SHALL enforce on the server that a part's marks match its category, name one of its photos, lie on that photo, and keep their sizes in range. Removing that photo, or changing the part's category, clears the marks. Only the part's owner can change them.
 
 #### Scenario: Marks for another category
 - **WHEN** a request stores rosette marks on a Pickguard part
+- **THEN** the server refuses it
+
+#### Scenario: Unknown neck side
+- **WHEN** a request stores marks whose neck side is "up"
 - **THEN** the server refuses it
 
 #### Scenario: Photo removed
@@ -72,7 +88,7 @@ The system SHALL enforce on the server that a part's marks match its category, n
 - **THEN** the server changes nothing
 
 ### Requirement: Rosette on the Model
-The system SHALL show a prepared rosette on the 3D model in place of the default rosette rings, as a ring of the photo centred on the soundhole, the photo's top towards the neck. Its outer diameter is the one entered; its inner edge is the marked one at the same scale, or the soundhole's edge when that is larger.
+The system SHALL show a prepared rosette on the 3D model in place of the default rosette rings, as a ring of the photo centred on the soundhole, the photo's neck side towards the neck. Its outer diameter is the one entered; its inner edge is the marked one at the same scale, or the soundhole's edge when that is larger. The photo fades into the top over the last 6 % of its outer radius.
 
 #### Scenario: Real size
 - **GIVEN** a rosette prepared with an outer diameter of 120 mm and an inner diameter of 90 mm, and a soundhole of 100 mm
@@ -84,7 +100,7 @@ The system SHALL show a prepared rosette on the 3D model in place of the default
 - **THEN** the model shows the default rosette
 
 ### Requirement: Pickguard on the Model
-The system SHALL show a prepared pickguard on the 3D model in place of the default one: the traced outline, smoothed, at its real size, showing its photo. At rotation 0, the photo's top is towards the neck. It is centred where the default pickguard is, then moved and turned by the design's pickguard position.
+The system SHALL show a prepared pickguard on the 3D model in place of the default one: the traced outline, smoothed, at its real size, showing its photo. At rotation 0, the photo's neck side is towards the neck. It is centred where the default pickguard is, then moved and turned by the design's pickguard position.
 
 #### Scenario: Shape and size
 - **GIVEN** a pickguard traced with a length of 150 mm

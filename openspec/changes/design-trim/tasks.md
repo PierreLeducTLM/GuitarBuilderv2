@@ -12,6 +12,7 @@
 
 - [x] 3.1 Build the "Prepare for the 3D model" dialog for Rosette and Pickguard parts, with marks, keyboard support, validation, "Save" and "Remove", in English and French. Verify component tests
 - [x] 3.2 Show the dialog and the "Prepared for the 3D model" state on the part page for the owner. Verify component tests
+- [x] 3.3 Ask for the neck side of the photo, store it (a new migration, the marks' rule accepting an optional side) and turn the photo on the model by it. Verify pgTAP, unit and component tests
 
 ## 4. Designer
 
@@ -21,6 +22,6 @@
 
 ## 5. End-to-end and docs
 
-- [ ] 5.1 Support the new columns in the fake Supabase server and write end-to-end tests: preparing both parts, choosing them, the model's pixels, the position, a warning, the server rules and the administrator. Capture a look screenshot for review
-- [ ] 5.2 Update `README.md`
+- [x] 5.1 Support the new columns in the fake Supabase server and write end-to-end tests: preparing both parts, choosing them, the model's pixels, the position, a warning, the server rules and the administrator. Capture a look screenshot for review
+- [x] 5.2 Update `README.md`
 - [ ] 5.3 Run `pnpm check`, `pnpm test:db`, `pnpm test:e2e` and `openspec validate design-trim --strict`. Verify all pass

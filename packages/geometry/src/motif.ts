@@ -29,10 +29,41 @@ export const ROSETTE_EDGE_SLACK = 0.05;
 /** The samples of the smoothed outline between two clicked points. */
 export const OUTLINE_SMOOTHING = 8;
 
+/**
+ * The side of the photo the guitar's neck points to. A photo is turned so that this side
+ * faces the neck on the model; the photo is never mirrored.
+ */
+export const NECK_SIDES = ["top", "right", "bottom", "left"] as const;
+export type NeckSide = (typeof NECK_SIDES)[number];
+
+/**
+ * An offset on a photo (x to the right, y down) as an offset on the top seen from the
+ * front (x to the treble side, y to the tail), for a photo whose neck is on `neck`.
+ */
+export function photoToTop(neck: NeckSide, dx: number, dy: number): Point {
+  switch (neck) {
+    case "right":
+      return [dy, 0 - dx];
+    case "bottom":
+      return [0 - dx, 0 - dy];
+    case "left":
+      return [0 - dy, dx];
+    default:
+      return [dx, dy];
+  }
+}
+
+/** The turn that brings the photo's neck side to the top, in degrees clockwise on screen. */
+export function neckTurn(neck: NeckSide): number {
+  return { top: 0, right: -90, bottom: 180, left: 90 }[neck];
+}
+
 export interface RosetteMotif {
   readonly kind: "rosette";
   readonly photo: string;
   readonly size: Point;
+  /** The side of the photo the neck points to. */
+  readonly neck: NeckSide;
   readonly centre: Point;
   /** The inner and outer radii, in pixels. */
   readonly inner: number;
@@ -45,6 +76,8 @@ export interface PickguardMotif {
   readonly kind: "pickguard";
   readonly photo: string;
   readonly size: Point;
+  /** The side of the photo the neck points to. */
+  readonly neck: NeckSide;
   readonly outline: readonly Point[];
   /** The largest distance across the pickguard, in mm. */
   readonly length: number;
@@ -100,11 +133,16 @@ export function readMotif(
     return null;
   }
   const [width, height] = size as [number, number];
+  // The neck side is optional: marks stored without it have the neck at the top.
+  const hasNeck = "neck" in m;
+  if (hasNeck && !NECK_SIDES.includes(m.neck as NeckSide)) return null;
+  const neck = hasNeck ? (m.neck as NeckSide) : "top";
+  const extra = hasNeck ? 1 : 0;
 
   if (m.kind === "rosette") {
     const { centre, inner, outer, diameter } = m;
     if (
-      keys !== 7 ||
+      keys !== 7 + extra ||
       !pointOn(centre, width, height) ||
       !within(inner, 0, MOTIF_PHOTO_MAX) ||
       !within(outer, 0, MOTIF_PHOTO_MAX) ||
@@ -127,6 +165,7 @@ export function readMotif(
       kind: "rosette",
       photo: m.photo,
       size: [width, height],
+      neck,
       centre: [cx, cy],
       inner,
       outer,
@@ -137,7 +176,7 @@ export function readMotif(
   if (m.kind === "pickguard") {
     const { outline, length } = m;
     if (
-      keys !== 5 ||
+      keys !== 5 + extra ||
       !Array.isArray(outline) ||
       outline.length < OUTLINE_POINTS.min ||
       outline.length > OUTLINE_POINTS.max ||
@@ -151,6 +190,7 @@ export function readMotif(
       kind: "pickguard",
       photo: m.photo,
       size: [width, height],
+      neck,
       outline: (outline as Point[]).map(([x, y]): Point => [x, y]),
       length,
     };
@@ -272,8 +312,8 @@ export interface PlacedPickguard {
 /**
  * Places a traced pickguard on the top (Pickguard on the Model): the smoothed outline at
  * the scale of its length, centred on `home` (the default pickguard's centroid), turned by
- * the rotation and moved by the offsets. At rotation 0 the photo's top is towards the neck
- * (−y) and its right towards the treble side (+x).
+ * the rotation and moved by the offsets. At rotation 0 the photo's neck side is towards the
+ * neck (−y); a photo with the neck at its top has its right towards the treble side (+x).
  */
 export function placePickguard(
   motif: PickguardMotif,
@@ -292,8 +332,9 @@ export function placePickguard(
   const [w, h] = motif.size;
   return {
     outline: smooth.map(([px, py]): Point => {
-      const x = (px - pcx) * scale;
-      const y = (py - pcy) * scale;
+      const [tx, ty] = photoToTop(motif.neck, px - pcx, py - pcy);
+      const x = tx * scale;
+      const y = ty * scale;
       return [ox + x * cos + y * sin, oy - x * sin + y * cos];
     }),
     uv: smooth.map(([px, py]): Point => [px / w, 1 - py / h]),

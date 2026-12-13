@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   largestExtent,
+  type NeckSide,
+  neckTurn,
   PICKGUARD_HOME,
   type PickguardMotif,
+  photoToTop,
   placePickguard,
   polygonCentroid,
   type RosetteMotif,
@@ -44,12 +47,24 @@ const pickguard = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("Motif Storage Rules", () => {
-  it("reads rosette marks", () => {
-    expect(readMotif("rosette", PHOTOS, rosette())).toEqual(rosette());
+  it("reads rosette marks, with the neck at the photo's top when no side is stored", () => {
+    expect(readMotif("rosette", PHOTOS, rosette())).toEqual(rosette({ neck: "top" }));
+    expect(readMotif("rosette", PHOTOS, rosette({ neck: "right" }))).toEqual(
+      rosette({ neck: "right" }),
+    );
   });
 
   it("reads a pickguard outline", () => {
-    expect(readMotif("pickguard", PHOTOS, pickguard())).toEqual(pickguard());
+    expect(readMotif("pickguard", PHOTOS, pickguard())).toEqual(pickguard({ neck: "top" }));
+    expect(readMotif("pickguard", PHOTOS, pickguard({ neck: "left" }))).toEqual(
+      pickguard({ neck: "left" }),
+    );
+  });
+
+  it("refuses a neck side that is not one of the four", () => {
+    expect(readMotif("rosette", PHOTOS, rosette({ neck: "up" }))).toBeNull();
+    expect(readMotif("pickguard", PHOTOS, pickguard({ neck: null }))).toBeNull();
+    expect(readMotif("rosette", PHOTOS, rosette({ neck: "top", extra: 1 }))).toBeNull();
   });
 
   it("refuses marks of another category", () => {
@@ -196,7 +211,7 @@ describe("Polygon measures", () => {
 });
 
 describe("Pickguard on the Model", () => {
-  const motif = pickguard() as unknown as PickguardMotif;
+  const motif = pickguard({ neck: "top" }) as unknown as PickguardMotif;
   const home: Point = [73, 196];
 
   it("is the traced shape at its length, centred on its home", () => {
@@ -239,9 +254,50 @@ describe("Pickguard on the Model", () => {
     expect(tip[1]).toBeLessThan(196);
   });
 
+  it("turns a photo whose neck is on another side, without mirroring it", () => {
+    // A triangle pointing to the photo's right: with the neck on the right, it points to
+    // the neck; with the neck on the left, to the tail; at the bottom, to the bass side.
+    const arrow = {
+      ...motif,
+      outline: [
+        [0, 0],
+        [600, 450],
+        [0, 900],
+      ] as Point[],
+    };
+    const tip = (neck: NeckSide) =>
+      placePickguard({ ...arrow, neck }, PICKGUARD_HOME, home).outline[8] as Point;
+    expect(tip("right")[1]).toBeLessThan(196);
+    expect(r3(tip("right")[0])).toBeCloseTo(73, 0);
+    expect(tip("left")[1]).toBeGreaterThan(196);
+    expect(tip("bottom")[0]).toBeLessThan(73);
+    expect(tip("top")[0]).toBeGreaterThan(73);
+    // The photo's bottom goes to the treble side when the neck is on the photo's right.
+    const corner = placePickguard({ ...arrow, neck: "right" }, PICKGUARD_HOME, home);
+    expect((corner.outline[16] as Point)[0]).toBeGreaterThan(73);
+    // The photo is the same; only its place on the top turns.
+    expect(corner.uv).toEqual(placePickguard(arrow, PICKGUARD_HOME, home).uv);
+  });
+
   it("maps each point to its place on the photo", () => {
     const placed = placePickguard(motif, PICKGUARD_HOME, home);
     expect(placed.uv[0]).toEqual([10 / 600, 1 - 10 / 900]);
     expect(placed.uv[8]).toEqual([500 / 600, 1 - 40 / 900]);
+  });
+});
+
+describe("Neck side of a photo", () => {
+  it("turns photo offsets onto the top", () => {
+    expect(photoToTop("top", 1, 2)).toEqual([1, 2]);
+    expect(photoToTop("right", 1, 0)).toEqual([0, -1]);
+    expect(photoToTop("bottom", 1, 2)).toEqual([-1, -2]);
+    expect(photoToTop("left", -1, 0)).toEqual([0, -1]);
+  });
+
+  it("turns the drawn photo so its neck side faces up", () => {
+    expect(neckTurn("top")).toBe(0);
+    expect(neckTurn("right")).toBe(-90);
+    expect(neckTurn("bottom")).toBe(180);
+    expect(neckTurn("left")).toBe(90);
   });
 });

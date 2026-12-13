@@ -1394,6 +1394,17 @@
         "undo": "Undo last point",
         "field": "Length",
         "bad": "The points must be on the photo, at least 3 of them different."
+      },
+      "neck": {
+        "label": "Neck side of the photo",
+        "hint": "Where the guitar's neck points in this photo. The motif is turned to face the neck on the model.",
+        "tag": "Neck",
+        "side": {
+          "top": "Top",
+          "right": "Right",
+          "bottom": "Bottom",
+          "left": "Left"
+        }
       }
     }
   }

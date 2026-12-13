@@ -49,9 +49,12 @@ import {
   HEADSTOCK_SHAPES,
   headstockOutlineIsValid,
   newDesignValues,
+  PICKGUARD_OFFSET,
+  PICKGUARD_ROTATION,
+  readMotif,
+  TRIM_SLOTS,
   validateDesign,
   WOOD_SLOTS,
-  type WoodSlot,
 } from "@gb/geometry";
 import {
   isPartCategory,
@@ -820,10 +823,20 @@ const DESIGN_VALUE_COLUMNS: Record<DesignField, string> = {
   headstockLength: "headstock_length_mm",
   headstockWidth: "headstock_width_mm",
 };
-/** The wood slots (supabase/migrations/20261215120000_design_woods.sql). */
+/**
+ * The wood slots (supabase/migrations/20261215120000_design_woods.sql) and the trim slots
+ * (20261219120000_design_trim.sql); each slot's name is its parts category.
+ */
+const PART_SLOTS = [...WOOD_SLOTS, ...TRIM_SLOTS] as const;
 const SLOT_COLUMNS = Object.fromEntries(
-  WOOD_SLOTS.map((slot) => [slot, `${slot}_part_id`]),
-) as Record<WoodSlot, string>;
+  PART_SLOTS.map((slot) => [slot, `${slot}_part_id`]),
+) as Record<(typeof PART_SLOTS)[number], string>;
+/** The pickguard's position and its ranges (design-trim). */
+const POSITION_COLUMNS = {
+  pickguard_offset_x_mm: PICKGUARD_OFFSET,
+  pickguard_offset_y_mm: PICKGUARD_OFFSET,
+  pickguard_rotation_deg: PICKGUARD_ROTATION,
+} as const;
 const DESIGN_UPDATABLE: readonly string[] = [
   "name",
   "body_shape",
@@ -833,6 +846,7 @@ const DESIGN_UPDATABLE: readonly string[] = [
   "bridge_shape",
   ...Object.values(DESIGN_VALUE_COLUMNS),
   ...Object.values(SLOT_COLUMNS),
+  ...Object.keys(POSITION_COLUMNS),
 ];
 const DESIGN_INSERTABLE: readonly string[] = [...DESIGN_UPDATABLE, "guitar_type"];
 
@@ -870,12 +884,17 @@ function designRefusal(row: Record<string, unknown>): string | null {
     }),
   ) as Record<DesignField, number | null>;
   const result = validateDesign(input);
-  return result.valid ? null : (result.errors[0]?.code ?? "value");
+  if (!result.valid) return result.errors[0]?.code ?? "value";
+  for (const [column, limit] of Object.entries(POSITION_COLUMNS)) {
+    const value = row[column];
+    if (typeof value !== "number" || !(value >= limit.min && value <= limit.max)) return column;
+  }
+  return null;
 }
 
 /** The check_design_woods trigger: each slot holds one of the owner's parts of its category. */
 function slotRefusal(row: Record<string, unknown>, ownerId: string): string | null {
-  for (const slot of WOOD_SLOTS) {
+  for (const slot of PART_SLOTS) {
     const id = row[SLOT_COLUMNS[slot]];
     if (id === null || id === undefined) continue;
     const part = parts.get(String(id));
@@ -887,7 +906,7 @@ function slotRefusal(row: Record<string, unknown>, ownerId: string): string | nu
 /** Empties the slots that hold a deleted part, or a part no longer in the slot's category. */
 function clearSlots(partId: string, category: string | null) {
   for (const design of designs.values()) {
-    for (const slot of WOOD_SLOTS) {
+    for (const slot of PART_SLOTS) {
       if (design[SLOT_COLUMNS[slot]] === partId && category !== slot) {
         design[SLOT_COLUMNS[slot]] = null;
       }
@@ -905,10 +924,13 @@ function designRow(input: Record<string, unknown>, ownerId: string): Design {
   const values = Object.fromEntries(
     DESIGN_FIELDS.map((field) => [DESIGN_VALUE_COLUMNS[field], defaults[field]]),
   );
-  const slots = Object.fromEntries(WOOD_SLOTS.map((slot) => [SLOT_COLUMNS[slot], null]));
+  const slots = Object.fromEntries(PART_SLOTS.map((slot) => [SLOT_COLUMNS[slot], null]));
   return {
     ...values,
     ...slots,
+    pickguard_offset_x_mm: 0,
+    pickguard_offset_y_mm: 0,
+    pickguard_rotation_deg: 0,
     curve: defaults.curve,
     headstock_shape: "paddle",
     headstock_outline: null,
@@ -1029,6 +1051,7 @@ interface Part extends Record<string, unknown> {
   wood_panel_id: string | null;
   notes: string | null;
   photos: string[];
+  motif: unknown;
   created_at: string;
   updated_at: string;
 }
@@ -1044,6 +1067,7 @@ const PART_WRITABLE: readonly string[] = [
   "wood_panel_id",
   "notes",
   "photos",
+  "motif",
 ];
 
 /** The migration's checks on a part row, by constraint, or null when it holds. */
@@ -1080,7 +1104,22 @@ function partRefusal(row: Record<string, unknown>): string | null {
   ) {
     return "parts_photos_valid";
   }
+  // supabase/migrations/20261219120000_design_trim.sql: part_motif_is_valid.
+  if (row.motif != null && !readMotif(String(row.category), photos as string[], row.motif)) {
+    return "parts_motif_valid";
+  }
   return null;
+}
+
+/** The clear_stale_motif trigger: a new category or a removed photo clears unchanged marks. */
+function clearStaleMotif(before: Part, next: Record<string, unknown>): Record<string, unknown> {
+  const motif = next.motif as { photo?: unknown } | null | undefined;
+  if (motif == null || JSON.stringify(motif) !== JSON.stringify(before.motif)) return next;
+  const photos = (next.photos ?? before.photos) as string[];
+  if (next.category !== before.category || !photos.includes(String(motif.photo))) {
+    return { ...next, motif: null };
+  }
+  return next;
 }
 
 /** The insert and update policies: a part links only to one of its owner's panels. */
@@ -1101,6 +1140,7 @@ function partRow(input: Record<string, unknown>, ownerId: string): Part {
     wood_panel_id: null,
     notes: null,
     photos: [],
+    motif: null,
     ...input,
     id: String(input.id ?? randomUUID()),
     owner_id: ownerId,
@@ -1142,7 +1182,11 @@ async function handleParts(request: IncomingMessage, response: ServerResponse, u
     case "POST": {
       if (config.partInsertDelayMs > 0) await delay(config.partInsertDelayMs);
       const input = await body(request);
-      if (Object.keys(input).some((column) => !PART_WRITABLE.includes(column))) return denied();
+      if (
+        Object.keys(input).some((column) => !PART_WRITABLE.includes(column) || column === "motif")
+      ) {
+        return denied();
+      }
       if (config.failPartInsert) {
         return restError(response, 500, "XX000", "fake-supabase: part insert failure");
       }
@@ -1162,12 +1206,15 @@ async function handleParts(request: IncomingMessage, response: ServerResponse, u
       }
       const rows = eqFilter(own, params);
       for (const row of rows) {
-        const refusal = partRefusal({ ...row, ...input });
+        const refusal = partRefusal(clearStaleMotif(row, { ...row, ...input }));
         if (refusal) return refuse(refusal);
         if (!ownsPanelLink({ ...row, ...input }, viewer)) return policy();
       }
       const updated = rows.map((row) => {
-        const next: Part = { ...row, ...input, updated_at: new Date().toISOString() };
+        const next = {
+          ...clearStaleMotif(row, { ...row, ...input }),
+          updated_at: new Date().toISOString(),
+        } as Part;
         parts.set(next.id, next);
         if (next.category !== row.category) clearSlots(next.id, next.category);
         return next;

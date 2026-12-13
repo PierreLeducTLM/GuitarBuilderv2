@@ -8,6 +8,7 @@ const rosette = (inner: number): RosetteMotif => ({
   kind: "rosette",
   photo: "1700000000001_bcdefghi.png",
   size: [1000, 800],
+  neck: "top",
   centre: [500, 400],
   inner,
   outer: 400,
@@ -19,6 +20,7 @@ const square: PickguardMotif = {
   kind: "pickguard",
   photo: "1700000000000_abcdefgh.jpg",
   size: [100, 100],
+  neck: "top",
   outline: [
     [10, 10],
     [90, 10],

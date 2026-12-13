@@ -1,5 +1,6 @@
 import {
   type Motif,
+  type NeckSide,
   OUTLINE_POINTS,
   type PickguardMotif,
   type Point,
@@ -95,6 +96,7 @@ export function rosetteMotif(
   size: Point,
   marks: RosetteMarks,
   diameter: number | null,
+  neck: NeckSide = "top",
 ): RosetteMotif | null {
   const radii = rosetteRadii(marks);
   if (!radii || !marks.centre || diameter === null) return null;
@@ -102,6 +104,7 @@ export function rosetteMotif(
     kind: "rosette" as const,
     photo,
     size: [size[0], size[1]] as Point,
+    neck,
     centre: [tenth(marks.centre[0]), tenth(marks.centre[1])] as Point,
     inner: radii.inner,
     outer: radii.outer,
@@ -117,12 +120,14 @@ export function pickguardMotif(
   size: Point,
   points: readonly Point[],
   length: number | null,
+  neck: NeckSide = "top",
 ): PickguardMotif | null {
   if (length === null || points.length < OUTLINE_POINTS.min) return null;
   const motif = {
     kind: "pickguard" as const,
     photo,
     size: [size[0], size[1]] as Point,
+    neck,
     outline: points.map(([x, y]): Point => [tenth(x), tenth(y)]),
     length,
   };
@@ -141,6 +146,7 @@ export function motifJson(motif: Motif) {
         kind: motif.kind,
         photo: motif.photo,
         size: [...motif.size],
+        neck: motif.neck,
         centre: [...motif.centre],
         inner: motif.inner,
         outer: motif.outer,
@@ -150,6 +156,7 @@ export function motifJson(motif: Motif) {
         kind: motif.kind,
         photo: motif.photo,
         size: [...motif.size],
+        neck: motif.neck,
         outline: motif.outline.map(([x, y]) => [x, y]),
         length: motif.length,
       };

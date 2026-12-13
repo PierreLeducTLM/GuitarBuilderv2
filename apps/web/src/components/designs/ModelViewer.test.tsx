@@ -240,6 +240,7 @@ describe("ModelViewer", () => {
         kind: "pickguard",
         photo: "1700000000000_abcdefgh.jpg",
         size: [100, 100],
+        neck: "top",
         outline: [
           [0, 0],
           [90, 0],

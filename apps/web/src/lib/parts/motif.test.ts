@@ -39,11 +39,13 @@ describe("rosette marks", () => {
       kind: "rosette",
       photo: PHOTO,
       size: [1000, 800],
+      neck: "top",
       centre: [500, 400],
       inner: 300,
       outer: 400,
       diameter: 120,
     });
+    expect(rosetteMotif(PHOTO, PHOTOS, [1000, 800], marks, 120, "right")?.neck).toBe("right");
     expect(rosetteMotif(PHOTO, PHOTOS, [1000, 800], marks, null)).toBeNull();
     expect(rosetteMotif(PHOTO, PHOTOS, [1000, 800], marks, 300)).toBeNull();
     expect(rosetteMotif("other.jpg", PHOTOS, [1000, 800], marks, 120)).toBeNull();

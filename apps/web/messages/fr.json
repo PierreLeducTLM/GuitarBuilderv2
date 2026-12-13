@@ -1394,6 +1394,17 @@
         "undo": "Annuler le dernier point",
         "field": "Longueur",
         "bad": "Les points doivent être sur la photo, dont au moins 3 différents."
+      },
+      "neck": {
+        "label": "Côté du manche sur la photo",
+        "hint": "Où pointe le manche de la guitare sur cette photo. Le motif est tourné vers le manche sur le modèle.",
+        "tag": "Manche",
+        "side": {
+          "top": "Haut",
+          "right": "Droite",
+          "bottom": "Bas",
+          "left": "Gauche"
+        }
       }
     }
   }

@@ -166,6 +166,7 @@ const trimParts: TrimPart[] = [
       kind: "rosette",
       photo: "1700000000000_abcdefgh.jpg",
       size: [1000, 800],
+      neck: "top",
       centre: [500, 400],
       inner: 300,
       outer: 400,
@@ -182,6 +183,7 @@ const trimParts: TrimPart[] = [
       kind: "pickguard",
       photo: "1700000000001_bcdefghi.png",
       size: [100, 100],
+      neck: "top",
       outline: [
         [10, 10],
         [90, 10],

@@ -214,3 +214,95 @@ test("captures part photos on the model", async ({ page }) => {
   const { writeFile } = await import("node:fs/promises");
   await writeFile(`${OUT}/part-photos-source.png`, photo);
 });
+
+/**
+ * design-trim: a rosette photographed with the neck on the photo's right, its abalone arc
+ * off centre on the photo's left with a star at its bottom left, and a traced pickguard.
+ * The capture shows the photo turned a quarter counterclockwise so its neck side faces the
+ * neck, never mirrored: the arc round the tail side, the star on the tail's treble side. LOOK_ROSETTE_PHOTO may name a real JPEG of
+ * 1024 × 768 marked the same way, to review an owner's photo without storing it here.
+ */
+test("captures a rosette and pickguard from photos", async ({ page }) => {
+  const { encodeRgbPng } = await import("../e2e/png");
+  const { readFile, writeFile } = await import("node:fs/promises");
+  const [cx, cy] = [537, 376];
+  const synthetic = encodeRgbPng(1024, 768, (x, y) => {
+    const r = Math.hypot(x - cx, y - cy);
+    const a = Math.atan2(y - cy, x - cx);
+    if (r < 207) return [40, 26, 18];
+    if (r > 222 && r < 230) return [60, 30, 20];
+    // The arc: on the photo's left (away from the neck), from its top round to its bottom.
+    const arc = Math.hypot(x - (cx - 12), y - (cy + 6));
+    if (arc > 268 && arc < 276 && Math.abs(a) > Math.PI / 3) return [70, 170, 160];
+    if (Math.hypot(x - 420, y - 640) < 22) return [235, 235, 240];
+    return [222, 184, 135];
+  });
+  const real = process.env.LOOK_ROSETTE_PHOTO;
+  const photo = real ? await readFile(real) : synthetic;
+  const guardPhoto = encodeRgbPng(400, 500, (x, y) =>
+    Math.sin(x * 0.05) * Math.sin(y * 0.04) > 0.3 ? [150, 70, 20] : [45, 20, 10],
+  );
+  await seedAccounts();
+  const rosette = await fakeSupabase.seedPart({
+    ownerEmail: LUTHIER.email,
+    name: "Star rosette",
+    category: "rosette",
+    photos: ["1765600000000_rosettel.jpg"],
+    motif: {
+      kind: "rosette",
+      photo: "1765600000000_rosettel.jpg",
+      size: [1024, 768],
+      neck: "right",
+      centre: [cx, cy],
+      inner: 207,
+      outer: 300,
+      diameter: 145,
+    },
+  });
+  await fetch(`${fakeSupabase.url}/__test/part_objects`, {
+    method: "POST",
+    body: JSON.stringify({
+      path: `${rosette.id}/1765600000000_rosettel.jpg`,
+      contentType: real ? "image/jpeg" : "image/png",
+      base64: photo.toString("base64"),
+    }),
+  });
+  const guard = await fakeSupabase.seedPart({
+    ownerEmail: LUTHIER.email,
+    name: "Tortoise guard",
+    category: "pickguard",
+    photos: ["1765600000001_pickgrdl.png"],
+    motif: {
+      kind: "pickguard",
+      photo: "1765600000001_pickgrdl.png",
+      size: [400, 500],
+      neck: "top",
+      outline: [
+        [60, 40],
+        [300, 30],
+        [370, 220],
+        [330, 440],
+        [150, 470],
+        [40, 300],
+      ],
+      length: 130,
+    },
+  });
+  await fakeSupabase.seedPartObject(`${guard.id}/1765600000001_pickgrdl.png`, guardPhoto);
+  const design = await fakeSupabase.seedDesign({
+    ownerEmail: LUTHIER.email,
+    name: "OM #1",
+    rosette_part_id: rosette.id,
+    pickguard_part_id: guard.id,
+  });
+  await signIn(page, LUTHIER, `/designs/${design.id}?view=3d`);
+  await expect(model(page, "OM #1")).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2_000);
+  const presets = page.getByRole("group", { name: v.views });
+  for (const preset of ["front", "threeQuarter"] as const) {
+    await presets.getByRole("button", { name: v.presets[preset], exact: true }).click();
+    await settled(page, "OM #1");
+    await model(page, "OM #1").screenshot({ path: `${OUT}/trim-${preset}.png` });
+  }
+  await writeFile(`${OUT}/trim-rosette-source.${real ? "jpg" : "png"}`, photo);
+});

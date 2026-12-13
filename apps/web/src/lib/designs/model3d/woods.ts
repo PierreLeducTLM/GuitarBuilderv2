@@ -1,11 +1,12 @@
-import type {
-  GuitarModel,
-  PickguardMotif,
-  PickguardPosition,
-  Point,
-  RosetteMotif,
-  TrimSlot,
-  WoodSlot,
+import {
+  type GuitarModel,
+  neckTurn,
+  type PickguardMotif,
+  type PickguardPosition,
+  type Point,
+  type RosetteMotif,
+  type TrimSlot,
+  type WoodSlot,
 } from "@gb/geometry";
 import { finish, type WoodFinish, type WoodName } from "@gb/ui/tokens";
 import {
@@ -26,6 +27,7 @@ import {
   grain,
   linearColor,
   random,
+  withAlpha,
 } from "./finish";
 import type { PartName } from "./geometry";
 
@@ -365,10 +367,14 @@ export const ROSETTE_CANVAS = 1024;
 /** The longest side of a pickguard's texture, in pixels. */
 export const PICKGUARD_CANVAS = 2048;
 
+/** The share of a rosette's outer radius over which its photo fades into the top. */
+export const ROSETTE_FADE = 0.06;
+
 /**
  * Draws the square of a rosette photo around its marked centre, as wide as its outer
- * circle, over the top's lighter colour where the photo ends. The marks are scaled from
- * the size they were made on to the photo as loaded.
+ * circle, turned so the photo's neck side is at the top. The marks are scaled from the
+ * size they were made on to the photo as loaded. Outside the outer circle the texture is
+ * clear, and the photo fades out over its last `ROSETTE_FADE`, so the top shows around it.
  */
 export function drawRosette(
   ctx: CanvasRenderingContext2D,
@@ -376,13 +382,37 @@ export function drawRosette(
   image: PhotoImage,
   motif: RosetteMotif,
 ): void {
-  ctx.fillStyle = finish.wood.spruce.base[1];
-  ctx.fillRect(0, 0, side, side);
+  ctx.clearRect(0, 0, side, side);
   const sx = image.width / motif.size[0];
   const sy = image.height / motif.size[1];
   const [cx, cy] = motif.centre;
   const r = motif.outer;
-  ctx.drawImage(image, (cx - r) * sx, (cy - r) * sy, 2 * r * sx, 2 * r * sy, 0, 0, side, side);
+  // Turned about the middle so the photo's neck side is at the top, towards the neck.
+  ctx.save();
+  ctx.translate(side / 2, side / 2);
+  ctx.rotate((neckTurn(motif.neck) * Math.PI) / 180);
+  ctx.drawImage(
+    image,
+    (cx - r) * sx,
+    (cy - r) * sy,
+    2 * r * sx,
+    2 * r * sy,
+    -side / 2,
+    -side / 2,
+    side,
+    side,
+  );
+  ctx.restore();
+  // Only the mask's alpha counts with destination-in; its colour is not seen.
+  const half = side / 2;
+  const fade = ctx.createRadialGradient(half, half, half * (1 - ROSETTE_FADE), half, half, half);
+  const mask = finish.wood.spruce.base[1];
+  fade.addColorStop(0, withAlpha(mask, 1));
+  fade.addColorStop(1, withAlpha(mask, 0));
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, side, side);
+  ctx.globalCompositeOperation = "source-over";
 }
 
 /** The size of a pickguard's texture: the photo's, at most `PICKGUARD_CANVAS` on its long side. */
@@ -509,6 +539,7 @@ export function createWoodMaterials(
         ? new MeshPhysicalMaterial({
             map,
             ...gloss,
+            transparent: true,
             polygonOffset: true,
             polygonOffsetFactor: -1,
             polygonOffsetUnits: -1,
@@ -601,7 +632,7 @@ export function createWoodMaterials(
       // A rosette's texture depends on its marks; a pickguard's is the photo as it is.
       const key =
         motif.kind === "rosette"
-          ? `${kind}:${url}:${motif.size.join("x")}:${motif.centre.join(",")}:${motif.outer}`
+          ? `${kind}:${url}:${motif.size.join("x")}:${motif.centre.join(",")}:${motif.outer}:${motif.neck}`
           : `${kind}:${url}`;
       const made = photoMaterials.get(key);
       if (made) return made.material;

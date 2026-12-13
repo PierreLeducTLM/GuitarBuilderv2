@@ -241,6 +241,7 @@ describe("rosette and pickguard from photos (design-trim)", () => {
     kind: "rosette",
     photo: "1700000000001_bcdefghi.png",
     size: [1000, 800],
+    neck: "top",
     centre: [500, 400],
     inner: 360,
     outer: 400,
@@ -250,6 +251,7 @@ describe("rosette and pickguard from photos (design-trim)", () => {
     kind: "pickguard",
     photo: "1700000000000_abcdefgh.jpg",
     size: [100, 100],
+    neck: "top",
     outline: [
       [10, 10],
       [90, 10],

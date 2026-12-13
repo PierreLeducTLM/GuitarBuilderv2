@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(38);
 
 create schema tests;
 grant usage on schema tests to anon, authenticated, service_role;
@@ -76,6 +76,24 @@ select results_eq(
   $$ select motif ->> 'diameter' from public.parts where name = 'Abalone rosette' $$,
   $$ values ('120') $$,
   'the marks are kept');
+select lives_ok(
+  $$ select tests.rosette('{"kind": "rosette", "photo": "1700000000001_bcdefghi.png", "size": [1000, 800],
+       "neck": "right", "centre": [500, 400], "inner": 300, "outer": 400, "diameter": 120}') $$,
+  'the marks may say the neck is on the photo''s right');
+select throws_ok(
+  $$ select tests.rosette('{"kind": "rosette", "photo": "1700000000001_bcdefghi.png", "size": [1000, 800],
+       "neck": "up", "centre": [500, 400], "inner": 300, "outer": 400, "diameter": 120}') $$,
+  '23514', null,
+  'a neck side other than top, right, bottom or left is refused');
+select throws_ok(
+  $$ select tests.rosette('{"kind": "rosette", "photo": "1700000000001_bcdefghi.png", "size": [1000, 800],
+       "neck": 1, "centre": [500, 400], "inner": 300, "outer": 400, "diameter": 120}') $$,
+  '23514', null,
+  'a neck side that is not text is refused');
+select lives_ok(
+  $$ select tests.guard('{"kind": "pickguard", "photo": "1700000000002_cdefghij.webp", "size": [600, 900],
+       "neck": "left", "outline": [[10, 10], [500, 40], [550, 800]], "length": 150}') $$,
+  'a pickguard''s marks may say which side the neck is on');
 select throws_ok(
   $$ select tests.rosette('{"kind": "pickguard", "photo": "1700000000001_bcdefghi.png", "size": [1000, 800],
        "outline": [[0, 0], [10, 0], [0, 10]], "length": 150}') $$,

@@ -17,6 +17,7 @@ import {
   photoSurfaces,
   pickguardCanvasSize,
   ROSETTE_CANVAS,
+  ROSETTE_FADE,
   slotPhoto,
 } from "./woods";
 
@@ -35,6 +36,9 @@ function recorder() {
       if (key in target) return target[key];
       return (...args: unknown[]) => {
         calls.push([String(key), ...args]);
+        if (key === "createRadialGradient") {
+          return { addColorStop: (...stop: unknown[]) => calls.push(["addColorStop", ...stop]) };
+        }
       };
     },
     set(target, key, value) {
@@ -234,6 +238,7 @@ describe("Rosette and pickguard textures (design-trim)", () => {
     kind: "rosette",
     photo: "1700000000000_abcdefgh.jpg",
     size: [1000, 800],
+    neck: "top",
     centre: [500, 400],
     inner: 300,
     outer: 400,
@@ -243,6 +248,7 @@ describe("Rosette and pickguard textures (design-trim)", () => {
     kind: "pickguard",
     photo: "1700000000001_bcdefghi.png",
     size: [600, 900],
+    neck: "top",
     outline: [
       [10, 10],
       [500, 40],
@@ -251,19 +257,30 @@ describe("Rosette and pickguard textures (design-trim)", () => {
     length: 150,
   };
 
-  it("draws the square around the rosette's centre over the top's colour", () => {
-    const { ctx, calls, fills } = recorder();
+  it("draws the square around the rosette's centre, fading out at the outer edge", () => {
+    const { ctx, calls } = recorder();
     drawRosette(ctx, 1024, image(1000, 800), rosette);
-    expect(fills).toEqual([finish.wood.spruce.base[1]]);
-    expect(calls.at(-1)).toEqual([
+    expect(calls[0]).toEqual(["clearRect", 0, 0, 1024, 1024]);
+    expect(calls.find(([name]) => name === "createRadialGradient")).toEqual([
+      "createRadialGradient",
+      512,
+      512,
+      512 * (1 - ROSETTE_FADE),
+      512,
+      512,
+      512,
+    ]);
+    expect(ctx.globalCompositeOperation).toBe("source-over");
+    expect(calls.at(-1)).toEqual(["fillRect", 0, 0, 1024, 1024]);
+    expect(calls.find(([name]) => name === "drawImage")).toEqual([
       "drawImage",
       expect.anything(),
       100,
       0,
       800,
       800,
-      0,
-      0,
+      -512,
+      -512,
       1024,
       1024,
     ]);
@@ -272,18 +289,43 @@ describe("Rosette and pickguard textures (design-trim)", () => {
   it("follows the photo when it loads at another size than it was marked on", () => {
     const { ctx, calls } = recorder();
     drawRosette(ctx, 1024, image(2000, 1600), rosette);
-    expect(calls.at(-1)).toEqual([
+    expect(calls.find(([name]) => name === "drawImage")).toEqual([
       "drawImage",
       expect.anything(),
       200,
       0,
       1600,
       1600,
-      0,
-      0,
+      -512,
+      -512,
       1024,
       1024,
     ]);
+  });
+
+  it("turns the rosette so the photo's neck side faces the neck", () => {
+    const turn = (neck: RosetteMotif["neck"]) => {
+      const { ctx, calls } = recorder();
+      drawRosette(ctx, 1024, image(1000, 800), { ...rosette, neck });
+      return calls;
+    };
+    const top = turn("top");
+    expect(names(top).slice(0, 6)).toEqual([
+      "clearRect",
+      "save",
+      "translate",
+      "rotate",
+      "drawImage",
+      "restore",
+    ]);
+    expect(top.find(([name]) => name === "translate")).toEqual(["translate", 512, 512]);
+    const angle = (neck: RosetteMotif["neck"]) =>
+      turn(neck).find(([name]) => name === "rotate")?.[1] as number;
+    expect(angle("top")).toBe(0);
+    // A neck on the photo's right is turned a quarter counterclockwise to the top.
+    expect(angle("right")).toBeCloseTo(-Math.PI / 2, 12);
+    expect(angle("bottom")).toBeCloseTo(Math.PI, 12);
+    expect(angle("left")).toBeCloseTo(Math.PI / 2, 12);
   });
 
   it("keeps a pickguard photo's proportions, at most 2048 pixels long", () => {

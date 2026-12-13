@@ -239,13 +239,7 @@ export function tracedPickguard(outline: readonly Point[], uv: readonly Point[])
       3,
     ),
   );
-  g.setAttribute(
-    "uv",
-    new Float32BufferAttribute(
-      uv.flatMap(([u, v]) => [u, v]),
-      2,
-    ),
-  );
+  g.setAttribute("uv", new Float32BufferAttribute(uv.flat(), 2));
   // Each face counterclockwise as seen from above, so it looks up.
   g.setIndex(
     triangles.flatMap((triangle) => {

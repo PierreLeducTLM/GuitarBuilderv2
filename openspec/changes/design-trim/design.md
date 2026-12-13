@@ -95,9 +95,19 @@ Three columns: `pickguard_offset_x_mm` and `pickguard_offset_y_mm` (−150 to 15
 
 "Save" writes `motif` through the client under the owner's policy. "Remove" clears it.
 
+### 8. The neck side of a photo
+
+The owner's first example photo had the neck pointing to the photo's right, so "the photo's top faces the neck" would have turned the rosette a quarter. Both dialogs therefore ask "Neck side of the photo": Top, Right, Bottom or Left. The answer is stored with the marks as `neck`. Migration `20261219130000_design_trim_neck.sql` replaces `part_motif_is_valid` so that `neck` is optional and must be one of the four; marks stored before it have the neck at the top.
+
+On the model the photo is only turned, never mirrored:
+- **Rosette:** the texture is drawn turned about its centre (`neckTurn`).
+- **Pickguard:** the outline's offsets are turned onto the top (`photoToTop`) before the design's rotation. The texture coordinates stay the photo's.
+
+The rosette texture is clear outside the outer circle and fades over its last 6 %, so the model's own top shows around it, whatever its wood or photo.
+
 ## Decided without the owner
 
-- **No motif rotation.** The rosette photo's top faces the neck, and the rosette cannot be turned.
+- **Neck side, no free rotation.** The rosette turns only by quarters, from the photo's neck side.
 - **Pickguard placement:**
   - the clicked outline is smoothed;
   - the pickguard's real length is its largest extent;

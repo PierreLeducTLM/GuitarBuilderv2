@@ -165,6 +165,13 @@ The "Woods" group below the designer's inputs (`design-woods`) puts the owner's 
 
 When the part chosen for the Top, Back or Sides has photos, the 3D view shows its cover photo (its first photo) on that surface instead of the species (`design-woods`: Part Photos on the Model). The photo is turned so that its long side runs along the board's grain. It covers the surface without being stretched, and the excess is cropped. A two-piece part is bookmatched: one half shows the photo and the other its mirror image. The species finish shows while the photo loads, and stays if the photo can't be loaded. The Neck, Fretboard, Bridge and Binding keep the species. The designer page signs a one-hour link to the cover photo of each of the owner's wood parts; administrators get none. Review captures are in `docs/design/part-photos-on-model/`.
 
+A rosette and a pickguard can also come from the parts inventory (`design-trim`, migrations `supabase/migrations/20261219120000_design_trim.sql` and `20261219130000_design_trim_neck.sql`). On a Rosette or Pickguard part with photos, "Prepare for the 3D model" opens a dialog on one of its photos:
+- **Rosette:** mark the centre, the inner edge and the outer edge, and enter the outer diameter in mm. The outer circle may take in an off-centre motif, such as an arc with inlays.
+- **Pickguard:** click around its outline and enter its length, its largest distance across, in mm.
+- **Both:** choose which side of the photo the neck points to.
+
+The marks are stored with the part (`parts.motif`, in photo pixels), checked by the database, and cleared when their photo is removed or the category changes. In the designer, "Rosette and pickguard" offers the owner's parts of each category. A prepared part shows on the 3D model at its real size: the rosette as a ring of the photo round the soundhole, fading into the top at its edge, and the pickguard as the traced shape. The pickguard can be moved with Across, Along and Rotation. Warnings say when the pickguard passes the body's edge, covers the soundhole or overlaps the rosette, and when the rosette's inner edge is inside the soundhole. `look/capture.look.ts` saves a review capture; `LOOK_ROSETTE_PHOTO` may name a real 1024 × 768 rosette photo to review without adding it to the repository.
+
 The slots are the columns `top_part_id` … `binding_part_id` of `guitar_designs` (migration `supabase/migrations/20261215120000_design_woods.sql`). Two triggers keep them right whatever the client sends:
 - `guitar_designs_check_woods` refuses a part that is missing, belongs to someone else or is of another category (error 23514);
 - `parts_clear_moved` empties the slots that hold a part whose category changes; deleting a part empties them through `on delete set null`.
