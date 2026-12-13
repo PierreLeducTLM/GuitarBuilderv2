@@ -1042,7 +1042,11 @@
       "bridgeAboveWaist": "Le chevalet est au-dessus de la taille",
       "bridgeNearTail": "Le chevalet est trop près du bas de caisse",
       "fretboardOverSoundhole": "La touche chevauche la rosace",
-      "soundholeReachesBridge": "La rosace atteint le chevalet"
+      "soundholeReachesBridge": "La rosace atteint le chevalet",
+      "pickguardPastEdge": "La plaque de protection dépasse le bord de la caisse",
+      "pickguardOverSoundhole": "La plaque de protection couvre l'ouverture de la rosace",
+      "pickguardOverRosette": "La plaque de protection chevauche le décor de la rosace",
+      "rosetteInsideSoundhole": "Le bord intérieur du décor de la rosace est dans son ouverture"
     },
     "frets": {
       "title": "Position des frettes",
@@ -1183,6 +1187,25 @@
         "body": "Caisse",
         "saddle": "Sillet"
       }
+    },
+    "trim": {
+      "title": "Rosace et plaque de protection",
+      "hint": "Choisissez une rosace et une plaque de protection parmi vos pièces. Une pièce préparée apparaît dans la vue 3D à sa taille réelle.",
+      "default": "Par défaut",
+      "none": "Aucune pièce dans cette catégorie",
+      "addParts": "Ouvrir les pièces",
+      "openPart": "Ouvrir {name}",
+      "notPrepared": "Pas préparée pour le modèle 3D",
+      "prepare": "Préparer {name}",
+      "shown": "La vue 3D montre la photo de cette pièce.",
+      "position": "Position de la plaque de protection",
+      "across": "En travers",
+      "along": "En long",
+      "rotation": "Rotation",
+      "acrossHint": "Vers le côté aigu",
+      "alongHint": "Vers le manche",
+      "rotationHint": "Sens antihoraire, vue de face",
+      "rangeDegrees": "{field} doit être entre {min} et {max}°"
     }
   },
   "parts": {

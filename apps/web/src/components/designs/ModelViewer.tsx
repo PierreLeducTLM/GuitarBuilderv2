@@ -11,6 +11,8 @@ import { supportsWebGL } from "@/lib/designs/model3d/support";
 import { DEFAULT_VIEW, VIEW_PRESETS, type ViewPreset } from "@/lib/designs/model3d/views";
 import {
   createWoodMaterials,
+  type ModelTrim,
+  NO_MODEL_TRIM,
   type WoodChoices,
   type WoodMaterials,
 } from "@/lib/designs/model3d/woods";
@@ -21,6 +23,8 @@ export interface ModelViewerProps {
   design: Design;
   /** The woods chosen for the design's slots (design-woods). */
   woods?: WoodChoices;
+  /** The rosette and pickguard from parts' photos (design-trim). */
+  trim?: ModelTrim;
   describedBy: string;
 }
 
@@ -42,7 +46,13 @@ const reducedMotion = () =>
  * finish, rebuilds the guitar on every valid design with the camera kept, and renders
  * on demand. Loaded with `React.lazy` only when the 3D view is chosen.
  */
-export function ModelViewer({ name, design, woods = NO_WOODS, describedBy }: ModelViewerProps) {
+export function ModelViewer({
+  name,
+  design,
+  woods = NO_WOODS,
+  trim = NO_MODEL_TRIM,
+  describedBy,
+}: ModelViewerProps) {
   const t = useTranslations("designs.view3d");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -51,6 +61,8 @@ export function ModelViewer({ name, design, woods = NO_WOODS, describedBy }: Mod
   designRef.current = design;
   const woodsRef = useRef(woods);
   woodsRef.current = woods;
+  const trimRef = useRef(trim);
+  trimRef.current = trim;
   /** The design the stage last built, so a render with the same design builds nothing. */
   const builtRef = useRef<Design | null>(null);
   const [supported] = useState(supportsWebGL);
@@ -83,6 +95,7 @@ export function ModelViewer({ name, design, woods = NO_WOODS, describedBy }: Mod
     }
     stageRef.current = stage;
     stage.setWoods(woodsRef.current);
+    stage.setTrim(trimRef.current);
     stage.setDesign(designRef.current);
     builtRef.current = designRef.current;
     stage.setReflection(reflectionRef.current);
@@ -132,6 +145,14 @@ export function ModelViewer({ name, design, woods = NO_WOODS, describedBy }: Mod
   useEffect(() => {
     stageRef.current?.setWoods(woods);
   }, [woods]);
+
+  // A changed rosette or pickguard rebuilds the model; the camera stays.
+  const shownTrim = useRef(trim);
+  useEffect(() => {
+    if (shownTrim.current === trim) return;
+    shownTrim.current = trim;
+    stageRef.current?.setTrim(trim);
+  }, [trim]);
 
   if (!supported) return <ModelMessage messageKey="unavailable" />;
 

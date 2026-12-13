@@ -56,6 +56,7 @@ export const PART_MATERIAL: Readonly<Record<PartName, MaterialKey>> = {
   rosettePurfling: "purfling",
   rosetteBinding: "ivoroid",
   rosetteAbalone: "abalone",
+  rosettePhoto: "abalone",
   pickguard: "tortoise",
   fretboard: "ebony",
   frets: "nickel",

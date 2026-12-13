@@ -4,7 +4,7 @@ import type { Design } from "@gb/geometry";
 import { CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { lazy, Suspense, useEffect, useState } from "react";
-import type { WoodChoices } from "@/lib/designs/model3d/woods";
+import type { ModelTrim, WoodChoices } from "@/lib/designs/model3d/woods";
 import { ModelMessage } from "./ModelMessage";
 
 /**
@@ -22,12 +22,14 @@ export interface ModelViewProps {
   stale: boolean;
   /** The woods chosen for the design's slots (design-woods). */
   woods?: WoodChoices;
+  /** The rosette and pickguard from parts' photos (design-trim). */
+  trim?: ModelTrim;
   /** The id of the readouts that describe the model. */
   describedBy: string;
 }
 
 /** guitar-3d-view: the 3D view in the designer, or why it cannot be shown. */
-export function ModelView({ name, design, stale, woods, describedBy }: ModelViewProps) {
+export function ModelView({ name, design, stale, woods, trim, describedBy }: ModelViewProps) {
   const t = useTranslations("designs.view3d");
   // WebGL exists only in the browser: the viewer starts after the first client render.
   const [mounted, setMounted] = useState(false);
@@ -38,7 +40,13 @@ export function ModelView({ name, design, stale, woods, describedBy }: ModelView
     <div className="relative">
       {mounted ? (
         <Suspense fallback={loading}>
-          <ModelViewer name={name} design={design} woods={woods} describedBy={describedBy} />
+          <ModelViewer
+            name={name}
+            design={design}
+            woods={woods}
+            trim={trim}
+            describedBy={describedBy}
+          />
         </Suspense>
       ) : (
         loading

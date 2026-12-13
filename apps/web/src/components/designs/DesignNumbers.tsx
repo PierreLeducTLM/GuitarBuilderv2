@@ -1,6 +1,13 @@
 "use client";
 
-import { type Design, type DesignWarning, fretboard, readouts, roundHalfAway } from "@gb/geometry";
+import {
+  type Design,
+  type DesignWarning,
+  fretboard,
+  readouts,
+  roundHalfAway,
+  type TrimWarning,
+} from "@gb/geometry";
 import { Panel } from "@gb/ui";
 import { TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -56,7 +63,11 @@ export function DesignReadouts({ design, id }: { design: Design; id: string }) {
 }
 
 /** guitar-design: Design Warnings. Nothing is shown while no warning holds. */
-export function DesignWarnings({ warnings }: { warnings: readonly DesignWarning[] }) {
+export function DesignWarnings({
+  warnings,
+}: {
+  warnings: readonly (DesignWarning | TrimWarning)[];
+}) {
   const t = useTranslations("designs.warnings");
   if (warnings.length === 0) return null;
   return (

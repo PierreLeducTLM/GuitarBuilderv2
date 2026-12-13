@@ -15,9 +15,9 @@
 
 ## 4. Designer
 
-- [ ] 4.1 List the owner's Rosette and Pickguard parts with their marks and a signed photo link. Verify unit tests, the administrator included
-- [ ] 4.2 Add the "Rosette and pickguard" group, the pickguard position inputs, saving, unsaved changes and "Duplicate", and the trim warnings, in English and French. Verify component tests
-- [ ] 4.3 Show the rosette ring and the pickguard with their photos in the 3D view, with the default while loading or on failure. Verify unit tests with a fake loader
+- [x] 4.1 List the owner's Rosette and Pickguard parts with their marks and a signed photo link. Verify unit tests, the administrator included
+- [x] 4.2 Add the "Rosette and pickguard" group, the pickguard position inputs, saving, unsaved changes and "Duplicate", and the trim warnings, in English and French. Verify component tests
+- [x] 4.3 Show the rosette ring and the pickguard with their photos in the 3D view, with the default while loading or on failure. Verify unit tests with a fake loader
 
 ## 5. End-to-end and docs
 

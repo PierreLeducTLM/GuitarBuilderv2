@@ -13,11 +13,11 @@ A luthier builds with a real rosette and a real pickguard, bought or made, and w
 
   The marks are saved with the part, so every design that uses it shows the same rosette or pickguard.
 - **Two new slots.** A design gets Rosette and Pickguard slots in a new "Rosette and pickguard" group below Woods. The rules are those of the wood slots: only the owner's parts of the category, saved with "Save", copied by "Duplicate", emptied when the part is deleted or moves to another category.
-- **Rosette on the model.** A prepared rosette replaces the default rosette rings with the photo's ring, at its real size, centred on the sound hole.
+- **Rosette on the model.** A prepared rosette replaces the default rosette rings with the photo's ring, at its real size, centred on the soundhole.
 - **Pickguard on the model.** A prepared pickguard replaces the default pickguard with the traced shape at its real size, showing the photo.
   - It starts where the default pickguard is.
   - The design's "Pickguard position" (across, along, rotation) moves and turns it.
-- **Warnings.** New warnings say when the pickguard goes past the body's edge, over the sound hole or over the rosette, and when the rosette's inner edge is inside the sound hole.
+- **Warnings.** New warnings say when the pickguard goes past the body's edge, over the soundhole or over the rosette, and when the rosette's inner edge is inside the soundhole.
 - **Privacy.** Only the owner's page receives signed links to these photos, as for wood parts.
 
 ## Capabilities

@@ -1042,7 +1042,11 @@
       "bridgeAboveWaist": "The bridge is above the waist",
       "bridgeNearTail": "The bridge is too close to the tail",
       "fretboardOverSoundhole": "The fretboard overlaps the soundhole",
-      "soundholeReachesBridge": "The soundhole reaches the bridge"
+      "soundholeReachesBridge": "The soundhole reaches the bridge",
+      "pickguardPastEdge": "The pickguard goes past the body's edge",
+      "pickguardOverSoundhole": "The pickguard covers the soundhole",
+      "pickguardOverRosette": "The pickguard overlaps the rosette",
+      "rosetteInsideSoundhole": "The rosette's inner edge is inside the soundhole"
     },
     "frets": {
       "title": "Fret positions",
@@ -1183,6 +1187,25 @@
         "body": "Body",
         "saddle": "Saddle"
       }
+    },
+    "trim": {
+      "title": "Rosette and pickguard",
+      "hint": "Choose a rosette and a pickguard from your parts. A prepared part shows on the 3D view at its real size.",
+      "default": "Default",
+      "none": "No parts in this category",
+      "addParts": "Open Parts",
+      "openPart": "Open {name}",
+      "notPrepared": "Not prepared for the 3D model",
+      "prepare": "Prepare {name}",
+      "shown": "The 3D view shows this part's photo.",
+      "position": "Pickguard position",
+      "across": "Across",
+      "along": "Along",
+      "rotation": "Rotation",
+      "acrossHint": "Towards the treble side",
+      "alongHint": "Towards the neck",
+      "rotationHint": "Counterclockwise, seen from the front",
+      "rangeDegrees": "{field} must be between {min} and {max}°"
     }
   },
   "parts": {

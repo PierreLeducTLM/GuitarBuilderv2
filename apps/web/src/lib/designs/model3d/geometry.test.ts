@@ -6,11 +6,21 @@ import {
   guitarModel,
   MODEL,
   newDesignValues,
+  type PickguardMotif,
+  type RosetteMotif,
 } from "@gb/geometry";
 import type { BufferGeometry } from "three";
 import { Box3, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { BODY_PARTS, buildGeometries, disposeGeometries, fretRods, PART_NAMES } from "./geometry";
+import {
+  BODY_PARTS,
+  buildGeometries,
+  disposeGeometries,
+  fretRods,
+  PART_NAMES,
+  photoRing,
+  tracedPickguard,
+} from "./geometry";
 
 const orchestra = (o: Partial<Design> = {}): Design => ({
   ...newDesignValues("steel_string", "orchestra"),
@@ -36,7 +46,9 @@ describe("guitar meshes", () => {
 
   it("builds every part, free of NaN, with normals and UVs", () => {
     expect(Object.keys(parts).sort()).toEqual([...PART_NAMES].sort());
-    for (const name of PART_NAMES) {
+    // Without a rosette from a photo, its ring is empty.
+    expect(parts.rosettePhoto.getAttribute("position")).toBeUndefined();
+    for (const name of PART_NAMES.filter((part) => part !== "rosettePhoto")) {
       const g = parts[name];
       const p = g.getAttribute("position");
       expect(p.count, name).toBeGreaterThan(0);
@@ -220,5 +232,92 @@ describe("guitar meshes", () => {
     // Reported rather than enforced: CI machines vary (task 5.2).
     console.info(`Rebuild of the Orchestra defaults: ${elapsed.toFixed(1)} ms`);
     expect(elapsed).toBeGreaterThan(0);
+  });
+});
+
+describe("rosette and pickguard from photos (design-trim)", () => {
+  const design = orchestra();
+  const rosette: RosetteMotif = {
+    kind: "rosette",
+    photo: "1700000000001_bcdefghi.png",
+    size: [1000, 800],
+    centre: [500, 400],
+    inner: 360,
+    outer: 400,
+    diameter: 120,
+  };
+  const pickguard: PickguardMotif = {
+    kind: "pickguard",
+    photo: "1700000000000_abcdefgh.jpg",
+    size: [100, 100],
+    outline: [
+      [10, 10],
+      [90, 10],
+      [90, 90],
+      [10, 90],
+    ],
+    length: 30,
+  };
+  const parts = buildGeometries(design, { rosette, pickguard });
+  const uvs = (g: BufferGeometry) => {
+    const uv = g.getAttribute("uv");
+    return Array.from({ length: uv.count }, (_, i) => [uv.getX(i), uv.getY(i)] as const);
+  };
+
+  it("replaces the rings with one ring of the photo, 54 to 60 mm around the soundhole", () => {
+    for (const ring of ["rosettePurfling", "rosetteBinding", "rosetteAbalone"] as const) {
+      expect(parts[ring].getAttribute("position")).toBeUndefined();
+    }
+    const cy = design.soundholePosition;
+    const radii = vertices(parts.rosettePhoto).map((v) => Math.hypot(v.x, v.y + cy));
+    expect(Math.min(...radii)).toBeCloseTo(54, 4);
+    expect(Math.max(...radii)).toBeCloseTo(60, 4);
+  });
+
+  it("maps the ring to the square of the rosette's diameter, the top towards the neck", () => {
+    const g = photoRing(45, 60, 146);
+    const points = vertices(g);
+    uvs(g).forEach(([u, v], i) => {
+      const p = points[i] as Vector3;
+      expect(u).toBeCloseTo(0.5 + p.x / 120, 6);
+      expect(v).toBeCloseTo(0.5 + (p.y + 146) / 120, 6);
+    });
+    expect(Math.max(...uvs(g).map(([, v]) => v))).toBeCloseTo(1, 6);
+  });
+
+  it("triangulates the traced pickguard facing up, with its photo coordinates", () => {
+    const g = tracedPickguard(
+      [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ],
+      [
+        [0, 1],
+        [1, 1],
+        [1, 0],
+        [0, 0],
+      ],
+    );
+    expect(g.getIndex()?.count).toBe(6);
+    expect(averageNormal(g).z).toBe(1);
+    // The faces wind counterclockwise as seen from above.
+    const index = g.getIndex()?.array ?? [];
+    const p = vertices(g);
+    const [a, b, c] = [0, 1, 2].map((k) => p[index[k] as number] as Vector3) as [
+      Vector3,
+      Vector3,
+      Vector3,
+    ];
+    const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    expect(cross).toBeGreaterThan(0);
+    expect(uvs(g)[2]).toEqual([1, 0]);
+  });
+
+  it("builds the traced pickguard on the top", () => {
+    const placed = guitarModel(design, { pickguard });
+    expect(parts.pickguard.getAttribute("position").count).toBe(placed.pickguard.length);
+    for (const v of vertices(parts.pickguard)) expect(v.z).toBeCloseTo(0.1, 6);
   });
 });

@@ -10,6 +10,7 @@ import {
   Float32BufferAttribute,
   Group,
   HemisphereLight,
+  type Material,
   Mesh,
   MeshBasicMaterial,
   PCFSoftShadowMap,
@@ -36,6 +37,8 @@ import {
 import { presetCamera, type ViewPreset } from "./views";
 import {
   isPhotoSlot,
+  type ModelTrim,
+  NO_MODEL_TRIM,
   type PhotoSlot,
   type PhotoSurface,
   photoSurfaces,
@@ -124,6 +127,11 @@ export interface Stage {
   setReflection(on: boolean): void;
   /** Shows the chosen woods; the geometry and the camera stay. */
   setWoods(choices: WoodChoices): void;
+  /**
+   * Shows the rosette and pickguard from parts' photos, each once its photo has loaded
+   * (design-trim); the camera stays.
+   */
+  setTrim(trim: ModelTrim): void;
   setView(preset: ViewPreset, instant?: boolean): void;
   resize(width: number, height: number): void;
   /** Turns the camera around the target by whole key steps. */
@@ -177,6 +185,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
   let meshes: Mesh[] = [];
   let reflection = false;
   let woods: WoodChoices = {};
+  let trim: ModelTrim = NO_MODEL_TRIM;
+  /** The materials of the trim shown, once their photos have loaded. */
+  let trimShown: { rosette: Material | null; pickguard: Material | null } = {
+    rosette: null,
+    pickguard: null,
+  };
   let design: Design | null = null;
   /** The sizes the photo slots' textures stand for, for the current design. */
   let surfaces: Readonly<Record<PhotoSlot, PhotoSurface>> | null = null;
@@ -214,6 +228,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
   function materialOf(name: PartName) {
     // While the reflection lines are on, the body is a mirror whatever its wood.
     if (reflection && BODY_PARTS.includes(name)) return options.finish.mirror;
+    if (name === "rosettePhoto" && trimShown.rosette) return trimShown.rosette;
+    if (name === "pickguard" && trimShown.pickguard) return trimShown.pickguard;
     const slot = slotOf(name);
     // A part's photo, once loaded, takes the place of its species (Part Photos on the Model).
     const photo = slot ? slotPhoto(slot, woods[slot]) : null;
@@ -239,10 +255,29 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     requestRender();
   }
 
-  function setDesign(next: Design) {
+  /** A trim photo has loaded: the guitar is built again with it. */
+  function trimReady() {
+    if (!disposed && design) build(design);
+  }
+
+  function build(next: Design) {
     design = next;
     surfaces = photoSurfaces(guitarModel(next));
-    const built = buildGeometries(next);
+    const materials = options.woods;
+    const rosette =
+      trim.rosette && materials
+        ? materials.trimMaterial("rosette", trim.rosette.photo, trim.rosette.motif, trimReady)
+        : null;
+    const pickguard =
+      trim.pickguard && materials
+        ? materials.trimMaterial("pickguard", trim.pickguard.photo, trim.pickguard.motif, trimReady)
+        : null;
+    trimShown = { rosette, pickguard };
+    const built = buildGeometries(next, {
+      rosette: rosette ? trim.rosette?.motif : null,
+      pickguard: pickguard ? trim.pickguard?.motif : null,
+      position: trim.position,
+    });
     const group = new Group();
     const made: Mesh[] = [];
     for (const name of PART_NAMES) {
@@ -305,7 +340,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     renderer,
     camera,
     controls,
-    setDesign,
+    setDesign: build,
+    setTrim(next) {
+      trim = next;
+      if (design) build(design);
+    },
     setWoods(choices) {
       woods = choices;
       applyMaterials();

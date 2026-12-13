@@ -7,7 +7,7 @@ import { AppProviders } from "@/components/AppProviders";
 import { NavigationGuardProvider } from "@/components/shell/NavigationGuard";
 import { NO_TRIM, NO_WOODS } from "@/lib/designs/columns";
 import type { StoredDesign } from "@/lib/designs/types";
-import type { WoodPart } from "@/lib/parts/types";
+import type { TrimPart, WoodPart } from "@/lib/parts/types";
 import { createClient } from "@/lib/supabase/client";
 import { renderWithIntl } from "@/test/intl";
 
@@ -21,8 +21,22 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/supabase/client", () => ({ createClient: vi.fn() }));
 // The 3D view itself is tested in ModelViewer.test.tsx; here it is a marker.
 vi.mock("./ModelView", () => ({
-  ModelView: ({ name, stale, woods }: { name: string; stale: boolean; woods?: object }) => (
-    <div data-testid="model-view" data-woods={woods ? JSON.stringify(woods) : "none"}>
+  ModelView: ({
+    name,
+    stale,
+    woods,
+    trim,
+  }: {
+    name: string;
+    stale: boolean;
+    woods?: object;
+    trim?: object;
+  }) => (
+    <div
+      data-testid="model-view"
+      data-woods={woods ? JSON.stringify(woods) : "none"}
+      data-trim={trim ? JSON.stringify(trim) : "none"}
+    >
       {name}
       {stale ? " (stale)" : ""}
     </div>
@@ -143,11 +157,53 @@ const parts: WoodPart[] = [
   },
 ];
 
+const trimParts: TrimPart[] = [
+  {
+    id: "r1",
+    name: "Abalone rosette",
+    category: "rosette",
+    motif: {
+      kind: "rosette",
+      photo: "1700000000000_abcdefgh.jpg",
+      size: [1000, 800],
+      centre: [500, 400],
+      inner: 300,
+      outer: 400,
+      diameter: 120,
+    },
+    photoUrl: "https://storage.test/r1/rosette.jpg",
+  },
+  { id: "r2", name: "Herringbone rosette", category: "rosette", motif: null, photoUrl: null },
+  {
+    id: "g1",
+    name: "Tortoise guard",
+    category: "pickguard",
+    motif: {
+      kind: "pickguard",
+      photo: "1700000000001_bcdefghi.png",
+      size: [100, 100],
+      outline: [
+        [10, 10],
+        [90, 10],
+        [90, 90],
+        [10, 90],
+      ],
+      length: 30,
+    },
+    photoUrl: "https://storage.test/g1/guard.png",
+  },
+];
+
 function renderDesigner(readOnly = false) {
   return renderWithIntl(
     <AppProviders>
       <NavigationGuardProvider>
-        <Designer design={design} readOnly={readOnly} parts={readOnly ? [] : parts} />
+        <Designer
+          design={design}
+          readOnly={readOnly}
+          parts={readOnly ? [] : parts}
+          trimParts={readOnly ? [] : trimParts}
+        />
       </NavigationGuardProvider>
     </AppProviders>,
   );
@@ -282,6 +338,112 @@ describe("Woods", () => {
     renderDesigner(true);
     expect(screen.queryByRole("heading", { name: "Woods" })).toBeNull();
     expect(screen.getByTestId("model-view").dataset.woods).toBe("none");
+  });
+});
+
+describe("Rosette and pickguard", () => {
+  const updates: Record<string, unknown>[] = [];
+  beforeEach(() => {
+    updates.length = 0;
+    vi.mocked(createClient).mockReturnValue({
+      from: () => ({
+        update: (values: Record<string, unknown>) => {
+          updates.push(values);
+          return { eq: () => ({ select: async () => ({ data: [{ id: "d1" }], error: null }) }) };
+        },
+      }),
+    } as unknown as ReturnType<typeof createClient>);
+  });
+  const select = (name: string) => screen.getByRole("combobox", { name }) as HTMLSelectElement;
+  const shownTrim = () => JSON.parse(screen.getByTestId("model-view").dataset.trim ?? "{}");
+
+  it("offers the owner's parts of each slot, and says when one is not prepared", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    expect(screen.getByRole("heading", { name: "Rosette and pickguard" })).toBeTruthy();
+    expect([...select("Rosette").options].map((o) => o.text)).toEqual([
+      "Default",
+      "Abalone rosette",
+      "Herringbone rosette",
+    ]);
+    expect([...select("Pickguard").options].map((o) => o.text)).toEqual([
+      "Default",
+      "Tortoise guard",
+    ]);
+    await user.selectOptions(select("Rosette"), "r2");
+    expect(screen.getByText("Not prepared for the 3D model")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Prepare Herringbone rosette" }).getAttribute("href"),
+    ).toBe("/parts/r2");
+  });
+
+  it("shows a prepared rosette on the model and warns of its inner edge", async () => {
+    const user = userEvent.setup();
+    address.search = "view=3d";
+    renderDesigner();
+    expect(shownTrim().rosette).toBeNull();
+    await user.selectOptions(select("Rosette"), "r1");
+    expect(shownTrim().rosette).toEqual({
+      motif: trimParts[0]?.motif,
+      photo: "https://storage.test/r1/rosette.jpg",
+    });
+    expect(screen.getByText("The 3D view shows this part's photo.")).toBeTruthy();
+    // 90 mm inside a 100 mm soundhole.
+    expect(screen.getByText("The rosette's inner edge is inside the soundhole")).toBeTruthy();
+  });
+
+  it("moves the pickguard, warns past the edge, and saves the choices and the position", async () => {
+    const user = userEvent.setup();
+    address.search = "view=3d";
+    renderDesigner();
+    expect(screen.queryByRole("group", { name: "Pickguard position" })).toBeNull();
+    await user.selectOptions(select("Pickguard"), "g1");
+    const along = screen.getByRole("spinbutton", { name: /Along/ });
+    await user.clear(along);
+    await user.type(along, "10");
+    expect(shownTrim().position).toEqual({ across: 0, along: 10, rotation: 0 });
+    const across = screen.getByRole("spinbutton", { name: /Across/ });
+    await user.clear(across);
+    await user.type(across, "150");
+    expect(screen.getByText("The pickguard goes past the body's edge")).toBeTruthy();
+    await user.clear(across);
+    await user.type(across, "5");
+    expect(screen.queryByText("The pickguard goes past the body's edge")).toBeNull();
+    expect(screen.getByTestId("unsaved")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Design saved")).toBeTruthy();
+    expect(updates).toEqual([
+      expect.objectContaining({
+        rosette_part_id: null,
+        pickguard_part_id: "g1",
+        pickguard_offset_x_mm: 5,
+        pickguard_offset_y_mm: 10,
+        pickguard_rotation_deg: 0,
+      }),
+    ]);
+    expect(screen.queryByTestId("unsaved")).toBeNull();
+  });
+
+  it("refuses a position out of range", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.selectOptions(select("Pickguard"), "g1");
+    const across = screen.getByRole("spinbutton", { name: /Across/ });
+    await user.clear(across);
+    await user.type(across, "200");
+    expect(screen.getByText("Across must be between -150 and 150 mm")).toBeTruthy();
+    const rotation = screen.getByRole("spinbutton", { name: /Rotation/ });
+    await user.clear(rotation);
+    await user.type(rotation, "181");
+    expect(screen.getByText("Rotation must be between -180 and 180°")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("is not shown to a read-only viewer, whose model keeps the defaults", () => {
+    address.search = "view=3d";
+    renderDesigner(true);
+    expect(screen.queryByRole("heading", { name: "Rosette and pickguard" })).toBeNull();
+    expect(screen.getByTestId("model-view").dataset.trim).toBe("none");
   });
 });
 

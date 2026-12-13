@@ -1,7 +1,7 @@
 ## Context
 
 - **Wood slots already exist.** `design-woods` gives a design seven wood slots, each holding one of the owner's parts. `part-photos-on-model` shows a wood part's cover photo on the top, back and sides.
-- **The model's rosette and pickguard are generated.** In `guitar-3d-view`, the rosette is six fixed rings (purfling, binding, abalone) beyond the sound hole's radius. The pickguard is a fixed shape that follows the rosette on the treble side (`guitarModel` in `@gb/geometry`).
+- **The model's rosette and pickguard are generated.** In `guitar-3d-view`, the rosette is six fixed rings (purfling, binding, abalone) beyond the soundhole's radius. The pickguard is a fixed shape that follows the rosette on the treble side (`guitarModel` in `@gb/geometry`).
 - **The parts inventory has no motif data.** It has Rosette and Pickguard categories, and parts with up to eight private photos, but nothing that says where the rosette or pickguard is in a photo, or how big it is.
 
 The owner chose on 2026-12-13:
@@ -51,9 +51,9 @@ A `before update` trigger clears the motif when the category changes or its phot
 
 ### 2. Real size by similarity
 
-- **Rosette:** one scale, s = diameter / (2 × outer) mm per px. The ring on the model runs from max(inner × s, the sound hole's radius) to diameter / 2, centred on the sound hole.
+- **Rosette:** one scale, s = diameter / (2 × outer) mm per px. The ring on the model runs from max(inner × s, the soundhole's radius) to diameter / 2, centred on the soundhole.
   - Its texture is the square of the photo centred on the marked centre, 2 × outer px across. It is drawn on a canvas filled with the top's base colour, so whatever lies beyond the photo's edge is not black.
-  - The planar UVs map the square of side `diameter` around the sound hole's centre onto that texture.
+  - The planar UVs map the square of side `diameter` around the soundhole's centre onto that texture.
 - **Pickguard:** s = length / the largest distance between two outline points.
   - **Smoothing:** the clicked outline is smoothed with a closed Catmull-Rom spline (8 samples per click) so a dozen clicks give a smooth pickguard.
   - **Placement:** the outline is scaled to mm and centred on its area centroid. It is then turned by the design's rotation and moved to the default pickguard's area centroid plus the design's offsets. At rotation 0, the photo's top faces the neck and its right faces the treble side (+x), as in the front view.
@@ -81,9 +81,9 @@ Three columns: `pickguard_offset_x_mm` and `pickguard_offset_y_mm` (−150 to 15
 
 `trimWarnings(design, trim)` in `@gb/geometry` adds four warnings to the designer's list:
 - `pickguardPastEdge`: a point of the pickguard lies outside the body's outline;
-- `pickguardOverSoundhole`: a point lies within the sound hole;
+- `pickguardOverSoundhole`: a point lies within the soundhole;
 - `pickguardOverRosette`: with a prepared rosette, a point lies within its outer radius;
-- `rosetteInsideSoundhole`: the rosette's inner radius is more than 0.5 mm inside the sound hole's radius.
+- `rosetteInsideSoundhole`: the rosette's inner radius is more than 0.5 mm inside the soundhole's radius.
 
 ### 7. The dialogs
 

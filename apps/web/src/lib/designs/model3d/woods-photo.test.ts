@@ -1,4 +1,6 @@
 // @vitest-environment node
+
+import type { PickguardMotif, RosetteMotif } from "@gb/geometry";
 import { BODY_SHAPES, type Design, guitarModel, newDesignValues, sideLength } from "@gb/geometry";
 import { finish } from "@gb/ui/tokens";
 import { describe, expect, it, vi } from "vitest";
@@ -7,10 +9,14 @@ import {
   coverCrop,
   createWoodMaterials,
   drawPhoto,
+  drawRosette,
   PHOTO_SLOTS,
   type PhotoImage,
+  PICKGUARD_CANVAS,
   photoRegions,
   photoSurfaces,
+  pickguardCanvasSize,
+  ROSETTE_CANVAS,
   slotPhoto,
 } from "./woods";
 
@@ -220,5 +226,96 @@ describe("Photo materials", () => {
     loader.pending.get("https://p/f.jpg")?.resolve(image(1000, 3000));
     await flush();
     expect(ready).not.toHaveBeenCalled();
+  });
+});
+
+describe("Rosette and pickguard textures (design-trim)", () => {
+  const rosette: RosetteMotif = {
+    kind: "rosette",
+    photo: "1700000000000_abcdefgh.jpg",
+    size: [1000, 800],
+    centre: [500, 400],
+    inner: 300,
+    outer: 400,
+    diameter: 120,
+  };
+  const pickguard: PickguardMotif = {
+    kind: "pickguard",
+    photo: "1700000000001_bcdefghi.png",
+    size: [600, 900],
+    outline: [
+      [10, 10],
+      [500, 40],
+      [550, 800],
+    ],
+    length: 150,
+  };
+
+  it("draws the square around the rosette's centre over the top's colour", () => {
+    const { ctx, calls, fills } = recorder();
+    drawRosette(ctx, 1024, image(1000, 800), rosette);
+    expect(fills).toEqual([finish.wood.spruce.base[1]]);
+    expect(calls.at(-1)).toEqual([
+      "drawImage",
+      expect.anything(),
+      100,
+      0,
+      800,
+      800,
+      0,
+      0,
+      1024,
+      1024,
+    ]);
+  });
+
+  it("follows the photo when it loads at another size than it was marked on", () => {
+    const { ctx, calls } = recorder();
+    drawRosette(ctx, 1024, image(2000, 1600), rosette);
+    expect(calls.at(-1)).toEqual([
+      "drawImage",
+      expect.anything(),
+      200,
+      0,
+      1600,
+      1600,
+      0,
+      0,
+      1024,
+      1024,
+    ]);
+  });
+
+  it("keeps a pickguard photo's proportions, at most 2048 pixels long", () => {
+    expect(ROSETTE_CANVAS).toBe(1024);
+    expect(pickguardCanvasSize(600, 900)).toEqual([600, 900]);
+    expect(pickguardCanvasSize(3000, 4096)).toEqual([1500, PICKGUARD_CANVAS]);
+  });
+
+  it("shows nothing until the photo loads, then one material per photo and marks", async () => {
+    const contexts: ReturnType<typeof recorder>[] = [];
+    const canvas: CanvasFactory = (width, height) => {
+      const recorded = recorder();
+      contexts.push(recorded);
+      return { width, height, getContext: () => recorded.ctx } as unknown as HTMLCanvasElement;
+    };
+    const loader = deferredLoader();
+    const woods = createWoodMaterials(canvas, loader.load);
+    const ready = vi.fn();
+    expect(woods.trimMaterial("rosette", "https://p/r.jpg", rosette, ready)).toBeNull();
+    expect(woods.trimMaterial("pickguard", "https://p/g.png", pickguard, ready)).toBeNull();
+    loader.pending.get("https://p/r.jpg")?.resolve(image(1000, 800));
+    loader.pending.get("https://p/g.png")?.reject();
+    await flush();
+    expect(ready).toHaveBeenCalledTimes(1);
+    const material = woods.trimMaterial("rosette", "https://p/r.jpg", rosette, ready);
+    expect(material).not.toBeNull();
+    expect(woods.trimMaterial("rosette", "https://p/r.jpg", rosette, ready)).toBe(material);
+    const moved = { ...rosette, centre: [510, 400] as const };
+    expect(woods.trimMaterial("rosette", "https://p/r.jpg", moved, ready)).not.toBe(material);
+    // A pickguard photo that cannot be loaded leaves the default pickguard.
+    expect(woods.trimMaterial("pickguard", "https://p/g.png", pickguard, ready)).toBeNull();
+    woods.dispose();
+    expect(woods.size).toBe(0);
   });
 });

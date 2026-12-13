@@ -5,6 +5,7 @@ import {
   MODEL,
   type Point,
   PYRAMID_LENGTH,
+  type Trim,
   type Vec3,
 } from "@gb/geometry";
 import {
@@ -20,6 +21,7 @@ import {
   RingGeometry,
   Shape,
   ShapeGeometry,
+  ShapeUtils,
   SphereGeometry,
   Vector2,
   Vector3,
@@ -50,6 +52,7 @@ export const PART_NAMES = [
   "rosettePurfling",
   "rosetteBinding",
   "rosetteAbalone",
+  "rosettePhoto",
   "pickguard",
   "fretboard",
   "frets",
@@ -137,6 +140,7 @@ function rod(a: Vector3, b: Vector3, r: number, segments: number): BufferGeometr
 
 /** Merges parts that share a material into one geometry. */
 function merge(parts: BufferGeometry[]): BufferGeometry {
+  if (parts.length === 0) return new BufferGeometry();
   const merged = mergeGeometries(parts);
   for (const p of parts) p.dispose();
   if (!merged) throw new Error("Cannot merge the guitar's geometries");
@@ -197,6 +201,60 @@ function planarUv(g: BufferGeometry, su: number, sv: number, ou = 0, ov = 0): Bu
   const uv: number[] = [];
   for (let i = 0; i < p.count; i++) uv.push(p.getX(i) / su + ou, p.getY(i) / sv + ov);
   g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+/**
+ * The ring of a rosette from a photo, around the soundhole at y = cy, slightly above the
+ * top. Its UVs map the square of side 2 × outer around the soundhole's centre to the unit
+ * square, v increasing towards the neck.
+ */
+export function photoRing(inner: number, outer: number, cy: number): BufferGeometry {
+  const g = new RingGeometry(Math.max(0, inner), Math.max(inner, outer), 128, 2);
+  const side = 2 * Math.max(outer, 1e-6);
+  planarUv(g, side, side, 0.5, 0.5);
+  g.translate(0, -cy, 0.09);
+  return g;
+}
+
+/**
+ * A traced pickguard: its outline triangulated as it is, each point with its place on
+ * the photo, facing up (design-trim).
+ */
+export function tracedPickguard(outline: readonly Point[], uv: readonly Point[]): BufferGeometry {
+  const contour = outline.map(([x, y]) => new Vector2(x, -y));
+  const triangles = ShapeUtils.triangulateShape(contour, []);
+  const g = new BufferGeometry();
+  g.setAttribute(
+    "position",
+    new Float32BufferAttribute(
+      contour.flatMap((p) => [p.x, p.y, 0]),
+      3,
+    ),
+  );
+  g.setAttribute(
+    "normal",
+    new Float32BufferAttribute(
+      contour.flatMap(() => [0, 0, 1]),
+      3,
+    ),
+  );
+  g.setAttribute(
+    "uv",
+    new Float32BufferAttribute(
+      uv.flatMap(([u, v]) => [u, v]),
+      2,
+    ),
+  );
+  // Each face counterclockwise as seen from above, so it looks up.
+  g.setIndex(
+    triangles.flatMap((triangle) => {
+      const [a, b, c] = triangle as [number, number, number];
+      const [pa, pb, pc] = [contour[a], contour[b], contour[c]] as [Vector2, Vector2, Vector2];
+      const turn = (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x);
+      return turn < 0 ? [a, c, b] : [a, b, c];
+    }),
+  );
   return g;
 }
 
@@ -304,7 +362,14 @@ function body(model: GuitarModel) {
           return g;
         }),
     );
-  const pickguard = planarUv(new ShapeGeometry(new Shape(model.pickguard.map(v2)), 32), 120, 120);
+  // A rosette from a part's photo: one ring, its texture the square of the rosette's outer
+  // diameter around the soundhole, the photo's top towards the neck (design-trim).
+  const rosettePhoto = model.photoRosette
+    ? photoRing(model.photoRosette.inner, model.photoRosette.outer, cy)
+    : new BufferGeometry();
+  const pickguard = model.pickguardUv
+    ? tracedPickguard(model.pickguard, model.pickguardUv)
+    : planarUv(new ShapeGeometry(new Shape(model.pickguard.map(v2)), 32), 120, 120);
   pickguard.translate(0, 0, 0.1);
 
   const strapButton = new CylinderGeometry(4, 6, 10, 24);
@@ -325,6 +390,7 @@ function body(model: GuitarModel) {
     rosettePurfling: rings("purfling"),
     rosetteBinding: rings("binding"),
     rosetteAbalone: rings("abalone"),
+    rosettePhoto,
     pickguard,
     strapButton,
   };
@@ -504,9 +570,12 @@ function bridge(model: GuitarModel) {
   };
 }
 
-/** Every part's geometry for a design (steel-string), in three.js's frame. */
-export function buildGeometries(design: Design): GuitarGeometries {
-  const model = guitarModel(design);
+/**
+ * Every part's geometry for a design (steel-string), in three.js's frame, with a rosette
+ * and a pickguard from parts' photos when given (design-trim).
+ */
+export function buildGeometries(design: Design, trim: Trim = {}): GuitarGeometries {
+  const model = guitarModel(design, trim);
   return { ...body(model), ...neck(model), ...headstock(model), ...bridge(model) };
 }
 

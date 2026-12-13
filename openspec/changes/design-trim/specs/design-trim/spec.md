@@ -72,12 +72,12 @@ The system SHALL enforce on the server that a part's marks match its category, n
 - **THEN** the server changes nothing
 
 ### Requirement: Rosette on the Model
-The system SHALL show a prepared rosette on the 3D model in place of the default rosette rings, as a ring of the photo centred on the sound hole, the photo's top towards the neck. Its outer diameter is the one entered; its inner edge is the marked one at the same scale, or the sound hole's edge when that is larger.
+The system SHALL show a prepared rosette on the 3D model in place of the default rosette rings, as a ring of the photo centred on the soundhole, the photo's top towards the neck. Its outer diameter is the one entered; its inner edge is the marked one at the same scale, or the soundhole's edge when that is larger.
 
 #### Scenario: Real size
-- **GIVEN** a rosette prepared with an outer diameter of 120 mm and an inner diameter of 90 mm, and a sound hole of 100 mm
+- **GIVEN** a rosette prepared with an outer diameter of 120 mm and an inner diameter of 90 mm, and a soundhole of 100 mm
 - **WHEN** it is chosen for the design
-- **THEN** the model shows the photo's ring from 50 mm to 60 mm from the sound hole's centre, without moving the camera
+- **THEN** the model shows the photo's ring from 50 mm to 60 mm from the soundhole's centre, without moving the camera
 
 #### Scenario: A photo that cannot be loaded
 - **WHEN** the rosette's photo cannot be loaded
@@ -119,16 +119,16 @@ The system SHALL save the trim choices and the pickguard position with "Save", t
 - **THEN** the copy's Pickguard is "Tortoise guard" with Across 5 mm
 
 ### Requirement: Trim Warnings
-The system SHALL add to the designer's warnings: "The pickguard goes past the body's edge." when a point of the placed pickguard is outside the body, "The pickguard covers the sound hole." when one is inside the sound hole, "The pickguard overlaps the rosette." when one is inside a prepared rosette, and "The rosette's inner edge is inside the sound hole." when its inner radius is more than 0.5 mm smaller than the sound hole's.
+The system SHALL add to the designer's warnings: "The pickguard goes past the body's edge" when a point of the placed pickguard is outside the body, "The pickguard covers the soundhole" when it reaches into the soundhole, "The pickguard overlaps the rosette" when it reaches into a prepared rosette, and "The rosette's inner edge is inside the soundhole" when its inner radius is more than 0.5 mm smaller than the soundhole's.
 
 #### Scenario: Past the edge
 - **WHEN** the owner sets Across to 150 mm
-- **THEN** "The pickguard goes past the body's edge." is shown
+- **THEN** "The pickguard goes past the body's edge" is shown
 
 #### Scenario: Rosette too small
-- **GIVEN** a sound hole of 100 mm
+- **GIVEN** a soundhole of 100 mm
 - **WHEN** a rosette with an inner diameter of 90 mm is chosen
-- **THEN** "The rosette's inner edge is inside the sound hole." is shown
+- **THEN** "The rosette's inner edge is inside the soundhole" is shown
 
 #### Scenario: No warning by default
 - **WHEN** both slots are empty

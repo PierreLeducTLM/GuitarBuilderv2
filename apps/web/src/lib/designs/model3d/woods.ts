@@ -1,4 +1,12 @@
-import type { GuitarModel, Point, WoodSlot } from "@gb/geometry";
+import type {
+  GuitarModel,
+  PickguardMotif,
+  PickguardPosition,
+  Point,
+  RosetteMotif,
+  TrimSlot,
+  WoodSlot,
+} from "@gb/geometry";
 import { finish, type WoodFinish, type WoodName } from "@gb/ui/tokens";
 import {
   CanvasTexture,
@@ -329,6 +337,60 @@ export function drawPhoto(
   }
 }
 
+// ---------------------------------------------------------------------------
+// The rosette and pickguard from parts' photos (design-trim, design decision 2)
+// ---------------------------------------------------------------------------
+
+/** A prepared rosette or pickguard chosen for the design, with a signed link to its photo. */
+export interface TrimChoice<M extends RosetteMotif | PickguardMotif> {
+  readonly motif: M;
+  readonly photo: string;
+}
+
+/** What the model shows of the design's trim (design-trim). */
+export interface ModelTrim {
+  readonly rosette: TrimChoice<RosetteMotif> | null;
+  readonly pickguard: TrimChoice<PickguardMotif> | null;
+  readonly position: PickguardPosition;
+}
+
+export const NO_MODEL_TRIM: ModelTrim = {
+  rosette: null,
+  pickguard: null,
+  position: { across: 0, along: 0, rotation: 0 },
+};
+
+/** The side of a rosette's texture, in pixels. */
+export const ROSETTE_CANVAS = 1024;
+/** The longest side of a pickguard's texture, in pixels. */
+export const PICKGUARD_CANVAS = 2048;
+
+/**
+ * Draws the square of a rosette photo around its marked centre, as wide as its outer
+ * circle, over the top's lighter colour where the photo ends. The marks are scaled from
+ * the size they were made on to the photo as loaded.
+ */
+export function drawRosette(
+  ctx: CanvasRenderingContext2D,
+  side: number,
+  image: PhotoImage,
+  motif: RosetteMotif,
+): void {
+  ctx.fillStyle = finish.wood.spruce.base[1];
+  ctx.fillRect(0, 0, side, side);
+  const sx = image.width / motif.size[0];
+  const sy = image.height / motif.size[1];
+  const [cx, cy] = motif.centre;
+  const r = motif.outer;
+  ctx.drawImage(image, (cx - r) * sx, (cy - r) * sy, 2 * r * sx, 2 * r * sy, 0, 0, side, side);
+}
+
+/** The size of a pickguard's texture: the photo's, at most `PICKGUARD_CANVAS` on its long side. */
+export function pickguardCanvasSize(width: number, height: number): [number, number] {
+  const scale = Math.min(1, PICKGUARD_CANVAS / Math.max(width, height, 1));
+  return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
+}
+
 /** The species and photo materials of one viewer, made on first use and kept until disposed. */
 export interface WoodMaterials {
   material(slot: WoodSlot, wood: WoodName, pieces: 1 | 2): Material;
@@ -341,6 +403,16 @@ export interface WoodMaterials {
     url: string,
     pieces: 1 | 2,
     surface: PhotoSurface,
+    onReady: () => void,
+  ): Material | null;
+  /**
+   * The material of a rosette or pickguard from a part's photo (design-trim), or null while
+   * the photo loads or when it cannot be loaded; `onReady` is called once it can be shown.
+   */
+  trimMaterial(
+    kind: TrimSlot,
+    url: string,
+    motif: RosetteMotif | PickguardMotif,
     onReady: () => void,
   ): Material | null;
   /** How many materials have been made, for tests. */
@@ -415,6 +487,44 @@ export function createWoodMaterials(
     return { material: slotMaterial(slot, map), map };
   }
 
+  function makeTrim(
+    image: PhotoImage,
+    motif: RosetteMotif | PickguardMotif,
+  ): { material: Material; map: Texture } {
+    const [width, height] =
+      motif.kind === "rosette"
+        ? [ROSETTE_CANVAS, ROSETTE_CANVAS]
+        : pickguardCanvasSize(image.width, image.height);
+    const c = canvas(width, height);
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      if (motif.kind === "rosette") drawRosette(ctx, width, image, motif);
+      else ctx.drawImage(image, 0, 0, width, height);
+    }
+    const map = new CanvasTexture(c);
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 8;
+    const material =
+      motif.kind === "rosette"
+        ? new MeshPhysicalMaterial({
+            map,
+            ...gloss,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1,
+          })
+        : new MeshPhysicalMaterial({
+            map,
+            roughness: 0.35,
+            clearcoat: 0.6,
+            clearcoatRoughness: 0.1,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2,
+          });
+    return { material, map };
+  }
+
   function make(slot: WoodSlot, wood: WoodName, pieces: 1 | 2): Material {
     const recipe = woodTexture(slot, wood, pieces);
     if (!recipe) {
@@ -482,6 +592,20 @@ export function createWoodMaterials(
       made?.material.dispose();
       made?.map.dispose();
       const next = { size, ...makePhoto(slot, image, pieces, surface) };
+      photoMaterials.set(key, next);
+      return next.material;
+    },
+    trimMaterial(kind, url, motif, onReady) {
+      const image = photo(url, onReady);
+      if (!image) return null;
+      // A rosette's texture depends on its marks; a pickguard's is the photo as it is.
+      const key =
+        motif.kind === "rosette"
+          ? `${kind}:${url}:${motif.size.join("x")}:${motif.centre.join(",")}:${motif.outer}`
+          : `${kind}:${url}`;
+      const made = photoMaterials.get(key);
+      if (made) return made.material;
+      const next = { size: "", ...makeTrim(image, motif) };
       photoMaterials.set(key, next);
       return next.material;
     },

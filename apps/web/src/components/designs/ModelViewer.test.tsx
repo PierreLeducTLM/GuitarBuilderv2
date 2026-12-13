@@ -13,6 +13,7 @@ const stage = vi.hoisted(() => ({
   setDesign: vi.fn(),
   setReflection: vi.fn(),
   setWoods: vi.fn(),
+  setTrim: vi.fn(),
   setView: vi.fn(),
   resize: vi.fn(),
   orbit: vi.fn(),
@@ -29,8 +30,14 @@ vi.mock("@/lib/designs/model3d/finish", () => ({
   createFinish: () => ({ dispose: finishDispose }),
 }));
 const woodsDispose = vi.hoisted(() => vi.fn());
+const noTrim = vi.hoisted(() => ({
+  rosette: null,
+  pickguard: null,
+  position: { across: 0, along: 0, rotation: 0 },
+}));
 vi.mock("@/lib/designs/model3d/woods", () => ({
   createWoodMaterials: () => ({ dispose: woodsDispose }),
+  NO_MODEL_TRIM: noTrim,
 }));
 vi.mock("@/lib/designs/model3d/support", () => ({ supportsWebGL: () => support.webgl }));
 
@@ -225,6 +232,39 @@ describe("ModelViewer", () => {
     );
     expect(stage.setWoods).toHaveBeenLastCalledWith(maple);
     expect(stage.setDesign).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the rosette and pickguard, and rebuilds only when they change", () => {
+    const pickguard = {
+      motif: {
+        kind: "pickguard",
+        photo: "1700000000000_abcdefgh.jpg",
+        size: [100, 100],
+        outline: [
+          [0, 0],
+          [90, 0],
+          [0, 90],
+        ],
+        length: 60,
+      },
+      photo: "https://example.test/guard.jpg",
+    } as const;
+    const trim = { ...noTrim, pickguard };
+    const { rerender } = renderWithIntl(
+      <ModelViewer name="OM #1" design={orchestra} trim={trim} describedBy="numbers" />,
+    );
+    expect(stage.setTrim).toHaveBeenCalledWith(trim);
+    expect(stage.setTrim).toHaveBeenCalledTimes(1);
+    const view = (shown: typeof trim) => (
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <ModelViewer name="OM #1" design={orchestra} trim={shown} describedBy="numbers" />
+      </NextIntlClientProvider>
+    );
+    rerender(view(trim));
+    expect(stage.setTrim).toHaveBeenCalledTimes(1);
+    const moved = { ...trim, position: { across: 5, along: 0, rotation: 0 } };
+    rerender(view(moved));
+    expect(stage.setTrim).toHaveBeenLastCalledWith(moved);
   });
 
   it("speaks French", () => {

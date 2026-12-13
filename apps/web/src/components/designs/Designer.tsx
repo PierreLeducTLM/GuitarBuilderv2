@@ -14,8 +14,13 @@ import {
   type HeadstockShape,
   type HeadstockTraceResult,
   LIMITS,
+  type PickguardMotif,
+  type PickguardPosition,
+  type RosetteMotif,
   scalePositions,
   type TraceResult,
+  type TrimSlot,
+  trimWarnings,
   validateDesign,
   withinLimit,
 } from "@gb/geometry";
@@ -43,8 +48,10 @@ import {
   designInsert,
   rowToDesign,
   sameShapes,
+  sameTrim,
   sameWoods,
   shapeColumns,
+  trimColumns,
   valueColumns,
   woodColumns,
 } from "@/lib/designs/columns";
@@ -56,12 +63,24 @@ import {
   parseInputs,
   sameValues,
 } from "@/lib/designs/form";
-import type { WoodChoice, WoodChoices } from "@/lib/designs/model3d/woods";
-import type { PartShapes, StoredDesign, DesignWoods as Woods } from "@/lib/designs/types";
-import type { WoodPart } from "@/lib/parts/types";
+import type { ModelTrim, WoodChoice, WoodChoices } from "@/lib/designs/model3d/woods";
+import type {
+  PartShapes,
+  StoredDesign,
+  DesignTrim as Trim,
+  DesignWoods as Woods,
+} from "@/lib/designs/types";
+import type { TrimPart, WoodPart } from "@/lib/parts/types";
 import { createClient } from "@/lib/supabase/client";
 import { DesignInputs } from "./DesignInputs";
 import { DesignReadouts, DesignWarnings, FretTable } from "./DesignNumbers";
+import {
+  DesignTrim,
+  POSITION_FIELDS,
+  POSITION_LIMITS,
+  type PositionField,
+  type PositionInputs,
+} from "./DesignTrim";
 import { DesignWoods } from "./DesignWoods";
 import { ModelView } from "./ModelView";
 import { PlanDrawing } from "./PlanDrawing";
@@ -78,10 +97,32 @@ interface Saved {
   curve: DesignCurve;
   values: DesignValues;
   woods: Woods;
+  trim: Trim;
   shapes: PartShapes;
 }
 
 const NO_PARTS: readonly WoodPart[] = [];
+const NO_TRIM_PARTS: readonly TrimPart[] = [];
+
+const positionInputsOf = (position: PickguardPosition): PositionInputs => ({
+  across: String(position.across),
+  along: String(position.along),
+  rotation: String(position.rotation),
+});
+
+/** A chosen part's marks and photo, when it is prepared for the 3D model (design-trim). */
+function preparedTrim<K extends TrimSlot>(
+  parts: readonly TrimPart[],
+  id: string | null,
+  kind: K,
+): { motif: K extends "rosette" ? RosetteMotif : PickguardMotif; photo: string } | null {
+  const part = id ? parts.find((p) => p.id === id) : undefined;
+  if (!part?.motif || !part.photoUrl || part.motif.kind !== kind) return null;
+  return {
+    motif: part.motif as K extends "rosette" ? RosetteMotif : PickguardMotif,
+    photo: part.photoUrl,
+  };
+}
 
 const sameCurve = (a: DesignCurve, b: DesignCurve) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -91,13 +132,20 @@ export interface DesignerProps {
   readOnly: boolean;
   /** The owner's wood parts, offered in the Woods group (design-woods). */
   parts?: readonly WoodPart[];
+  /** The owner's Rosette and Pickguard parts, offered in their group (design-trim). */
+  trimParts?: readonly TrimPart[];
 }
 
 /**
  * guitar-design: Designer Page. Holds the inputs as typed strings and the last stored
  * values; every valid change redraws the plan and recomputes the numbers at once.
  */
-export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) {
+export function Designer({
+  design,
+  readOnly,
+  parts = NO_PARTS,
+  trimParts = NO_TRIM_PARTS,
+}: DesignerProps) {
   const t = useTranslations("designs");
   const tNav = useTranslations("nav");
   const tDialog = useTranslations("dialog");
@@ -114,9 +162,18 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
     curve: design.curve,
     values: design.values,
     woods: design.woods,
+    trim: design.trim,
     shapes: design.shapes,
   });
   const [woods, setWoods] = useState<Woods>(design.woods);
+  const [trimSlots, setTrimSlots] = useState<Readonly<Record<TrimSlot, string | null>>>({
+    rosette: design.trim.rosette,
+    pickguard: design.trim.pickguard,
+  });
+  const [positionInputs, setPositionInputs] = useState<PositionInputs>(() =>
+    positionInputsOf(design.trim.position),
+  );
+  const lastPosition = useRef<PickguardPosition>(design.trim.position);
   const [shapes, setShapes] = useState<PartShapes>(design.shapes);
   const [inputs, setInputs] = useState<Inputs>(() => inputsFromValues(design.values));
   const [bodyShape, setBodyShape] = useState<DesignShape>(design.bodyShape);
@@ -146,7 +203,63 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
   });
   if (current) lastValid.current = current;
   const shown = lastValid.current;
+
+  // The rosette and pickguard (design-trim): the position as typed, and its last valid value.
+  const positionInvalid = useMemo(
+    () =>
+      new Set(
+        POSITION_FIELDS.filter(
+          (field) => !withinLimit(parseEntry(positionInputs[field]), POSITION_LIMITS[field]),
+        ),
+      ),
+    [positionInputs],
+  );
+  if (positionInvalid.size === 0) {
+    const next = {
+      across: Number(parseEntry(positionInputs.across)),
+      along: Number(parseEntry(positionInputs.along)),
+      rotation: Number(parseEntry(positionInputs.rotation)),
+    };
+    const last = lastPosition.current;
+    if (
+      next.across !== last.across ||
+      next.along !== last.along ||
+      next.rotation !== last.rotation
+    ) {
+      lastPosition.current = next;
+    }
+  }
+  const position = lastPosition.current;
+  const trim: Trim = useMemo(
+    () => ({ rosette: trimSlots.rosette, pickguard: trimSlots.pickguard, position }),
+    [trimSlots, position],
+  );
+  const modelTrim: ModelTrim = useMemo(
+    () => ({
+      rosette: preparedTrim(trimParts, trimSlots.rosette, "rosette"),
+      pickguard: preparedTrim(trimParts, trimSlots.pickguard, "pickguard"),
+      position,
+    }),
+    [trimParts, trimSlots, position],
+  );
+  // The position is offered, and checked, only with a prepared pickguard.
+  const positionBlocks = modelTrim.pickguard !== null && positionInvalid.size > 0;
+
   const shownWarnings = useMemo(() => designWarnings(shown), [shown]);
+  const allWarnings = useMemo(
+    () =>
+      readOnly
+        ? shownWarnings
+        : [
+            ...shownWarnings,
+            ...trimWarnings(shown, {
+              rosette: modelTrim.rosette?.motif ?? null,
+              pickguard: modelTrim.pickguard?.motif ?? null,
+              position: modelTrim.position,
+            }),
+          ],
+    [readOnly, shown, shownWarnings, modelTrim],
+  );
 
   const dirty =
     !readOnly &&
@@ -154,6 +267,8 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
       !sameCurve(curve, saved.curve) ||
       !sameValues(inputs, saved.values) ||
       !sameWoods(woods, saved.woods) ||
+      !sameTrim(trim, saved.trim) ||
+      positionBlocks ||
       !sameShapes(shapes, saved.shapes));
 
   // The species, pieces and photo of each chosen part, for the 3D view (Woods on the
@@ -324,7 +439,8 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
   async function save() {
     if (!validation.valid || !dirty) return;
     const { values } = validation;
-    const snapshot: Saved = { bodyShape, curve, values, woods, shapes };
+    if (positionBlocks) return;
+    const snapshot: Saved = { bodyShape, curve, values, woods, trim, shapes };
     const ok = await run("save", async () => {
       const { data, error } = await createClient()
         .from("guitar_designs")
@@ -334,6 +450,7 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
           ...shapeColumns(shapes),
           ...valueColumns(values),
           ...woodColumns(woods),
+          ...trimColumns(trim),
         })
         .eq("id", design.id)
         .select("id");
@@ -342,6 +459,8 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
     if (ok === null) return;
     if (ok) {
       setSaved(snapshot);
+      // A position left out of range while hidden shows what was saved.
+      if (positionInvalid.size > 0) setPositionInputs(positionInputsOf(trim.position));
       toast.show({ type: "success", message: t("detail.saved") });
     } else {
       toast.show({ type: "error", message: t("detail.saveFailed") });
@@ -429,7 +548,7 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
     }
   }
 
-  const canSave = dirty && validation.valid && busy === null;
+  const canSave = dirty && validation.valid && !positionBlocks && busy === null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -513,6 +632,7 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
               design={shown}
               stale={!current}
               woods={readOnly ? undefined : modelWoods}
+              trim={readOnly ? undefined : modelTrim}
               describedBy={readoutsId}
             />
           ) : (
@@ -577,9 +697,25 @@ export function Designer({ design, readOnly, parts = NO_PARTS }: DesignerProps) 
               />
             </div>
           )}
+          {readOnly ? null : (
+            <div className="mt-3">
+              <DesignTrim
+                chosen={trimSlots}
+                parts={trimParts}
+                position={positionInputs}
+                invalid={positionInvalid}
+                onChange={(slot, partId) =>
+                  setTrimSlots((before) => ({ ...before, [slot]: partId }))
+                }
+                onPosition={(field: PositionField, value) =>
+                  setPositionInputs((before) => ({ ...before, [field]: value }))
+                }
+              />
+            </div>
+          )}
         </section>
         <div className="flex flex-col gap-4 lg:col-start-2">
-          <DesignWarnings warnings={shownWarnings} />
+          <DesignWarnings warnings={allWarnings} />
           <DesignReadouts design={shown} id={readoutsId} />
         </div>
         <div className="lg:col-start-2">
