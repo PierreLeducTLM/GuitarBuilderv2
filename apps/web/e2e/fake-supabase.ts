@@ -886,7 +886,8 @@ function designRefusal(row: Record<string, unknown>): string | null {
   const result = validateDesign(input);
   if (!result.valid) return result.errors[0]?.code ?? "value";
   for (const [column, limit] of Object.entries(POSITION_COLUMNS)) {
-    const value = row[column];
+    // Absent on an insert that leaves the column at its default, 0.
+    const value = row[column] === undefined ? 0 : row[column];
     if (typeof value !== "number" || !(value >= limit.min && value <= limit.max)) return column;
   }
   return null;

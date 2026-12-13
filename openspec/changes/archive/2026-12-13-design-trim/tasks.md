@@ -24,4 +24,4 @@
 
 - [x] 5.1 Support the new columns in the fake Supabase server and write end-to-end tests: preparing both parts, choosing them, the model's pixels, the position, a warning, the server rules and the administrator. Capture a look screenshot for review
 - [x] 5.2 Update `README.md`
-- [ ] 5.3 Run `pnpm check`, `pnpm test:db`, `pnpm test:e2e` and `openspec validate design-trim --strict`. Verify all pass
+- [x] 5.3 Run `pnpm check`, `pnpm test:db`, `pnpm test:e2e` and `openspec validate design-trim --strict`. Verify all pass
