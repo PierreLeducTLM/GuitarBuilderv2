@@ -46,6 +46,31 @@ async function expectPainted(page: Page) {
     .toBeGreaterThan(30);
 }
 
+/**
+ * The box round the guitar's pixels (those clearly unlike the background near a corner), as
+ * shares of the view's width and height.
+ */
+async function guitarBox(page: Page) {
+  const pixels = decodePng(await model(page).screenshot());
+  // Inside the frame's rounded corner, where no view puts the guitar.
+  const corner = pixels.at(24, 24);
+  let [left, right, top, bottom] = [1, 0, 1, 0];
+  // The frame's border and rounded corners are left out.
+  const margin = 10;
+  for (let y = margin; y < pixels.height - margin; y += 2) {
+    for (let x = margin; x < pixels.width - margin; x += 2) {
+      const p = pixels.at(x, y);
+      const away = p.slice(0, 3).reduce((sum, c, i) => sum + Math.abs(c - (corner[i] ?? 0)), 0);
+      if (away <= 40) continue;
+      left = Math.min(left, x / pixels.width);
+      right = Math.max(right, x / pixels.width);
+      top = Math.min(top, y / pixels.height);
+      bottom = Math.max(bottom, y / pixels.height);
+    }
+  }
+  return { width: right - left, height: bottom - top, left, right, top, bottom };
+}
+
 async function screenshotOfModel(page: Page) {
   return (await model(page).screenshot()).toString("base64");
 }
@@ -100,6 +125,39 @@ test.describe("3D view", () => {
     await expect.poll(() => screenshotOfModel(page)).not.toBe(start);
     await reflection.click();
     await expect.poll(() => screenshotOfModel(page)).toBe(start);
+  });
+
+  test("frames the rosette, and lays the guitar down in the playing position", async ({ page }) => {
+    await openDesign(page, {}, "?view=3d");
+    await expectPainted(page);
+    const start = await screenshotOfModel(page);
+    // Upright, the guitar is taller than it is wide.
+    const upright = await guitarBox(page);
+    expect(upright.height).toBeGreaterThan(upright.width);
+
+    await preset(page, "rosette").click();
+    await expect(preset(page, "rosette")).toHaveAttribute("aria-pressed", "true");
+    // Close up, the top fills the view from edge to edge.
+    await expect
+      .poll(async () => (await guitarBox(page)).width, { timeout: 15_000 })
+      .toBeGreaterThan(0.9);
+    expect((await guitarBox(page)).height).toBeGreaterThan(0.9);
+
+    await preset(page, "playing").click();
+    await expect(preset(page, "playing")).toHaveAttribute("aria-pressed", "true");
+    // Lying down: the whole guitar across the view, wider than it is tall.
+    await expect
+      .poll(
+        async () => {
+          const box = await guitarBox(page);
+          return box.width > 0.8 && box.height < box.width / 2;
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+    // Back to upright with "Reset view": the same picture as at the start.
+    await page.getByRole("button", { name: v.reset }).click();
+    await expect.poll(() => screenshotOfModel(page), { timeout: 15_000 }).toBe(start);
   });
 
   test("rebuilds on a depth change without moving the camera, and marks invalid input", async ({

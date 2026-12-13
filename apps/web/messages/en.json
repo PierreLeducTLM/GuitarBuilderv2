@@ -1017,7 +1017,9 @@
         "side": "Side",
         "back": "Back",
         "headstock": "Headstock",
-        "bridge": "Bridge"
+        "bridge": "Bridge",
+        "rosette": "Rosette",
+        "playing": "Playing position"
       },
       "reset": "Reset view",
       "reflection": "Reflection lines",

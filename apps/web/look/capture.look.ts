@@ -339,3 +339,20 @@ for (const { file, ...neck } of NECK_SETS) {
     }
   });
 }
+
+// view-presets: the Rosette and Playing position presets, for review.
+test("captures the rosette and playing presets", async ({ page }) => {
+  await seedAccounts();
+  const design = await fakeSupabase.seedDesign({ ownerEmail: LUTHIER.email, name: "OM #1" });
+  await signIn(page, LUTHIER, `/designs/${design.id}?view=3d`);
+  await expect(model(page, "OM #1")).toBeVisible({ timeout: 30_000 });
+  const presets = page.getByRole("group", { name: v.views });
+  for (const preset of ["rosette", "playing"] as const) {
+    await presets.getByRole("button", { name: v.presets[preset], exact: true }).click();
+    await settled(page, "OM #1");
+    await model(page, "OM #1").screenshot({ path: `${OUT}/preset-${preset}.png` });
+  }
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await settled(page, "OM #1");
+  await page.screenshot({ path: `${OUT}/preset-playing-page.png` });
+});

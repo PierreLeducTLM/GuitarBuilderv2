@@ -1017,7 +1017,9 @@
         "side": "Profil",
         "back": "Dos",
         "headstock": "Tête",
-        "bridge": "Chevalet"
+        "bridge": "Chevalet",
+        "rosette": "Rosace",
+        "playing": "Position de jeu"
       },
       "reset": "Réinitialiser la vue",
       "reflection": "Lignes de reflet",

@@ -12,6 +12,8 @@ export const VIEW_PRESETS = [
   "back",
   "headstock",
   "bridge",
+  "rosette",
+  "playing",
 ] as const;
 export type ViewPreset = (typeof VIEW_PRESETS)[number];
 
@@ -25,7 +27,24 @@ interface PresetDef {
   readonly direction: Triple;
   /** The part to frame: its centre and the length to fit in the view. */
   readonly frame: (m: GuitarModel) => { centre: Triple; size: number };
+  /**
+   * How the guitar is turned about the Z axis, in radians; 0 is upright, the neck up. The
+   * direction and the frame are in the guitar's own frame, before the turn.
+   */
+  readonly roll?: number;
+  /**
+   * "tall" (the default) fits an upright guitar's length in height; "wide" fits a lying
+   * guitar's length in width; "round" fits the size both ways, for the rosette.
+   */
+  readonly fit?: "tall" | "wide" | "round";
 }
+
+/** The Playing position's turn: the neck to the right and 12° up (view-presets design 3). */
+export const PLAYING_ROLL = (-78 * Math.PI) / 180;
+
+/** The rosette's outer radius: the rings, a rosette from a photo, or at least the soundhole. */
+const rosetteRadius = (m: GuitarModel) =>
+  Math.max(m.soundhole.r, ...m.rosette.map((ring) => ring.outer), m.photoRosette?.outer ?? 0);
 
 /** How far the headstock reaches from the nut along its face, whatever its shape. */
 const headstockReach = (m: GuitarModel) => Math.max(0, ...m.headstock.outline.map(([, u]) => u));
@@ -57,6 +76,17 @@ const PRESETS: Readonly<Record<ViewPreset, PresetDef>> = {
       size: m.bridge.width * 2.2,
     }),
   },
+  rosette: {
+    direction: [0.18, -0.22, 1],
+    frame: (m) => ({ centre: [0, -m.soundhole.cy, 0], size: rosetteRadius(m) * 2 * 1.3 }),
+    fit: "round",
+  },
+  playing: {
+    direction: [0.12, -0.1, 1],
+    frame: whole(-20),
+    roll: PLAYING_ROLL,
+    fit: "wide",
+  },
 };
 
 /** Where the camera goes for a preset: far enough back to fit the part in the view. */
@@ -65,21 +95,32 @@ export function presetCamera(
   preset: ViewPreset,
   fovDegrees: number,
   aspect: number,
-): { position: Triple; target: Triple } {
-  const { direction, frame } = PRESETS[preset];
+): { position: Triple; target: Triple; roll: number } {
+  const { direction, frame, roll = 0, fit = "tall" } = PRESETS[preset];
   const { centre, size } = frame(model);
   const length = Math.hypot(...direction);
   const unit = direction.map((d) => d / length) as unknown as Triple;
   const half = Math.tan((fovDegrees * Math.PI) / 180 / 2);
-  // Fit the size in height, and 55 % of it in width.
-  const distance =
-    Math.max(size / 2 / half, (size * 0.55) / 2 / half / Math.max(0.1, aspect)) * 1.08;
-  return {
-    target: centre,
-    position: [
-      centre[0] + unit[0] * distance,
-      centre[1] + unit[1] * distance,
-      centre[2] + unit[2] * distance,
-    ],
+  const across = half * Math.max(0.1, aspect);
+  // Upright: fit the size in height and 55 % of it in width. Lying down: the size in width
+  // and 45 % of it in height. Round: the size in both.
+  const fits: Readonly<Record<typeof fit, readonly [number, number]>> = {
+    tall: [0.55, 1],
+    wide: [1, 0.45],
+    round: [1, 1],
   };
+  const [inWidth, inHeight] = fits[fit];
+  const distance = Math.max((size * inHeight) / 2 / half, (size * inWidth) / 2 / across) * 1.08;
+  const position: Triple = [
+    centre[0] + unit[0] * distance,
+    centre[1] + unit[1] * distance,
+    centre[2] + unit[2] * distance,
+  ];
+  // The camera faces the turned guitar: both points turn with it about the Z axis.
+  const turn = ([x, y, z]: Triple): Triple => [
+    x * Math.cos(roll) - y * Math.sin(roll),
+    x * Math.sin(roll) + y * Math.cos(roll),
+    z,
+  ];
+  return { target: turn(centre), position: turn(position), roll };
 }

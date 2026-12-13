@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { guitarModel, newDesignValues } from "@gb/geometry";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_VIEW, presetCamera, VIEW_PRESETS } from "./views";
+import { DEFAULT_VIEW, PLAYING_ROLL, presetCamera, VIEW_PRESETS } from "./views";
 
 const model = guitarModel(newDesignValues("steel_string", "orchestra"));
 const fov = 28;
@@ -9,8 +9,17 @@ const distance = (p: { position: readonly number[]; target: readonly number[] })
   Math.hypot(...p.position.map((v, i) => v - (p.target[i] ?? 0)));
 
 describe("preset views", () => {
-  it("offers six presets and opens on Three-quarter", () => {
-    expect(VIEW_PRESETS).toEqual(["front", "threeQuarter", "side", "back", "headstock", "bridge"]);
+  it("offers eight presets and opens on Three-quarter", () => {
+    expect(VIEW_PRESETS).toEqual([
+      "front",
+      "threeQuarter",
+      "side",
+      "back",
+      "headstock",
+      "bridge",
+      "rosette",
+      "playing",
+    ]);
     expect(DEFAULT_VIEW).toBe("threeQuarter");
   });
 
@@ -62,5 +71,58 @@ describe("preset views", () => {
     const wide = distance(presetCamera(model, "front", fov, 1.5));
     const narrow = distance(presetCamera(model, "front", fov, 0.3));
     expect(narrow).toBeGreaterThan(wide);
+  });
+
+  it("frames the rosette close up, on the soundhole (view-presets)", () => {
+    const rosette = presetCamera(model, "rosette", fov, 0.6);
+    expect(rosette.roll).toBe(0);
+    expect(rosette.target).toEqual([0, -model.soundhole.cy, 0]);
+    // Nearly straight on, from in front of the top.
+    expect(rosette.position[2]).toBeGreaterThan(rosette.target[2]);
+    const outer = Math.max(...model.rosette.map((ring) => ring.outer));
+    // Its outer edge, 1.3 times over, fits the view's width and height.
+    const half = Math.tan((fov * Math.PI) / 180 / 2);
+    const across = distance(rosette) * half * 0.6;
+    expect(across).toBeGreaterThanOrEqual(outer * 1.3 - 1e-6);
+    expect(distance(rosette)).toBeLessThan(distance(presetCamera(model, "front", fov, 0.6)) / 2);
+  });
+
+  it("frames a larger rosette from a photo further away", () => {
+    const photo = { ...model, photoRosette: { inner: model.soundhole.r, outer: 80 } };
+    expect(distance(presetCamera(photo, "rosette", fov, 1))).toBeGreaterThan(
+      distance(presetCamera(model, "rosette", fov, 1)),
+    );
+  });
+
+  it("lays the guitar down for the playing position, the neck right and slightly up", () => {
+    const playing = presetCamera(model, "playing", fov, 1.5);
+    expect(playing.roll).toBeCloseTo((-78 * Math.PI) / 180, 12);
+    expect(playing.roll).toBe(PLAYING_ROLL);
+    // The neck (+Y) turned by the roll points right and 12° up.
+    const neck = [-Math.sin(PLAYING_ROLL), Math.cos(PLAYING_ROLL)];
+    expect(neck[0]).toBeGreaterThan(0.97);
+    expect((Math.atan2(neck[1] ?? 0, neck[0] ?? 0) * 180) / Math.PI).toBeCloseTo(12, 9);
+    // The camera faces the top, and the guitar's middle turned with it.
+    expect(playing.position[2]).toBeGreaterThan(1000);
+    const front = presetCamera(model, "front", fov, 1.5);
+    const [x, y] = front.target;
+    expect(playing.target[0]).toBeCloseTo(
+      x * Math.cos(PLAYING_ROLL) - y * Math.sin(PLAYING_ROLL),
+      9,
+    );
+    expect(playing.target[1]).toBeCloseTo(
+      x * Math.sin(PLAYING_ROLL) + y * Math.cos(PLAYING_ROLL),
+      9,
+    );
+    // Every other preset stands the guitar upright.
+    for (const preset of VIEW_PRESETS.filter((p) => p !== "playing")) {
+      expect(presetCamera(model, preset, fov, 1.5).roll).toBe(0);
+    }
+  });
+
+  it("fits the lying guitar across a narrow view's width", () => {
+    const wide = distance(presetCamera(model, "playing", fov, 2));
+    const narrow = distance(presetCamera(model, "playing", fov, 0.5));
+    expect(narrow).toBeGreaterThan(wide * 3);
   });
 });

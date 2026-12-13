@@ -194,7 +194,15 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
   let design: Design | null = null;
   /** The sizes the photo slots' textures stand for, for the current design. */
   let surfaces: Readonly<Record<PhotoSlot, PhotoSurface>> | null = null;
-  let tween: { from: [Vector3, Vector3]; to: [Vector3, Vector3]; start: number } | null = null;
+  let tween: {
+    from: [Vector3, Vector3];
+    to: [Vector3, Vector3];
+    /** The guitar's turn about Z, from and to (view-presets: Playing position). */
+    roll: [number, number];
+    start: number;
+  } | null = null;
+  /** The guitar's current turn about Z; kept when it is rebuilt. */
+  let roll = 0;
   let frame = 0;
   let disposed = false;
 
@@ -214,6 +222,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
         const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
         camera.position.lerpVectors(tween.from[0], tween.to[0], e);
         controls.target.lerpVectors(tween.from[1], tween.to[1], e);
+        turn(tween.roll[0] + (tween.roll[1] - tween.roll[0]) * e);
         if (k === 1) tween = null;
         moving = true;
       }
@@ -258,6 +267,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     return options.woods.material(slot, wood, woods[slot]?.pieces ?? 1);
   }
 
+  /** Turns the guitar about the Z axis, through the body's neck end. */
+  function turn(angle: number) {
+    roll = angle;
+    if (guitar) guitar.rotation.z = angle;
+  }
+
   function applyMaterials() {
     for (const m of meshes) m.material = materialOf(m.name as PartName);
     requestRender();
@@ -300,6 +315,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     if (guitar) scene.remove(guitar);
     if (geometries) disposeGeometries(geometries);
     guitar = group;
+    group.rotation.z = roll;
     geometries = built;
     meshes = made;
     scene.add(group);
@@ -313,6 +329,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     const target = new Vector3(...to.target);
     if (instant || options.reducedMotion) {
       tween = null;
+      turn(to.roll);
       camera.position.copy(position);
       controls.target.copy(target);
       controls.update();
@@ -322,6 +339,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     tween = {
       from: [camera.position.clone(), controls.target.clone()],
       to: [position, target],
+      roll: [roll, to.roll],
       start: performance.now(),
     };
     requestRender();
@@ -340,6 +358,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
       controls.target.z + radius * Math.sin(phi) * Math.cos(theta),
     );
     camera.lookAt(controls.target);
+    // A key press ends a movement: the guitar takes the turn it was heading for.
+    if (tween) turn(tween.roll[1]);
     tween = null;
     controls.update();
     requestRender();
