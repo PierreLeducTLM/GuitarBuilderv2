@@ -68,7 +68,12 @@ async function guitarBox(page: Page) {
       bottom = Math.max(bottom, y / pixels.height);
     }
   }
-  return { width: right - left, height: bottom - top, left, right, top, bottom };
+  return {
+    width: right - left,
+    height: bottom - top,
+    /** How many times wider than tall the guitar is on screen. */
+    aspect: ((right - left) * pixels.width) / Math.max(1, (bottom - top) * pixels.height),
+  };
 }
 
 async function screenshotOfModel(page: Page) {
@@ -158,6 +163,50 @@ test.describe("3D view", () => {
     // Back to upright with "Reset view": the same picture as at the start.
     await page.getByRole("button", { name: v.reset }).click();
     await expect.poll(() => screenshotOfModel(page), { timeout: 15_000 }).toBe(start);
+  });
+
+  test("goes full screen with the presets, and leaves with Escape or the exit control", async ({
+    page,
+  }) => {
+    await openDesign(page, {}, "?view=3d");
+    await expectPainted(page);
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("no viewport");
+    await page.getByRole("button", { name: v.fullScreen }).click();
+    const viewer = page.getByTestId("model-viewer");
+    await expect(viewer).toHaveAttribute("data-full", "true");
+    // Focus moves to the model, so the arrow keys turn it at once.
+    await expect(model(page)).toBeFocused();
+    // The view covers the screen, the preset views stay on it, and they work there.
+    await expect
+      .poll(async () => (await viewer.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(viewport.width - 2);
+    expect((await viewer.boundingBox())?.height ?? 0).toBeGreaterThan(viewport.height - 2);
+    for (const key of ["front", "rosette", "playing"] as const) {
+      await expect(preset(page, key)).toBeInViewport();
+    }
+    await preset(page, "playing").click();
+    await expect(preset(page, "playing")).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(
+        async () => {
+          const box = await guitarBox(page);
+          return box.width > 0.8 && box.aspect > 1.4;
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+    await model(page).focus();
+    await page.keyboard.press("Escape");
+    await expect(viewer).not.toHaveAttribute("data-full", "true");
+    await expect(page.getByRole("button", { name: v.fullScreen })).toBeFocused();
+    expect((await viewer.boundingBox())?.width ?? 0).toBeLessThan(viewport.width - 100);
+
+    await page.getByRole("button", { name: v.fullScreen }).click();
+    await expect(viewer).toHaveAttribute("data-full", "true");
+    await page.getByRole("button", { name: v.exitFullScreen }).click();
+    await expect(viewer).not.toHaveAttribute("data-full", "true");
+    await expect(page.getByRole("button", { name: v.fullScreen })).toBeVisible();
   });
 
   test("rebuilds on a depth change without moving the camera, and marks invalid input", async ({

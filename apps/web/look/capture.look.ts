@@ -356,3 +356,22 @@ test("captures the rosette and playing presets", async ({ page }) => {
   await settled(page, "OM #1");
   await page.screenshot({ path: `${OUT}/preset-playing-page.png` });
 });
+
+// model-full-screen: the full screen view with its presets, on a desktop and a phone.
+for (const [file, size] of [
+  ["full-screen-desktop", { width: 1440, height: 900 }],
+  ["full-screen-phone", { width: 390, height: 844 }],
+] as const) {
+  test(`captures ${file}`, async ({ page }) => {
+    await seedAccounts();
+    await page.setViewportSize(size);
+    const design = await fakeSupabase.seedDesign({ ownerEmail: LUTHIER.email, name: "OM #1" });
+    await signIn(page, LUTHIER, `/designs/${design.id}?view=3d`);
+    await expect(model(page, "OM #1")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: v.fullScreen }).click();
+    const presets = page.getByRole("group", { name: v.views });
+    await presets.getByRole("button", { name: v.presets.playing, exact: true }).click();
+    await settled(page, "OM #1");
+    await page.screenshot({ path: `${OUT}/${file}.png` });
+  });
+}

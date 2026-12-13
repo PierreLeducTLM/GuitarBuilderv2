@@ -173,6 +173,73 @@ describe("ModelViewer", () => {
     expect(screen.getByRole("button", { name: "Side" }).getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("goes full screen with the presets, frames the preset again and leaves (model-full-screen)", async () => {
+    const user = userEvent.setup();
+    const request = vi.fn(async () => {
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        value: screen.getByTestId("model-viewer"),
+      });
+    });
+    const exit = vi.fn(async () => {
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    HTMLElement.prototype.requestFullscreen = request;
+    document.exitFullscreen = exit;
+    renderViewer();
+    await user.click(screen.getByRole("button", { name: "Playing position" }));
+    stage.setView.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Full screen" }));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("model-viewer").dataset.full).toBe("true");
+    // The presets stay, and the chosen one is framed again for the new size.
+    for (const name of ["Front", "Rosette", "Playing position", "Reset view"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+    await waitFor(() => expect(stage.setView).toHaveBeenCalledWith("playing", true));
+    expect(stage.resize).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("img", { name: "3D view of OM #1" })),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Exit full screen" }));
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("model-viewer").dataset.full).toBeUndefined();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Full screen" })),
+    );
+  });
+
+  it("fills the window where the browser refuses full screen, and leaves on Escape", async () => {
+    const user = userEvent.setup();
+    HTMLElement.prototype.requestFullscreen = vi.fn(async () => {
+      throw new Error("refused");
+    });
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
+    renderViewer();
+    await user.click(screen.getByRole("button", { name: "Full screen" }));
+    expect(screen.getByTestId("model-viewer").className).toContain("fixed");
+    screen.getByRole("img", { name: "3D view of OM #1" }).focus();
+    await user.keyboard("{Escape}");
+    expect(screen.getByTestId("model-viewer").dataset.full).toBeUndefined();
+    expect(screen.getByTestId("model-viewer").className).not.toContain("fixed");
+  });
+
+  it("leaves full screen when the browser does (its own Escape)", async () => {
+    const user = userEvent.setup();
+    HTMLElement.prototype.requestFullscreen = vi.fn(async () => {});
+    renderViewer();
+    await user.click(screen.getByRole("button", { name: "Full screen" }));
+    expect(screen.getByTestId("model-viewer").dataset.full).toBe("true");
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
+    act(() => {
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    expect(screen.getByTestId("model-viewer").dataset.full).toBeUndefined();
+  });
+
   it("asks the stage to jump when the system asks for reduced motion", () => {
     window.matchMedia = vi.fn(() => ({ matches: true }) as unknown as MediaQueryList);
     renderViewer();

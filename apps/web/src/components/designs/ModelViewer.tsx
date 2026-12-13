@@ -2,7 +2,7 @@
 
 import type { Design } from "@gb/geometry";
 import { Button, cx, Switch } from "@gb/ui";
-import { RotateCcw } from "lucide-react";
+import { Maximize2, Minimize2, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { createFinish, type Finish } from "@/lib/designs/model3d/finish";
@@ -71,6 +71,13 @@ export function ModelViewer({
   const [reflection, setReflection] = useState(false);
   const reflectionRef = useRef(reflection);
   reflectionRef.current = reflection;
+  const presetRef = useRef(preset);
+  presetRef.current = preset;
+  // Full Screen View: the browser's full screen where it can, the whole window otherwise.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const fullButtonRef = useRef<HTMLButtonElement>(null);
+  const [full, setFull] = useState(false);
+  const wasFull = useRef(false);
 
   // The stage and the finish live as long as the viewer.
   useEffect(() => {
@@ -154,7 +161,46 @@ export function ModelViewer({
     stageRef.current?.setTrim(trim);
   }, [trim]);
 
+  // The browser's own exit (Escape, a gesture) leaves full screen too.
+  useEffect(() => {
+    const changed = () => {
+      if (!document.fullscreenElement) setFull(false);
+    };
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+
+  // Entering or leaving: resize, frame a selected preset again, and move focus.
+  useEffect(() => {
+    if (wasFull.current === full) return;
+    wasFull.current = full;
+    const frame = requestAnimationFrame(() => {
+      const stage = stageRef.current;
+      const box = frameRef.current;
+      if (stage && box) stage.resize(box.clientWidth, box.clientHeight);
+      if (stage && presetRef.current) stage.setView(presetRef.current, true);
+      (full ? canvasRef.current : fullButtonRef.current)?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [full]);
+
   if (!supported) return <ModelMessage messageKey="unavailable" />;
+
+  function enterFull() {
+    setFull(true);
+    const root = rootRef.current;
+    if (root && typeof root.requestFullscreen === "function" && !document.fullscreenElement) {
+      // A refusal keeps the whole-window view.
+      root.requestFullscreen().catch(() => {});
+    }
+  }
+
+  function exitFull() {
+    setFull(false);
+    if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
 
   function choose(next: ViewPreset) {
     setPreset(next);
@@ -167,6 +213,11 @@ export function ModelViewer({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLCanvasElement>) {
+    if (event.key === "Escape" && full) {
+      event.preventDefault();
+      exitFull();
+      return;
+    }
     const step = ARROWS[event.key];
     if (!step) return;
     event.preventDefault();
@@ -175,8 +226,16 @@ export function ModelViewer({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div ref={frameRef} className={STAGE_CLASSES}>
+    <div
+      ref={rootRef}
+      data-testid="model-viewer"
+      data-full={full ? "true" : undefined}
+      className={cx("flex flex-col gap-3", full && "fixed inset-0 z-50 gap-0 bg-ground")}
+    >
+      <div
+        ref={frameRef}
+        className={full ? "relative min-h-0 w-full flex-1 overflow-hidden bg-inset" : STAGE_CLASSES}
+      >
         <canvas
           ref={canvasRef}
           role="img"
@@ -193,8 +252,13 @@ export function ModelViewer({
           </div>
         ) : null}
       </div>
-      <p className="text-sm text-fg-dim">{t("hint")}</p>
-      <div className="flex flex-wrap items-center gap-3">
+      {full ? null : <p className="text-sm text-fg-dim">{t("hint")}</p>}
+      <div
+        className={cx(
+          "flex flex-wrap items-center gap-3",
+          full && "border-t border-line bg-panel px-3 py-2",
+        )}
+      >
         <fieldset className="m-0 flex min-w-0 flex-wrap gap-1 rounded-xl border border-line bg-panel p-1">
           <legend className="sr-only">{t("views")}</legend>
           {VIEW_PRESETS.map((id) => (
@@ -227,6 +291,25 @@ export function ModelViewer({
           onCheckedChange={toggleReflection}
           className="min-h-11"
         />
+        {full ? (
+          <Button
+            variant="secondary"
+            icon={<Minimize2 aria-hidden="true" className="size-4" />}
+            onClick={exitFull}
+            className="ms-auto"
+          >
+            {t("exitFullScreen")}
+          </Button>
+        ) : (
+          <Button
+            ref={fullButtonRef}
+            variant="secondary"
+            icon={<Maximize2 aria-hidden="true" className="size-4" />}
+            onClick={enterFull}
+          >
+            {t("fullScreen")}
+          </Button>
+        )}
       </div>
     </div>
   );

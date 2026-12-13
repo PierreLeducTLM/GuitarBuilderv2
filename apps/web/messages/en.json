@@ -1023,7 +1023,9 @@
       },
       "reset": "Reset view",
       "reflection": "Reflection lines",
-      "hint": "Drag to turn, scroll or pinch to zoom, or use the arrow keys."
+      "hint": "Drag to turn, scroll or pinch to zoom, or use the arrow keys.",
+      "fullScreen": "Full screen",
+      "exitFullScreen": "Exit full screen"
     },
     "numbers": {
       "title": "Numbers",

@@ -1023,7 +1023,9 @@
       },
       "reset": "Réinitialiser la vue",
       "reflection": "Lignes de reflet",
-      "hint": "Faites glisser pour tourner, faites défiler ou pincez pour zoomer, ou utilisez les flèches."
+      "hint": "Faites glisser pour tourner, faites défiler ou pincez pour zoomer, ou utilisez les flèches.",
+      "fullScreen": "Plein écran",
+      "exitFullScreen": "Quitter le plein écran"
     },
     "numbers": {
       "title": "Cotes",
