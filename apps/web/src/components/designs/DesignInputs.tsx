@@ -59,6 +59,8 @@ export interface DesignInputsProps {
   onBridgeShapeChange: (shape: BridgeShape) => void;
   /** Opens the trace dialog for the headstock (sketch-tracing: Tracing a Headstock). */
   onTraceHeadstock?: () => void;
+  /** More inputs at the end of a group: the neck details (neck-details). */
+  extras?: Partial<Record<(typeof INPUT_GROUPS)[number]["id"], ReactNode>>;
 }
 
 const WIDE = "sm:col-span-2 lg:col-span-1 xl:col-span-2";
@@ -76,6 +78,7 @@ export function DesignInputs({
   onHeadstockShapeChange,
   onBridgeShapeChange,
   onTraceHeadstock,
+  extras,
 }: DesignInputsProps) {
   const t = useTranslations("designs");
   const format = useFormatter();
@@ -229,6 +232,7 @@ export function DesignInputs({
               </Button>
             ) : null}
             {group.fields.map(field)}
+            {extras?.[group.id] ?? null}
             {group.id === "body" ? (
               <p className={`text-sm text-fg-dim ${WIDE}`}>
                 {t("hints.positions")} {t("hints.depths")}

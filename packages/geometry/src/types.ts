@@ -1,3 +1,5 @@
+import type { NeckDetails } from "./neck-details.ts";
+
 /** The two guitar types a design can have. Fixed when the design is created. */
 export type GuitarType = "classical" | "steel_string";
 
@@ -91,6 +93,8 @@ export interface Design extends DesignValues {
   readonly headstockOutline?: HeadstockOutline | null;
   /** The guitar type's default (BRIDGE_DEFAULT) when not given. */
   readonly bridgeShape?: BridgeShape;
+  /** The heel, volute and headstock veneers (neck-details); NECK_DEFAULTS when not given. */
+  readonly neckDetails?: NeckDetails;
 }
 
 /** A point in plan coordinates: x from the centreline, y from the body's neck end, in mm. */

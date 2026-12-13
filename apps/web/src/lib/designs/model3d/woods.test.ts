@@ -43,7 +43,14 @@ describe("Woods on the Model", () => {
     expect(Object.keys(SLOT_PARTS)).toEqual([...WOOD_SLOTS]);
     expect(SLOT_PARTS.neck).toEqual(["neck", "heelCap", "headstock"]);
     for (const part of SLOT_PARTS.binding) expect(slotOf(part)).toBe("binding");
-    for (const part of ["headstockFace", "pins", "rosetteBinding", "nut", "saddle"] as const) {
+    for (const part of [
+      "headstockFace",
+      "headstockBack",
+      "pins",
+      "rosetteBinding",
+      "nut",
+      "saddle",
+    ] as const) {
       expect(slotOf(part)).toBeNull();
     }
     const covered = Object.values(SLOT_PARTS).flat();
@@ -121,5 +128,17 @@ describe("Woods on the Model", () => {
     expect(made).toBe(2);
     woods.dispose();
     expect(woods.size).toBe(0);
+  });
+
+  it("makes one straight-grain veneer per species, apart from the slots (neck-details)", () => {
+    const canvas: CanvasFactory = (width, height) =>
+      ({ width, height, getContext: () => null }) as unknown as HTMLCanvasElement;
+    const woods = createWoodMaterials(canvas);
+    const ebony = woods.veneer("ebony");
+    expect(woods.veneer("ebony")).toBe(ebony);
+    expect(woods.veneer("maple")).not.toBe(ebony);
+    expect(woods.material("fretboard", "ebony", 1)).not.toBe(ebony);
+    expect(woods.size).toBe(3);
+    woods.dispose();
   });
 });

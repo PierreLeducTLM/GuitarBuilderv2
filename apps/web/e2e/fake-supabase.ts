@@ -47,12 +47,17 @@ import {
   type DesignField,
   type GuitarType,
   HEADSTOCK_SHAPES,
+  HEEL_GAP,
+  HEEL_LENGTH,
+  HEEL_STYLES,
   headstockOutlineIsValid,
   newDesignValues,
   PICKGUARD_OFFSET,
   PICKGUARD_ROTATION,
   readMotif,
   TRIM_SLOTS,
+  VENEER_SPECIES,
+  VOLUTE_LENGTH,
   validateDesign,
   WOOD_SLOTS,
 } from "@gb/geometry";
@@ -837,6 +842,41 @@ const POSITION_COLUMNS = {
   pickguard_offset_y_mm: PICKGUARD_OFFSET,
   pickguard_rotation_deg: PICKGUARD_ROTATION,
 } as const;
+/** The neck details' columns and their defaults (20261221120000_neck_details.sql). */
+const NECK_DEFAULT_COLUMNS = {
+  heel_style: "rounded",
+  heel_length_mm: 80,
+  heel_gap_mm: 2,
+  volute: false,
+  volute_length_mm: 45,
+  headstock_face_veneer: null,
+  headstock_back_veneer: null,
+} as const;
+const NECK_RANGES = {
+  heel_length_mm: HEEL_LENGTH,
+  heel_gap_mm: HEEL_GAP,
+  volute_length_mm: VOLUTE_LENGTH,
+} as const;
+
+/** The neck details' checks; a column left out of an insert takes its default. */
+function neckRefusal(row: Record<string, unknown>): string | null {
+  const value = (column: keyof typeof NECK_DEFAULT_COLUMNS) =>
+    row[column] === undefined ? NECK_DEFAULT_COLUMNS[column] : row[column];
+  if (!(HEEL_STYLES as readonly unknown[]).includes(value("heel_style"))) {
+    return "guitar_designs_heel_style_valid";
+  }
+  for (const [column, limit] of Object.entries(NECK_RANGES)) {
+    const v = value(column as keyof typeof NECK_RANGES);
+    if (typeof v !== "number" || !(v >= limit.min && v <= limit.max)) return column;
+  }
+  if (typeof value("volute") !== "boolean") return "volute";
+  for (const column of ["headstock_face_veneer", "headstock_back_veneer"] as const) {
+    const v = value(column);
+    if (v !== null && !(VENEER_SPECIES as readonly unknown[]).includes(v)) return column;
+  }
+  return null;
+}
+
 const DESIGN_UPDATABLE: readonly string[] = [
   "name",
   "body_shape",
@@ -848,6 +888,7 @@ const DESIGN_UPDATABLE: readonly string[] = [
   ...Object.values(SLOT_COLUMNS),
   ...Object.keys(POSITION_COLUMNS),
   "no_pickguard",
+  ...Object.keys(NECK_DEFAULT_COLUMNS),
 ];
 const DESIGN_INSERTABLE: readonly string[] = [...DESIGN_UPDATABLE, "guitar_type"];
 
@@ -895,7 +936,7 @@ function designRefusal(row: Record<string, unknown>): string | null {
   const none = row.no_pickguard === undefined ? false : row.no_pickguard;
   if (typeof none !== "boolean") return "no_pickguard";
   if (none && row.pickguard_part_id != null) return "guitar_designs_no_pickguard_alone";
-  return null;
+  return neckRefusal(row);
 }
 
 /** The check_design_woods trigger: each slot holds one of the owner's parts of its category. */
@@ -938,6 +979,7 @@ function designRow(input: Record<string, unknown>, ownerId: string): Design {
     pickguard_offset_y_mm: 0,
     pickguard_rotation_deg: 0,
     no_pickguard: false,
+    ...NECK_DEFAULT_COLUMNS,
     curve: defaults.curve,
     headstock_shape: "paddle",
     headstock_outline: null,

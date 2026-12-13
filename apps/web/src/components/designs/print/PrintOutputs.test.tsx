@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { BODY_SHAPES, type BodyShapeId, type GuitarType, newDesignValues } from "@gb/geometry";
+import {
+  BODY_SHAPES,
+  type BodyShapeId,
+  type GuitarType,
+  NECK_DEFAULTS,
+  newDesignValues,
+} from "@gb/geometry";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +35,7 @@ function stored(type: GuitarType, shape: BodyShapeId, name = "OM #1"): StoredDes
     woods: NO_WOODS,
     trim: NO_TRIM,
     shapes: defaultShapes(type),
+    neck: NECK_DEFAULTS,
     createdAt: "2026-12-12T00:00:00Z",
     updatedAt: "2026-12-12T00:00:00Z",
   };

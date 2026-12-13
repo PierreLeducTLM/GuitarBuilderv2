@@ -1208,6 +1208,23 @@
       "rangeDegrees": "{field} must be between {min} and {max}°",
       "noPickguard": "None",
       "noPickguardHint": "The 3D view shows no pickguard."
+    },
+    "neck": {
+      "heelStyle": "Heel style",
+      "heelLength": "Heel length",
+      "heelGap": "Heel gap above the back",
+      "volute": "Volute",
+      "voluteHint": "A carving behind the nut, shown on the 3D model.",
+      "voluteLength": "Volute length",
+      "faceVeneer": "Face veneer",
+      "backVeneer": "Back veneer",
+      "veneerDefault": "Default",
+      "veneerNone": "None",
+      "style": {
+        "rounded": "Rounded",
+        "pointed": "Pointed",
+        "square": "Square"
+      }
     }
   },
   "parts": {

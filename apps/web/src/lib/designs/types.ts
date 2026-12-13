@@ -6,6 +6,7 @@ import type {
   GuitarType,
   HeadstockOutline,
   HeadstockShape,
+  NeckDetails,
   PickguardPosition,
   WoodSlot,
 } from "@gb/geometry";
@@ -45,6 +46,8 @@ export interface StoredDesign {
   woods: DesignWoods;
   trim: DesignTrim;
   shapes: PartShapes;
+  /** The heel, volute and headstock veneers (neck-details). */
+  neck: NeckDetails;
   createdAt: string;
   updatedAt: string;
 }

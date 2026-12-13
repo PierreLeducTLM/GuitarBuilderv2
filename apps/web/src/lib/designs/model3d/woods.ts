@@ -447,6 +447,8 @@ export interface WoodMaterials {
     motif: RosetteMotif | PickguardMotif,
     onReady: () => void,
   ): Material | null;
+  /** A headstock veneer's material: the species' straight grain (neck-details). */
+  veneer(wood: WoodName): Material;
   /** How many materials have been made, for tests. */
   readonly size: number;
   dispose(): void;
@@ -610,6 +612,16 @@ export function createWoodMaterials(
       let material = materials.get(key);
       if (!material) {
         material = make(slot, wood, pieces);
+        materials.set(key, material);
+      }
+      return material;
+    },
+    veneer(wood) {
+      const key = `veneer:${wood}`;
+      let material = materials.get(key);
+      if (!material) {
+        // The fretboard's straight, repeating grain and satin finish suit a thin veneer.
+        material = make("fretboard", wood, 1);
         materials.set(key, material);
       }
       return material;

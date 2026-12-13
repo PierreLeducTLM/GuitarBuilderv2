@@ -14,6 +14,7 @@ import {
   type HeadstockShape,
   type HeadstockTraceResult,
   LIMITS,
+  type NeckDetails,
   PICKGUARD_HOME,
   type PickguardMotif,
   type PickguardPosition,
@@ -47,7 +48,9 @@ import {
   curveJson,
   DESIGN_COLUMNS,
   designInsert,
+  neckColumns,
   rowToDesign,
+  sameNeckDetails,
   sameShapes,
   sameTrim,
   sameWoods,
@@ -65,6 +68,7 @@ import {
   sameValues,
 } from "@/lib/designs/form";
 import type { ModelTrim, WoodChoice, WoodChoices } from "@/lib/designs/model3d/woods";
+import { type NeckInputs, neckInputsOf, neckInvalid, neckOf } from "@/lib/designs/neck-form";
 import type {
   PartShapes,
   StoredDesign,
@@ -85,6 +89,7 @@ import {
 } from "./DesignTrim";
 import { DesignWoods } from "./DesignWoods";
 import { ModelView } from "./ModelView";
+import { HeelFields, VeneerFields } from "./NeckDetailsFields";
 import { PlanDrawing } from "./PlanDrawing";
 import { TraceDialog } from "./TraceDialog";
 import { useDesignView, ViewSwitch } from "./ViewSwitch";
@@ -101,6 +106,7 @@ interface Saved {
   woods: Woods;
   trim: Trim;
   shapes: PartShapes;
+  neck: NeckDetails;
 }
 
 const NO_PARTS: readonly WoodPart[] = [];
@@ -166,6 +172,7 @@ export function Designer({
     woods: design.woods,
     trim: design.trim,
     shapes: design.shapes,
+    neck: design.neck,
   });
   const [woods, setWoods] = useState<Woods>(design.woods);
   const [trimSlots, setTrimSlots] = useState<Readonly<Record<TrimSlot, string | null>>>({
@@ -178,6 +185,9 @@ export function Designer({
   );
   const lastPosition = useRef<PickguardPosition>(design.trim.position);
   const [shapes, setShapes] = useState<PartShapes>(design.shapes);
+  // The heel, volute and veneers (neck-details): the sizes as typed, and the last valid details.
+  const [neckInputs, setNeckInputs] = useState<NeckInputs>(() => neckInputsOf(design.neck));
+  const lastNeck = useRef<NeckDetails>(design.neck);
   const [inputs, setInputs] = useState<Inputs>(() => inputsFromValues(design.values));
   const [bodyShape, setBodyShape] = useState<DesignShape>(design.bodyShape);
   const [curve, setCurve] = useState<DesignCurve>(design.curve);
@@ -206,6 +216,13 @@ export function Designer({
   });
   if (current) lastValid.current = current;
   const shown = lastValid.current;
+
+  const neckErrors = useMemo(() => neckInvalid(neckInputs), [neckInputs]);
+  const nextNeck = neckOf(neckInputs, lastNeck.current);
+  if (!sameNeckDetails(nextNeck, lastNeck.current)) lastNeck.current = nextNeck;
+  const neck = lastNeck.current;
+  // Only the 3D model shows the neck details.
+  const shownModel = useMemo(() => ({ ...shown, neckDetails: neck }), [shown, neck]);
 
   // The rosette and pickguard (design-trim): the position as typed, and its last valid value.
   const positionInvalid = useMemo(
@@ -289,7 +306,9 @@ export function Designer({
       !sameWoods(woods, saved.woods) ||
       !sameTrim(trim, saved.trim) ||
       positionBlocks ||
-      !sameShapes(shapes, saved.shapes));
+      !sameShapes(shapes, saved.shapes) ||
+      !sameNeckDetails(neck, saved.neck) ||
+      neckErrors.size > 0);
 
   // The species, pieces and photo of each chosen part, for the 3D view (Woods on the
   // Model, Part Photos on the Model).
@@ -459,8 +478,8 @@ export function Designer({
   async function save() {
     if (!validation.valid || !dirty) return;
     const { values } = validation;
-    if (positionBlocks) return;
-    const snapshot: Saved = { bodyShape, curve, values, woods, trim, shapes };
+    if (positionBlocks || neckErrors.size > 0) return;
+    const snapshot: Saved = { bodyShape, curve, values, woods, trim, shapes, neck };
     const ok = await run("save", async () => {
       const { data, error } = await createClient()
         .from("guitar_designs")
@@ -471,6 +490,7 @@ export function Designer({
           ...valueColumns(values),
           ...woodColumns(woods),
           ...trimColumns(trim),
+          ...neckColumns(neck),
         })
         .eq("id", design.id)
         .select("id");
@@ -568,7 +588,25 @@ export function Designer({
     }
   }
 
-  const canSave = dirty && validation.valid && !positionBlocks && busy === null;
+  const canSave =
+    dirty && validation.valid && !positionBlocks && neckErrors.size === 0 && busy === null;
+
+  function changeNeck(patch: Partial<NeckInputs>) {
+    setNeckInputs((before) => {
+      const next = { ...before, ...patch };
+      // Turning the volute off hides its length: an entry out of range goes back to the last.
+      if (patch.volute === false && neckInvalid({ ...next, volute: true }).has("voluteLength")) {
+        return { ...next, voluteLength: String(lastNeck.current.voluteLength) };
+      }
+      return next;
+    });
+  }
+  const neckFields = {
+    inputs: neckInputs,
+    invalid: neckErrors,
+    readOnly,
+    onChange: changeNeck,
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -649,7 +687,7 @@ export function Designer({
           {view === "3d" ? (
             <ModelView
               name={name}
-              design={shown}
+              design={shownModel}
               stale={!current}
               woods={readOnly ? undefined : modelWoods}
               trim={readOnly ? readOnlyTrim : modelTrim}
@@ -681,6 +719,10 @@ export function Designer({
             onHeadstockShapeChange={(shape) => void changeHeadstockShape(shape)}
             onBridgeShapeChange={changeBridgeShape}
             onTraceHeadstock={readOnly ? undefined : () => setTraceOpen("headstock")}
+            extras={{
+              neck: <HeelFields {...neckFields} />,
+              headstock: <VeneerFields {...neckFields} />,
+            }}
           />
           {readOnly ? null : (
             <>

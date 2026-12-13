@@ -13,11 +13,18 @@ import {
   GUITAR_TYPES,
   type GuitarType,
   HEADSTOCK_SHAPES,
+  HEEL_GAP,
+  HEEL_LENGTH,
   type HeadstockShape,
   headstockOutlineIsValid,
+  isHeelStyle,
+  isVeneerSpecies,
+  NECK_DEFAULTS,
+  type NeckDetails,
   PICKGUARD_HOME,
   PICKGUARD_OFFSET,
   PICKGUARD_ROTATION,
+  VOLUTE_LENGTH,
   WOOD_SLOTS,
   type WoodSlot,
 } from "@gb/geometry";
@@ -152,6 +159,53 @@ export function sameTrim(a: DesignTrim, b: DesignTrim): boolean {
   return JSON.stringify(trimColumns(a)) === JSON.stringify(trimColumns(b));
 }
 
+/** The columns of the heel, the volute and the headstock veneers (neck-details). */
+export const NECK_COLUMNS = [
+  "heel_style",
+  "heel_length_mm",
+  "heel_gap_mm",
+  "volute",
+  "volute_length_mm",
+  "headstock_face_veneer",
+  "headstock_back_veneer",
+] as const satisfies readonly (keyof DesignRow)[];
+
+type NeckColumn = (typeof NECK_COLUMNS)[number];
+
+/** The neck details of a row; a value the server would refuse reads as its default. */
+export function rowNeckDetails(row: Partial<Pick<DesignRow, NeckColumn>>): NeckDetails {
+  const d = NECK_DEFAULTS;
+  return {
+    heelStyle: isHeelStyle(row.heel_style) ? row.heel_style : d.heelStyle,
+    heelLength: withinRange(row.heel_length_mm, HEEL_LENGTH) ? row.heel_length_mm : d.heelLength,
+    heelGap: withinRange(row.heel_gap_mm, HEEL_GAP) ? row.heel_gap_mm : d.heelGap,
+    volute: row.volute === true,
+    voluteLength: withinRange(row.volute_length_mm, VOLUTE_LENGTH)
+      ? row.volute_length_mm
+      : d.voluteLength,
+    faceVeneer: isVeneerSpecies(row.headstock_face_veneer) ? row.headstock_face_veneer : null,
+    backVeneer: isVeneerSpecies(row.headstock_back_veneer) ? row.headstock_back_veneer : null,
+  };
+}
+
+/** The neck detail columns, for an insert or an update. */
+export function neckColumns(neck: NeckDetails): Pick<DesignRow, NeckColumn> {
+  return {
+    heel_style: neck.heelStyle,
+    heel_length_mm: neck.heelLength,
+    heel_gap_mm: neck.heelGap,
+    volute: neck.volute,
+    volute_length_mm: neck.voluteLength,
+    headstock_face_veneer: neck.faceVeneer,
+    headstock_back_veneer: neck.backVeneer,
+  };
+}
+
+/** True when two choices of neck details are the same. */
+export function sameNeckDetails(a: NeckDetails, b: NeckDetails): boolean {
+  return JSON.stringify(neckColumns(a)) === JSON.stringify(neckColumns(b));
+}
+
 /** Every column the designer reads, for `select`. */
 export const DESIGN_COLUMNS = [
   "id",
@@ -166,6 +220,7 @@ export const DESIGN_COLUMNS = [
   ...DESIGN_FIELDS.map((f) => FIELD_COLUMNS[f]),
   ...WOOD_SLOTS.map((slot) => SLOT_COLUMNS[slot]),
   ...TRIM_COLUMNS,
+  ...NECK_COLUMNS,
   "created_at",
   "updated_at",
 ].join(", ");
@@ -265,6 +320,7 @@ export function rowToDesign(row: DesignRow): StoredDesign | null {
     woods: rowWoods(row),
     trim: rowTrim(row),
     shapes,
+    neck: rowNeckDetails(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -280,6 +336,7 @@ export function designInsert(design: {
   woods?: DesignWoods;
   trim?: DesignTrim;
   shapes?: PartShapes;
+  neck?: NeckDetails;
 }): TablesInsert<"guitar_designs"> {
   return {
     name: design.name,
@@ -290,6 +347,7 @@ export function designInsert(design: {
     ...valueColumns(design.values),
     ...(design.woods ? woodColumns(design.woods) : {}),
     ...(design.trim ? trimColumns(design.trim) : {}),
+    ...(design.neck ? neckColumns(design.neck) : {}),
   };
 }
 

@@ -5,6 +5,8 @@ import {
   fretDistance,
   guitarModel,
   MODEL,
+  NECK_DEFAULTS,
+  type NeckDetails,
   newDesignValues,
   type PickguardMotif,
   type RosetteMotif,
@@ -17,6 +19,7 @@ import {
   buildGeometries,
   disposeGeometries,
   fretRods,
+  neckPoint,
   PART_NAMES,
   photoRing,
   tracedPickguard,
@@ -46,9 +49,10 @@ describe("guitar meshes", () => {
 
   it("builds every part, free of NaN, with normals and UVs", () => {
     expect(Object.keys(parts).sort()).toEqual([...PART_NAMES].sort());
-    // Without a rosette from a photo, its ring is empty.
+    // Without a rosette from a photo, its ring is empty; without a back veneer, so is it.
     expect(parts.rosettePhoto.getAttribute("position")).toBeUndefined();
-    for (const name of PART_NAMES.filter((part) => part !== "rosettePhoto")) {
+    expect(parts.headstockBack.getAttribute("position")).toBeUndefined();
+    for (const name of PART_NAMES.filter((p) => p !== "rosettePhoto" && p !== "headstockBack")) {
       const g = parts[name];
       const p = g.getAttribute("position");
       expect(p.count, name).toBeGreaterThan(0);
@@ -199,6 +203,82 @@ describe("guitar meshes", () => {
       expect(closest).toBeGreaterThan(0.97);
       disposeGeometries(g);
     }
+  });
+
+  it("shapes the heel by its style (neck-details)", () => {
+    const at = (neckDetails: Partial<NeckDetails>) =>
+      buildGeometries(orchestra({ neckDetails: { ...NECK_DEFAULTS, ...neckDetails } }));
+    const model = guitarModel(orchestra());
+    const cap = model.neck[model.neck.length - 1];
+    if (!cap) throw new Error("no neck");
+    // At the cap, halfway down its side: Square is the widest, Pointed the narrowest.
+    const side = (style: NeckDetails["heelStyle"]) =>
+      Math.abs(neckPoint(style, cap, Math.PI / 4)[0]);
+    expect(side("square")).toBeGreaterThan(side("rounded"));
+    expect(side("rounded")).toBeGreaterThan(side("pointed"));
+    // Every style reaches the cap's depth at the centreline, and its edge stays at the top.
+    for (const style of ["rounded", "pointed", "square"] as const) {
+      expect(neckPoint(style, cap, Math.PI / 2)[2]).toBeCloseTo(-cap.depth, 10);
+      expect(neckPoint(style, cap, 0)[2]).toBe(0);
+      const g = at({ heelStyle: style });
+      const box = new Box3().setFromBufferAttribute(g.heelCap.getAttribute("position") as never);
+      expect(box.min.z).toBeCloseTo(-(92 - 2), 1);
+      disposeGeometries(g);
+    }
+    // A shorter heel and no gap: the cap is the body's depth at the neck.
+    const short = at({ heelLength: 60, heelGap: 0 });
+    const capBox = new Box3().setFromBufferAttribute(
+      short.heelCap.getAttribute("position") as never,
+    );
+    expect(capBox.min.z).toBeCloseTo(-92, 1);
+    disposeGeometries(short);
+  });
+
+  it("carves a volute behind the nut, under the headstock's face (neck-details)", () => {
+    const plain = new Box3().setFromBufferAttribute(parts.neck.getAttribute("position") as never);
+    const g = buildGeometries(
+      orchestra({ neckDetails: { ...NECK_DEFAULTS, volute: true, voluteLength: 40 } }),
+    );
+    const neckBox = new Box3().setFromBufferAttribute(g.neck.getAttribute("position") as never);
+    // The neck reaches further behind the nut, and nothing rises above the tilted face.
+    expect(neckBox.max.y).toBeGreaterThan(plain.max.y);
+    const tan = Math.tan((14 * Math.PI) / 180);
+    for (const v of vertices(g.neck)) {
+      if (v.y > -model.nut.y) expect(v.z).toBeLessThanOrEqual(-(v.y + model.nut.y) * tan + 1e-4);
+    }
+    // At the nut, the back is 5 mm deeper than without a volute.
+    const deepest = (geometry: BufferGeometry) =>
+      Math.min(
+        ...vertices(geometry)
+          .filter((v) => Math.abs(v.y + model.nut.y) < 1e-3)
+          .map((v) => v.z),
+      );
+    expect(deepest(g.neck) - deepest(parts.neck)).toBeCloseTo(-5, 3);
+    disposeGeometries(g);
+  });
+
+  it("lays a back veneer on the headstock's back, facing away (neck-details)", () => {
+    const g = buildGeometries(
+      orchestra({ neckDetails: { ...NECK_DEFAULTS, backVeneer: "maple" } }),
+    );
+    const back = g.headstockBack;
+    expect(back.getAttribute("position").count).toBeGreaterThan(0);
+    expect(back.getAttribute("uv")).toBeDefined();
+    const face = new Box3().setFromBufferAttribute(
+      g.headstockFace.getAttribute("position") as never,
+    );
+    const box = new Box3().setFromBufferAttribute(back.getAttribute("position") as never);
+    expect(box.min.x).toBeCloseTo(face.min.x, 3);
+    expect(box.max.x).toBeCloseTo(face.max.x, 3);
+    // Behind the face by the headstock's thickness, along the face's normal.
+    const tilt = (14 * Math.PI) / 180;
+    expect(averageNormal(back).z).toBeLessThan(-0.9);
+    expect(averageNormal(back).y).toBeCloseTo(-Math.sin(tilt), 2);
+    for (const v of vertices(back)) {
+      const w = -(v.y + model.nut.y) * Math.sin(tilt) - v.z * Math.cos(tilt);
+      expect(w).toBeCloseTo(MODEL.headstockThickness + 0.05, 3);
+    }
+    disposeGeometries(g);
   });
 
   it("builds the headstock of each shape", () => {

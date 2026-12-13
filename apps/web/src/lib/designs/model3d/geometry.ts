@@ -2,7 +2,10 @@ import {
   type Design,
   type GuitarModel,
   guitarModel,
+  type HeelStyle,
   MODEL,
+  NECK_DEFAULTS,
+  type NeckSection,
   type Point,
   PYRAMID_LENGTH,
   type Trim,
@@ -62,6 +65,7 @@ export const PART_NAMES = [
   "heelCap",
   "headstock",
   "headstockFace",
+  "headstockBack",
   "tuners",
   "bridge",
   "saddle",
@@ -402,7 +406,26 @@ export function fretRods(model: GuitarModel): BufferGeometry[] {
   );
 }
 
-function neck(model: GuitarModel) {
+/**
+ * A point of a neck section at `angle` (0 to π, treble edge to bass edge through the back),
+ * in three.js's frame. The heel's style changes the section as the heel grows
+ * (neck-details design: Heel styles): Rounded narrows a little towards the cap, Pointed
+ * narrows to a ridge, Square keeps its width with flat sides.
+ */
+export function neckPoint(style: HeelStyle, s: NeckSection, angle: number): Vec3 {
+  const h = s.heel;
+  const sin = Math.sin(angle);
+  const [narrow, power] =
+    style === "pointed"
+      ? [0.55 * h * sin * sin, 0.85 + 0.6 * h]
+      : style === "square"
+        ? [0.04 * h * sin, 0.85 - 0.6 * h]
+        : [0.18 * h * sin, 0.85];
+  const w = s.halfWidth * (1 - narrow);
+  return [w * Math.cos(angle), -s.y, s.top - (s.depth + s.top) * sin ** power];
+}
+
+function neck(model: GuitarModel, style: HeelStyle) {
   const [c0, c1, c2, c3] = model.fretboard.corners;
   const fretboard = planarUv(
     slab(new Shape([c0, c1, c2, c3].map(v2)), 0, MODEL.fretboardThickness, 0.6),
@@ -423,9 +446,8 @@ function neck(model: GuitarModel) {
   const K = 24;
   const rows = model.neck.map((s) =>
     Array.from({ length: K + 1 }, (_, k): Vec3 => {
-      const angle = (Math.PI * k) / K;
-      const w = s.halfWidth * (1 - 0.18 * s.heel * Math.sin(angle));
-      return [w * Math.cos(angle), s.y, -s.depth * Math.sin(angle) ** 0.85];
+      const [x, , z] = neckPoint(style, s, (Math.PI * k) / K);
+      return [x, s.y, z];
     }),
   );
   const shaft = grid(rows, (i, k) => [k / K, i / (rows.length - 1)]);
@@ -438,7 +460,7 @@ function neck(model: GuitarModel) {
   return { fretboard, frets: merge(fretRods(model)), dots, nut, neck: shaft, heelCap };
 }
 
-function headstock(model: GuitarModel) {
+function headstock(model: GuitarModel, backVeneer: boolean) {
   // Built on the face's own frame (x across, u from the nut, w above the face), then
   // turned back by the tilt about the nut.
   const tilt = (MODEL.headstockTilt * Math.PI) / 180;
@@ -451,6 +473,16 @@ function headstock(model: GuitarModel) {
   const face = planarUv(new ShapeGeometry(paddle, 8), 90, 200, 0.5, 0);
   face.translate(0, 0, 0.05);
   face.applyMatrix4(toWorld);
+  // The back veneer (neck-details): the paddle again, just behind the back and facing it.
+  // Built mirrored, then turned half a turn about the u axis, so it lies on the outline.
+  let back = new BufferGeometry();
+  if (backVeneer) {
+    const mirrored = new Shape(model.headstock.outline.map(([x, u]) => new Vector2(-x, u)));
+    back = planarUv(new ShapeGeometry(mirrored, 8), 90, 200, 0.5, 0);
+    back.rotateY(Math.PI);
+    back.translate(0, 0, -MODEL.headstockThickness - 0.05);
+    back.applyMatrix4(toWorld);
+  }
 
   const hardware: BufferGeometry[] = [];
   const along = (g: BufferGeometry, x: number, u: number, w: number) => {
@@ -475,7 +507,7 @@ function headstock(model: GuitarModel) {
   }
   const tuners = merge(hardware);
   tuners.applyMatrix4(toWorld);
-  return { headstock: block, headstockFace: face, tuners };
+  return { headstock: block, headstockFace: face, headstockBack: back, tuners };
 }
 
 function bridge(model: GuitarModel) {
@@ -574,7 +606,13 @@ function bridge(model: GuitarModel) {
  */
 export function buildGeometries(design: Design, trim: Trim = {}): GuitarGeometries {
   const model = guitarModel(design, trim);
-  return { ...body(model), ...neck(model), ...headstock(model), ...bridge(model) };
+  const details = design.neckDetails ?? NECK_DEFAULTS;
+  return {
+    ...body(model),
+    ...neck(model, details.heelStyle),
+    ...headstock(model, details.backVeneer !== null),
+    ...bridge(model),
+  };
 }
 
 export function disposeGeometries(geometries: GuitarGeometries): void {

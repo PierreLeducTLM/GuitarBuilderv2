@@ -1,0 +1,89 @@
+## ADDED Requirements
+
+### Requirement: Neck Details Inputs
+The system SHALL show in the Neck group "Heel style" (Rounded, Pointed or Square; Rounded by default), "Heel length" from 40 to 120 mm (80), "Heel gap above the back" from 0 to 40 mm (2), "Volute" (off) and, while it is on, "Volute length" from 20 to 80 mm (45). The Headstock group shows "Face veneer" (Default or a species) and "Back veneer" (None or a species). The species are spruce, cedar, mahogany, rosewood, maple, koa, walnut and ebony.
+
+#### Scenario: Defaults
+- **WHEN** the owner opens a new design
+- **THEN** the heel is Rounded, 80 mm long with a 2 mm gap, the volute is off, the face veneer is Default and the back veneer is None
+
+#### Scenario: Volute length
+- **WHEN** the owner turns the volute on
+- **THEN** "Volute length" appears with 45 mm
+
+#### Scenario: Out of range
+- **WHEN** the owner enters a heel length of 30 mm
+- **THEN** the field says it must be between 40 and 120 mm, and "Save" is disabled
+
+#### Scenario: Read-only
+- **WHEN** an administrator opens another user's design
+- **THEN** the inputs show the saved values and cannot be changed
+
+### Requirement: Heel on the Model
+The system SHALL shape the 3D model's heel from its style and sizes. The heel grows from the neck's shaft over the heel length, ending at the body's neck end. It reaches the body's depth at the neck less the gap. Rounded is a rounded heel narrowing slightly towards its cap. Pointed narrows to a point at its cap. Square keeps its width with flat sides and drops more abruptly.
+
+#### Scenario: Heel length
+- **GIVEN** a heel length of 60 mm
+- **WHEN** the model is shown
+- **THEN** the neck keeps its shaft's depth until 60 mm before the body's neck end
+
+#### Scenario: Heel gap
+- **GIVEN** a body depth of 92 mm at the neck and a gap of 0 mm
+- **WHEN** the model is shown
+- **THEN** the heel's cap is 92 mm below the top's plane
+
+### Requirement: Volute on the Model
+The system SHALL show, when the volute is on, a carving on the back of the neck behind the nut, up to 5 mm deep. It is deepest at the nut and blends into the neck over 65 % of its length towards the body and into the headstock's back over the rest.
+
+#### Scenario: Volute
+- **GIVEN** the volute is on with a length of 40 mm
+- **WHEN** the model is shown
+- **THEN** the neck's back is 5 mm deeper at the nut and back to its shaft's depth 26 mm from the nut
+
+#### Scenario: No volute
+- **WHEN** the volute is off
+- **THEN** the neck's back has no carving behind the nut
+
+### Requirement: Headstock Veneers on the Model
+The system SHALL show the chosen face veneer's species on the headstock's face, instead of the default rosewood face. It shows the chosen back veneer's species on the back of the headstock. With "None" the back of the headstock shows the neck's wood. The chosen species of the Neck part does not change the veneers.
+
+#### Scenario: Face veneer
+- **WHEN** the owner chooses ebony for the face veneer
+- **THEN** the 3D model's headstock face shows ebony, without moving the camera
+
+#### Scenario: Back veneer
+- **WHEN** the owner chooses maple for the back veneer, then None
+- **THEN** the back of the headstock shows maple, then the neck's wood
+
+### Requirement: Saving Neck Details
+The system SHALL save the neck details with "Save", with the design's other values. A change is an unsaved change, "Duplicate" copies them, and opening the design again shows them.
+
+#### Scenario: Save and reload
+- **WHEN** the owner chooses a Pointed heel, turns the volute on, chooses walnut for the back veneer and selects "Save"
+- **THEN** opening the design again shows the same choices
+
+#### Scenario: Unsaved change
+- **WHEN** the owner changes the heel style
+- **THEN** the designer shows that the design has unsaved changes
+
+### Requirement: Neck Details Rules
+The system SHALL enforce on the server that the heel style is one of the three, the sizes are within their ranges and the veneers are empty or one of the eight species. A design's neck details can be changed only by its owner.
+
+#### Scenario: Unknown style
+- **WHEN** a request saves a heel style "carved"
+- **THEN** the server refuses it
+
+#### Scenario: Out of range
+- **WHEN** a request saves a volute length of 100 mm
+- **THEN** the server refuses it
+
+#### Scenario: Another user
+- **WHEN** a request changes another user's design's heel style
+- **THEN** the server changes nothing
+
+### Requirement: Neck Details Localization
+The system SHALL show every label, option, hint and message of the neck details in English and French.
+
+#### Scenario: French
+- **WHEN** the interface is in French
+- **THEN** the inputs read "Style du talon", "Longueur du talon", "Écart du talon au-dessus du fond", "Volute", "Longueur de la volute", "Placage de la tête" and "Placage du dos de la tête"

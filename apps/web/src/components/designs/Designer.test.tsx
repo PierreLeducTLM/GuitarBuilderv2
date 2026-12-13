@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { BODY_SHAPES, newDesignValues } from "@gb/geometry";
+import { BODY_SHAPES, NECK_DEFAULTS, newDesignValues } from "@gb/geometry";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,14 +26,17 @@ vi.mock("./ModelView", () => ({
     stale,
     woods,
     trim,
+    design,
   }: {
     name: string;
     stale: boolean;
     woods?: object;
     trim?: object;
+    design?: { neckDetails?: object };
   }) => (
     <div
       data-testid="model-view"
+      data-neck={JSON.stringify(design?.neckDetails ?? null)}
       data-woods={woods ? JSON.stringify(woods) : "none"}
       data-trim={trim ? JSON.stringify(trim) : "none"}
     >
@@ -128,6 +131,7 @@ const design: StoredDesign = {
   woods: { ...NO_WOODS, back: "p3" },
   trim: NO_TRIM,
   shapes: { headstockShape: "paddle", headstockOutline: null, bridgeShape: "belly" },
+  neck: NECK_DEFAULTS,
   createdAt: "2026-12-01T10:00:00Z",
   updatedAt: "2026-12-01T10:00:00Z",
 };
@@ -668,6 +672,126 @@ describe("Headstock and bridge shapes", () => {
     expect(select("Headstock shape").disabled).toBe(true);
     expect(select("Bridge shape").disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Trace headstock from photo" })).toBeNull();
+  });
+});
+
+describe("Neck details", () => {
+  const updates: Record<string, unknown>[] = [];
+  beforeEach(() => {
+    updates.length = 0;
+    vi.mocked(createClient).mockReturnValue({
+      from: () => ({
+        update: (values: Record<string, unknown>) => {
+          updates.push(values);
+          return { eq: () => ({ select: async () => ({ data: [{ id: "d1" }], error: null }) }) };
+        },
+      }),
+    } as unknown as ReturnType<typeof createClient>);
+  });
+
+  const select = (name: string) => screen.getByRole("combobox", { name }) as HTMLSelectElement;
+  const size = (name: string) => screen.getByRole("spinbutton", { name }) as HTMLInputElement;
+  const neckShown = () => JSON.parse(screen.getByTestId("model-view").dataset.neck ?? "null");
+
+  it("shows the defaults, the styles and the species", () => {
+    address.search = "?view=3d";
+    renderDesigner();
+    expect(select("Heel style").value).toBe("rounded");
+    expect([...select("Heel style").options].map((o) => o.textContent)).toEqual([
+      "Rounded",
+      "Pointed",
+      "Square",
+    ]);
+    expect(size("Heel length").value).toBe("80");
+    expect(size("Heel gap above the back").value).toBe("2");
+    expect(screen.getByRole("switch", { name: "Volute" }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    expect(screen.queryByRole("spinbutton", { name: "Volute length" })).toBeNull();
+    expect(select("Face veneer").selectedOptions[0]?.textContent).toBe("Default");
+    expect(select("Back veneer").selectedOptions[0]?.textContent).toBe("None");
+    expect([...select("Back veneer").options].map((o) => o.textContent)).toEqual([
+      "None",
+      "Spruce",
+      "Cedar",
+      "Mahogany",
+      "Rosewood",
+      "Maple",
+      "Koa",
+      "Walnut",
+      "Ebony",
+    ]);
+    expect(neckShown()).toEqual(NECK_DEFAULTS);
+  });
+
+  it("marks a change unsaved, shows it on the model and saves it", async () => {
+    address.search = "?view=3d";
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.selectOptions(select("Heel style"), "pointed");
+    expect(screen.getByTestId("unsaved")).toBeTruthy();
+    await user.click(screen.getByRole("switch", { name: "Volute" }));
+    expect(size("Volute length").value).toBe("45");
+    await user.clear(size("Volute length"));
+    await user.type(size("Volute length"), "40");
+    await user.selectOptions(select("Back veneer"), "walnut");
+    await user.selectOptions(select("Face veneer"), "ebony");
+    expect(neckShown()).toEqual({
+      ...NECK_DEFAULTS,
+      heelStyle: "pointed",
+      volute: true,
+      voluteLength: 40,
+      faceVeneer: "ebony",
+      backVeneer: "walnut",
+    });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Design saved")).toBeTruthy();
+    expect(updates).toEqual([
+      expect.objectContaining({
+        heel_style: "pointed",
+        heel_length_mm: 80,
+        heel_gap_mm: 2,
+        volute: true,
+        volute_length_mm: 40,
+        headstock_face_veneer: "ebony",
+        headstock_back_veneer: "walnut",
+      }),
+    ]);
+    expect(screen.queryByTestId("unsaved")).toBeNull();
+  });
+
+  it("refuses a size out of range, and keeps the last valid one on the model", async () => {
+    address.search = "?view=3d";
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.clear(size("Heel length"));
+    await user.type(size("Heel length"), "30");
+    expect(screen.getByText("Heel length must be between 40 and 120 mm")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+    expect(neckShown().heelLength).toBe(80);
+    await user.clear(size("Heel length"));
+    await user.type(size("Heel length"), "60");
+    expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
+    expect(neckShown().heelLength).toBe(60);
+
+    // A volute length out of range is dropped when the volute is turned off.
+    await user.click(screen.getByRole("switch", { name: "Volute" }));
+    await user.clear(size("Volute length"));
+    await user.type(size("Volute length"), "100");
+    expect(screen.getByText("Volute length must be between 20 and 80 mm")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+    await user.click(screen.getByRole("switch", { name: "Volute" }));
+    await user.click(screen.getByRole("switch", { name: "Volute" }));
+    expect(size("Volute length").value).toBe("45");
+  });
+
+  it("shows a read-only viewer the saved choices, which cannot be changed", () => {
+    renderDesigner(true);
+    expect(select("Heel style").disabled).toBe(true);
+    expect(size("Heel length").readOnly).toBe(true);
+    expect(screen.getByRole("switch", { name: "Volute" })).toHaveProperty("disabled", true);
+    expect(select("Face veneer").disabled).toBe(true);
+    expect(select("Back veneer").disabled).toBe(true);
   });
 });
 

@@ -306,3 +306,36 @@ test("captures a rosette and pickguard from photos", async ({ page }) => {
   }
   await writeFile(`${OUT}/trim-rosette-source.${real ? "jpg" : "png"}`, photo);
 });
+
+// neck-details: each heel style, a volute and both headstock veneers, for review.
+const NECK_SETS = [
+  { file: "neck-rounded" },
+  { file: "neck-pointed", heel_style: "pointed" },
+  { file: "neck-square", heel_style: "square", heel_length_mm: 100, heel_gap_mm: 10 },
+  {
+    file: "neck-volute-veneers",
+    volute: true,
+    volute_length_mm: 50,
+    headstock_face_veneer: "maple",
+    headstock_back_veneer: "walnut",
+  },
+] as const;
+
+for (const { file, ...neck } of NECK_SETS) {
+  test(`captures ${file}`, async ({ page }) => {
+    await seedAccounts();
+    const design = await fakeSupabase.seedDesign({
+      ownerEmail: LUTHIER.email,
+      name: "OM #1",
+      ...neck,
+    });
+    await signIn(page, LUTHIER, `/designs/${design.id}?view=3d`);
+    await expect(model(page, "OM #1")).toBeVisible({ timeout: 30_000 });
+    const presets = page.getByRole("group", { name: v.views });
+    for (const preset of ["side", "back", "headstock"] as const) {
+      await presets.getByRole("button", { name: v.presets[preset], exact: true }).click();
+      await settled(page, "OM #1");
+      await model(page, "OM #1").screenshot({ path: `${OUT}/${file}-${preset}.png` });
+    }
+  });
+}

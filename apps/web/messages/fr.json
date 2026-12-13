@@ -1208,6 +1208,23 @@
       "rangeDegrees": "{field} doit être entre {min} et {max}°",
       "noPickguard": "Aucune",
       "noPickguardHint": "La vue 3D n'affiche aucune plaque de protection."
+    },
+    "neck": {
+      "heelStyle": "Style du talon",
+      "heelLength": "Longueur du talon",
+      "heelGap": "Écart du talon au-dessus du fond",
+      "volute": "Volute",
+      "voluteHint": "Une sculpture derrière le sillet, montrée sur le modèle 3D.",
+      "voluteLength": "Longueur de la volute",
+      "faceVeneer": "Placage de la tête",
+      "backVeneer": "Placage du dos de la tête",
+      "veneerDefault": "Par défaut",
+      "veneerNone": "Aucun",
+      "style": {
+        "rounded": "Arrondi",
+        "pointed": "Pointu",
+        "square": "Carré"
+      }
     }
   },
   "parts": {

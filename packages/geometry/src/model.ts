@@ -19,6 +19,13 @@ import {
   nutPosition,
   saddleLine,
 } from "./neck.ts";
+import {
+  heelWeight,
+  NECK_DEFAULTS,
+  VOLUTE_DEPTH,
+  VOLUTE_TOWARDS_BODY,
+  voluteWeight,
+} from "./neck-details.ts";
 import { outlineSpans, pointOnSpan } from "./outline.ts";
 import { HEADSTOCK_FLARE } from "./shapes.ts";
 import type { BridgeShape, CubicSpan, Design, Point } from "./types.ts";
@@ -112,6 +119,13 @@ export interface NeckSection {
   readonly thickness: number;
   /** 0 along the shaft, rising smoothly to 1 where the heel meets the body. */
   readonly heel: number;
+  /** 1 at the nut with a volute, falling to 0 on either side (neck-details). */
+  readonly volute: number;
+  /**
+   * Where the section's top is, below the top's plane (0 or less): behind the nut it
+   * follows the headstock's tilted face down, so the neck stays under it.
+   */
+  readonly top: number;
   /** Depth of the neck's back below the top's plane at the centreline, heel included. */
   readonly depth: number;
 }
@@ -320,23 +334,41 @@ export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
   // Along the neck; the sort is stable, so the double dot stays bass side first.
   dots.sort((a, b) => a[1] - b[1]);
 
-  // Neck: below the top's plane, from under the headstock to the body, growing into the heel.
+  // Neck: below the top's plane, from under the headstock to the body, growing into the heel
+  // and, with a volute, deeper about the nut (neck-details).
+  const details = design.neckDetails ?? NECK_DEFAULTS;
+  const behindVolute = details.volute
+    ? details.voluteLength * (1 - VOLUTE_TOWARDS_BODY) + MODEL.neckBehindNut / 5
+    : 0;
   const neck: NeckSection[] = [];
-  const from = nutY - MODEL.neckBehindNut;
-  const steps = 60;
-  for (let i = 0; i <= steps; i++) {
-    const y = from + ((0 - from) * i) / steps;
+  const from = nutY - Math.max(MODEL.neckBehindNut, behindVolute);
+  // A row at the nut itself and at the heel's start; rows about 2.5 mm apart behind the
+  // nut, 4 mm along the shaft and 1.5 mm through the heel, where the section changes most.
+  const heelStart = Math.max(nutY, -details.heelLength);
+  const span = (a: number, b: number, step: number) => {
+    const count = Math.max(1, Math.ceil((b - a) / step));
+    return Array.from({ length: count }, (_, i) => a + ((b - a) * i) / count);
+  };
+  const ys = [
+    ...(from < nutY ? span(from, nutY, 2.5) : []),
+    ...(heelStart > nutY ? span(nutY, heelStart, 4) : []),
+    ...span(heelStart, 0, 1.5),
+    0,
+  ];
+  for (const y of ys) {
     const along = clamp01((y - nutY) / -nutY);
     const thickness = MODEL.neckAtNut + (MODEL.neckAtBody - MODEL.neckAtNut) * along;
     const shaft = thickness - MODEL.fretboardThickness;
-    const k = clamp01((y + MODEL.heelLength) / MODEL.heelLength);
-    const heel = k * k * (3 - 2 * k);
+    const heel = heelWeight(details, y);
+    const volute = voluteWeight(details, y, nutY);
     neck.push({
       y,
       halfWidth: fretboardWidthAt(design, Math.max(0, y - nutY)) / 2 - MODEL.neckInset,
       thickness,
       heel,
-      depth: shaft + (depthAt(0) - 2 - shaft) * heel,
+      volute,
+      top: y < nutY ? -(nutY - y) * Math.tan((MODEL.headstockTilt * Math.PI) / 180) : 0,
+      depth: shaft + VOLUTE_DEPTH * volute + (depthAt(0) - details.heelGap - shaft) * heel,
     });
   }
 

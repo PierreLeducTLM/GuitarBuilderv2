@@ -84,6 +84,23 @@ export {
   saddleLine,
   scaleLinePosition,
 } from "./neck.ts";
+export {
+  HEEL_GAP,
+  HEEL_LENGTH,
+  HEEL_STYLES,
+  type HeelStyle,
+  heelWeight,
+  isHeelStyle,
+  isVeneerSpecies,
+  NECK_DEFAULTS,
+  type NeckDetails,
+  VENEER_SPECIES,
+  type VeneerSpecies,
+  VOLUTE_DEPTH,
+  VOLUTE_LENGTH,
+  VOLUTE_TOWARDS_BODY,
+  voluteWeight,
+} from "./neck-details.ts";
 export { outlineArea, outlinePath, outlineSpans, pointOnSpan, sideLength } from "./outline.ts";
 export { type DimensionLine, PLAN_MARGIN, type Plan, plan } from "./plan.ts";
 export {

@@ -230,6 +230,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     if (reflection && BODY_PARTS.includes(name)) return options.finish.mirror;
     if (name === "rosettePhoto" && trimShown.rosette) return trimShown.rosette;
     if (name === "pickguard" && trimShown.pickguard) return trimShown.pickguard;
+    // A headstock veneer shows its species, whatever the Neck part's (neck-details).
+    const veneer =
+      name === "headstockFace"
+        ? design?.neckDetails?.faceVeneer
+        : name === "headstockBack"
+          ? design?.neckDetails?.backVeneer
+          : null;
+    if (veneer && options.woods) return options.woods.veneer(veneer);
     const slot = slotOf(name);
     // A part's photo, once loaded, takes the place of its species (Part Photos on the Model).
     const photo = slot ? slotPhoto(slot, woods[slot]) : null;

@@ -66,6 +66,8 @@ export const PART_MATERIAL: Readonly<Record<PartName, MaterialKey>> = {
   heelCap: "mahogany",
   headstock: "mahogany",
   headstockFace: "rosewoodFace",
+  // Shown only with a back veneer, in the veneer's species (neck-details).
+  headstockBack: "mahogany",
   tuners: "chrome",
   bridge: "ebony",
   saddle: "bone",
