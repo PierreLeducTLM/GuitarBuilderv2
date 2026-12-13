@@ -55,6 +55,7 @@ describe("trim columns", () => {
     pickguard_offset_x_mm: 5,
     pickguard_offset_y_mm: -12.5,
     pickguard_rotation_deg: 15,
+    no_pickguard: false,
   };
 
   it("reads a row's trim", () => {
@@ -62,8 +63,18 @@ describe("trim columns", () => {
       rosette: "r1",
       pickguard: null,
       position: { across: 5, along: -12.5, rotation: 15 },
+      noPickguard: false,
     });
     expect(rowTrim({})).toEqual(NO_TRIM);
+  });
+
+  it("reads no pickguard, but never with a pickguard part", () => {
+    expect(rowTrim({ ...row, no_pickguard: true }).noPickguard).toBe(true);
+    expect(rowTrim({ ...row, no_pickguard: true, pickguard_part_id: "g1" }).noPickguard).toBe(
+      false,
+    );
+    expect(trimColumns({ ...NO_TRIM, noPickguard: true }).no_pickguard).toBe(true);
+    expect(sameTrim({ ...NO_TRIM, noPickguard: true }, NO_TRIM)).toBe(false);
   });
 
   it("reads a position out of range as the default place", () => {

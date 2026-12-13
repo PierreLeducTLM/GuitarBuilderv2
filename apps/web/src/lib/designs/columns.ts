@@ -97,12 +97,18 @@ export const TRIM_COLUMNS = [
   "pickguard_offset_x_mm",
   "pickguard_offset_y_mm",
   "pickguard_rotation_deg",
+  "no_pickguard",
 ] as const satisfies readonly (keyof DesignRow)[];
 
 type TrimColumn = (typeof TRIM_COLUMNS)[number];
 
-/** Both trim slots empty and the pickguard at its default place. */
-export const NO_TRIM: DesignTrim = { rosette: null, pickguard: null, position: PICKGUARD_HOME };
+/** Both trim slots empty, the pickguard at its default place, and a pickguard shown. */
+export const NO_TRIM: DesignTrim = {
+  rosette: null,
+  pickguard: null,
+  position: PICKGUARD_HOME,
+  noPickguard: false,
+};
 
 const withinRange = (
   value: number | null | undefined,
@@ -125,6 +131,7 @@ export function rowTrim(row: Partial<Pick<DesignRow, TrimColumn>>): DesignTrim {
     rosette: row.rosette_part_id ?? null,
     pickguard: row.pickguard_part_id ?? null,
     position,
+    noPickguard: row.no_pickguard === true && !row.pickguard_part_id,
   };
 }
 
@@ -136,6 +143,7 @@ export function trimColumns(trim: DesignTrim): Pick<DesignRow, TrimColumn> {
     pickguard_offset_x_mm: trim.position.across,
     pickguard_offset_y_mm: trim.position.along,
     pickguard_rotation_deg: trim.position.rotation,
+    no_pickguard: trim.noPickguard,
   };
 }
 

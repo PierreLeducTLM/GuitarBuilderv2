@@ -361,9 +361,13 @@ function body(model: GuitarModel) {
   const rosettePhoto = model.photoRosette
     ? photoRing(model.photoRosette.inner, model.photoRosette.outer, cy)
     : new BufferGeometry();
-  const pickguard = model.pickguardUv
-    ? tracedPickguard(model.pickguard, model.pickguardUv)
-    : planarUv(new ShapeGeometry(new Shape(model.pickguard.map(v2)), 32), 120, 120);
+  // No outline: the design has no pickguard (design-trim: No Pickguard).
+  const pickguard =
+    model.pickguard.length === 0
+      ? new BufferGeometry()
+      : model.pickguardUv
+        ? tracedPickguard(model.pickguard, model.pickguardUv)
+        : planarUv(new ShapeGeometry(new Shape(model.pickguard.map(v2)), 32), 120, 120);
   pickguard.translate(0, 0, 0.1);
 
   const strapButton = new CylinderGeometry(4, 6, 10, 24);

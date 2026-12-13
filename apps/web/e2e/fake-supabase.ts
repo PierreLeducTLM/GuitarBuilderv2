@@ -847,6 +847,7 @@ const DESIGN_UPDATABLE: readonly string[] = [
   ...Object.values(DESIGN_VALUE_COLUMNS),
   ...Object.values(SLOT_COLUMNS),
   ...Object.keys(POSITION_COLUMNS),
+  "no_pickguard",
 ];
 const DESIGN_INSERTABLE: readonly string[] = [...DESIGN_UPDATABLE, "guitar_type"];
 
@@ -890,6 +891,10 @@ function designRefusal(row: Record<string, unknown>): string | null {
     const value = row[column] === undefined ? 0 : row[column];
     if (typeof value !== "number" || !(value >= limit.min && value <= limit.max)) return column;
   }
+  // 20261220120000_no_pickguard.sql: no pickguard, and never with a pickguard part.
+  const none = row.no_pickguard === undefined ? false : row.no_pickguard;
+  if (typeof none !== "boolean") return "no_pickguard";
+  if (none && row.pickguard_part_id != null) return "guitar_designs_no_pickguard_alone";
   return null;
 }
 
@@ -932,6 +937,7 @@ function designRow(input: Record<string, unknown>, ownerId: string): Design {
     pickguard_offset_x_mm: 0,
     pickguard_offset_y_mm: 0,
     pickguard_rotation_deg: 0,
+    no_pickguard: false,
     curve: defaults.curve,
     headstock_shape: "paddle",
     headstock_outline: null,

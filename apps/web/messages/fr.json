@@ -1205,7 +1205,9 @@
       "acrossHint": "Vers le côté aigu",
       "alongHint": "Vers le manche",
       "rotationHint": "Sens antihoraire, vue de face",
-      "rangeDegrees": "{field} doit être entre {min} et {max}°"
+      "rangeDegrees": "{field} doit être entre {min} et {max}°",
+      "noPickguard": "Aucune",
+      "noPickguardHint": "La vue 3D n'affiche aucune plaque de protection."
     }
   },
   "parts": {

@@ -53,7 +53,7 @@ export function trimWarnings(design: Design, trim: Trim): TrimWarning[] {
   const model = guitarModel(design, trim);
   const { cx, cy, r } = model.soundhole;
   const found: TrimWarning[] = [];
-  if (trim.pickguard) {
+  if (trim.pickguard && !trim.noPickguard) {
     const pickguard = model.pickguard;
     if (pickguard.some((p) => !insidePolygon(p, model.outline))) found.push("pickguardPastEdge");
     if (polygonMeetsCircle(pickguard, [cx, cy], r)) found.push("pickguardOverSoundhole");

@@ -199,6 +199,7 @@ export type Database = {
           bridge_shape: string;
           fretboard_part_id: string | null;
           neck_part_id: string | null;
+          no_pickguard: boolean;
           pickguard_offset_x_mm: number;
           pickguard_offset_y_mm: number;
           pickguard_part_id: string | null;
@@ -246,6 +247,7 @@ export type Database = {
           bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
+          no_pickguard?: boolean;
           pickguard_offset_x_mm?: number;
           pickguard_offset_y_mm?: number;
           pickguard_part_id?: string | null;
@@ -292,6 +294,7 @@ export type Database = {
           bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
+          no_pickguard?: boolean;
           pickguard_offset_x_mm?: number;
           pickguard_offset_y_mm?: number;
           pickguard_part_id?: string | null;

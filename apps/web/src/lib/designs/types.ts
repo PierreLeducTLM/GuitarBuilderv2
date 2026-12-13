@@ -21,6 +21,8 @@ export interface DesignTrim {
   readonly rosette: string | null;
   readonly pickguard: string | null;
   readonly position: PickguardPosition;
+  /** No pickguard at all (design-trim: No Pickguard); the pickguard part is then null. */
+  readonly noPickguard: boolean;
 }
 
 /** The headstock and bridge shapes of a design (guitar-design: Bridge and Headstock Shapes). */

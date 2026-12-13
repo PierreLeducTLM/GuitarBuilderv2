@@ -61,6 +61,15 @@ describe("Trim on the model", () => {
     expect(m.pickguardUv).toHaveLength(m.pickguard.length);
     expect(m.rosette).toHaveLength(MODEL.rosette.length);
   });
+
+  it("has no pickguard when the design has none, traced or not", () => {
+    expect(guitarModel(d, { noPickguard: true }).pickguard).toEqual([]);
+    const m = guitarModel(d, { noPickguard: true, pickguard: square, rosette: rosette(360) });
+    expect(m.pickguard).toEqual([]);
+    expect(m.pickguardUv).toBeNull();
+    expect(m.photoRosette).toEqual({ inner: 54, outer: 60 });
+    expect(trimWarnings(d, { noPickguard: true, pickguard: square })).toEqual([]);
+  });
 });
 
 describe("Trim Warnings", () => {

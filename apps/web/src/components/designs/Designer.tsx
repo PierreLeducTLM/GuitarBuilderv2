@@ -14,6 +14,7 @@ import {
   type HeadstockShape,
   type HeadstockTraceResult,
   LIMITS,
+  PICKGUARD_HOME,
   type PickguardMotif,
   type PickguardPosition,
   type RosetteMotif,
@@ -76,6 +77,7 @@ import { DesignInputs } from "./DesignInputs";
 import { DesignReadouts, DesignWarnings, FretTable } from "./DesignNumbers";
 import {
   DesignTrim,
+  NO_PICKGUARD,
   POSITION_FIELDS,
   POSITION_LIMITS,
   type PositionField,
@@ -170,6 +172,7 @@ export function Designer({
     rosette: design.trim.rosette,
     pickguard: design.trim.pickguard,
   });
+  const [noPickguard, setNoPickguard] = useState(design.trim.noPickguard);
   const [positionInputs, setPositionInputs] = useState<PositionInputs>(() =>
     positionInputsOf(design.trim.position),
   );
@@ -231,16 +234,32 @@ export function Designer({
   }
   const position = lastPosition.current;
   const trim: Trim = useMemo(
-    () => ({ rosette: trimSlots.rosette, pickguard: trimSlots.pickguard, position }),
-    [trimSlots, position],
+    () => ({
+      rosette: trimSlots.rosette,
+      pickguard: noPickguard ? null : trimSlots.pickguard,
+      position,
+      noPickguard,
+    }),
+    [trimSlots, position, noPickguard],
   );
   const modelTrim: ModelTrim = useMemo(
     () => ({
       rosette: preparedTrim(trimParts, trimSlots.rosette, "rosette"),
-      pickguard: preparedTrim(trimParts, trimSlots.pickguard, "pickguard"),
+      pickguard: noPickguard ? null : preparedTrim(trimParts, trimSlots.pickguard, "pickguard"),
       position,
+      noPickguard,
     }),
-    [trimParts, trimSlots, position],
+    [trimParts, trimSlots, position, noPickguard],
+  );
+  // A read-only view shows no part photos, but does show a design without a pickguard.
+  const readOnlyTrim: ModelTrim = useMemo(
+    () => ({
+      rosette: null,
+      pickguard: null,
+      position: PICKGUARD_HOME,
+      noPickguard: design.trim.noPickguard,
+    }),
+    [design.trim.noPickguard],
   );
   // The position is offered, and checked, only with a prepared pickguard.
   const positionBlocks = modelTrim.pickguard !== null && positionInvalid.size > 0;
@@ -256,9 +275,10 @@ export function Designer({
               rosette: modelTrim.rosette?.motif ?? null,
               pickguard: modelTrim.pickguard?.motif ?? null,
               position: modelTrim.position,
+              noPickguard,
             }),
           ],
-    [readOnly, shown, shownWarnings, modelTrim],
+    [readOnly, shown, shownWarnings, modelTrim, noPickguard],
   );
 
   const dirty =
@@ -632,7 +652,7 @@ export function Designer({
               design={shown}
               stale={!current}
               woods={readOnly ? undefined : modelWoods}
-              trim={readOnly ? undefined : modelTrim}
+              trim={readOnly ? readOnlyTrim : modelTrim}
               describedBy={readoutsId}
             />
           ) : (
@@ -701,12 +721,15 @@ export function Designer({
             <div className="mt-3">
               <DesignTrim
                 chosen={trimSlots}
+                noPickguard={noPickguard}
                 parts={trimParts}
                 position={positionInputs}
                 invalid={positionInvalid}
-                onChange={(slot, partId) =>
-                  setTrimSlots((before) => ({ ...before, [slot]: partId }))
-                }
+                onChange={(slot, partId) => {
+                  if (slot === "pickguard") setNoPickguard(partId === NO_PICKGUARD);
+                  const id = partId === NO_PICKGUARD ? null : partId;
+                  setTrimSlots((before) => ({ ...before, [slot]: id }));
+                }}
                 onPosition={(field: PositionField, value) =>
                   setPositionInputs((before) => ({ ...before, [field]: value }))
                 }

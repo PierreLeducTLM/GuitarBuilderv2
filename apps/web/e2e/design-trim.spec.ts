@@ -118,6 +118,23 @@ async function share(page: Page, test: (r: number, g: number, b: number) => bool
 }
 const magenta = (r: number, g: number, b: number) => r > g + 70 && b > g + 70;
 const blue = (r: number, g: number, b: number) => b > r + 90 && b > g + 70;
+/** The share of pixels that differ clearly between two screenshots of the model. */
+function changed(a: Buffer, b: Buffer): number {
+  const x = decodePng(a);
+  const y = decodePng(b);
+  if (x.width !== y.width || x.height !== y.height) return 1;
+  let hits = 0;
+  let total = 0;
+  for (let j = 0; j < x.height; j += 2) {
+    for (let i = 0; i < x.width; i += 2) {
+      const p = x.at(i, j);
+      const q = y.at(i, j);
+      total++;
+      if (Math.max(...p.map((v, k) => Math.abs(v - (q[k] as number)))) > 40) hits++;
+    }
+  }
+  return hits / total;
+}
 
 async function openDesign(page: Page, overrides: Record<string, unknown> = {}) {
   const design = await fakeSupabase.seedDesign({
@@ -262,6 +279,52 @@ test.describe("rosette and pickguard in the designer", () => {
     await page.reload();
     await expect(choice(page, "pickguard")).toHaveValue(guard.id);
     await expect(position(page, "across")).toHaveValue("-20");
+  });
+
+  test("removes the pickguard completely, and keeps it removed", async ({ page }) => {
+    const design = await openDesign(page);
+    const pickguard = choice(page, "pickguard");
+    // No Pickguard parts: the choice is still offered, for "None".
+    await expect(pickguard.locator("option")).toHaveText([t.default, t.noPickguard]);
+    await expect(
+      trim(page).locator('[data-slot="pickguard"]').getByRole("link", { name: t.addParts }),
+    ).toHaveCount(1);
+    await page.waitForTimeout(1_000);
+    const before = await model(page).screenshot();
+
+    await pickguard.selectOption({ label: t.noPickguard });
+    await expect(trim(page).getByText(t.noPickguardHint)).toBeVisible();
+    // The pickguard's place now shows the top.
+    await expect
+      .poll(async () => changed(before, await model(page).screenshot()), { timeout: 30_000 })
+      .toBeGreaterThan(0.002);
+    const without = await model(page).screenshot();
+    await saveButton(page).click();
+    await expect(toasts(page)).toContainText(d.detail.saved);
+    const saved = await storedDesign(design.id);
+    expect(saved.no_pickguard).toBe(true);
+    expect(saved.pickguard_part_id).toBeNull();
+
+    await page.reload();
+    await expect(model(page)).toBeVisible({ timeout: 15_000 });
+    await expect(choice(page, "pickguard")).toHaveValue("none");
+    // Opened again, the model is the one without a pickguard, not the one with it.
+    await expect
+      .poll(async () => changed(without, await model(page).screenshot()), { timeout: 30_000 })
+      .toBeLessThan(0.0005);
+    expect(changed(before, await model(page).screenshot())).toBeGreaterThan(0.002);
+  });
+
+  test("the server refuses no pickguard together with a pickguard part", async () => {
+    const guard = await seedTrimPart("pickguard", { name: "Blue guard" });
+    const design = await fakeSupabase.seedDesign({ ownerEmail: LUTHIER.email, name: "OM #1" });
+    const path = `guitar_designs?id=eq.${design.id}`;
+    const both = await fakeSupabase.rest(LUTHIER, "PATCH", path, {
+      no_pickguard: true,
+      pickguard_part_id: guard.id,
+    });
+    expect(both.status).toBeGreaterThanOrEqual(400);
+    expect((await storedDesign(design.id)).no_pickguard).toBe(false);
   });
 
   test("links an unprepared part to its page", async ({ page }) => {

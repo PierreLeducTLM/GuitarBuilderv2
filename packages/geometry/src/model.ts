@@ -144,7 +144,10 @@ export interface GuitarModel {
     readonly outer: number;
     readonly material: RosetteMaterial;
   }[];
-  /** The pickguard's outline, on the treble side of the soundhole, or the traced one. */
+  /**
+   * The pickguard's outline, on the treble side of the soundhole, or the traced one; empty
+   * when the design has no pickguard.
+   */
   readonly pickguard: readonly Point[];
   /** The rosette from a part's photo, in place of the rings (design-trim). */
   readonly photoRosette: { readonly inner: number; readonly outer: number } | null;
@@ -277,6 +280,8 @@ export interface Trim {
   readonly rosette?: RosetteMotif | null;
   readonly pickguard?: PickguardMotif | null;
   readonly position?: PickguardPosition;
+  /** The design has no pickguard (design-trim: No Pickguard). */
+  readonly noPickguard?: boolean;
 }
 
 /** Builds the model description of a design (spec: guitar-3d-view, design-trim). */
@@ -383,13 +388,14 @@ export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
 
   const soundhole = { cx: 0, cy: design.soundholePosition, r: design.soundholeDiameter / 2 };
   const defaultPickguard = pickguardOutline(soundhole.cy, soundhole.r, halfWidthAt);
-  const traced = trim.pickguard
-    ? placePickguard(
-        trim.pickguard,
-        trim.position ?? PICKGUARD_HOME,
-        polygonCentroid(defaultPickguard),
-      )
-    : null;
+  const traced =
+    trim.pickguard && !trim.noPickguard
+      ? placePickguard(
+          trim.pickguard,
+          trim.position ?? PICKGUARD_HOME,
+          polygonCentroid(defaultPickguard),
+        )
+      : null;
   return {
     bodyLength: L,
     side,
@@ -402,7 +408,7 @@ export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
           outer: soundhole.r + b,
           material,
         })),
-    pickguard: traced ? traced.outline : defaultPickguard,
+    pickguard: trim.noPickguard ? [] : traced ? traced.outline : defaultPickguard,
     photoRosette: trim.rosette ? rosetteRing(trim.rosette, soundhole.r) : null,
     pickguardUv: traced ? traced.uv : null,
     fretboard: { corners: board.corners, endY: board.endPosition },

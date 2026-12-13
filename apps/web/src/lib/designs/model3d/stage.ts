@@ -269,7 +269,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
         ? materials.trimMaterial("rosette", trim.rosette.photo, trim.rosette.motif, trimReady)
         : null;
     const pickguard =
-      trim.pickguard && materials
+      trim.pickguard && !trim.noPickguard && materials
         ? materials.trimMaterial("pickguard", trim.pickguard.photo, trim.pickguard.motif, trimReady)
         : null;
     trimShown = { rosette, pickguard };
@@ -277,6 +277,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
       rosette: rosette ? trim.rosette?.motif : null,
       pickguard: pickguard ? trim.pickguard?.motif : null,
       position: trim.position,
+      noPickguard: trim.noPickguard === true,
     });
     const group = new Group();
     const made: Mesh[] = [];

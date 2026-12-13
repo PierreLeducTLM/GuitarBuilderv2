@@ -260,6 +260,13 @@ describe("rosette and pickguard from photos (design-trim)", () => {
     ],
     length: 30,
   };
+
+  it("builds no pickguard when the design has none", () => {
+    expect(buildGeometries(design).pickguard.getAttribute("position").count).toBeGreaterThan(0);
+    for (const trim of [{ noPickguard: true }, { noPickguard: true, pickguard }]) {
+      expect(buildGeometries(design, trim).pickguard.getAttribute("position")).toBeUndefined();
+    }
+  });
   const parts = buildGeometries(design, { rosette, pickguard });
   const uvs = (g: BufferGeometry) => {
     const uv = g.getAttribute("uv");

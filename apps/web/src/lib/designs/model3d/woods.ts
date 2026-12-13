@@ -354,6 +354,8 @@ export interface ModelTrim {
   readonly rosette: TrimChoice<RosetteMotif> | null;
   readonly pickguard: TrimChoice<PickguardMotif> | null;
   readonly position: PickguardPosition;
+  /** The design has no pickguard (design-trim: No Pickguard). */
+  readonly noPickguard?: boolean;
 }
 
 export const NO_MODEL_TRIM: ModelTrim = {

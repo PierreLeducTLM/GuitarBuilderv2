@@ -1205,7 +1205,9 @@
       "acrossHint": "Towards the treble side",
       "alongHint": "Towards the neck",
       "rotationHint": "Counterclockwise, seen from the front",
-      "rangeDegrees": "{field} must be between {min} and {max}°"
+      "rangeDegrees": "{field} must be between {min} and {max}°",
+      "noPickguard": "None",
+      "noPickguardHint": "The 3D view shows no pickguard."
     }
   },
   "parts": {

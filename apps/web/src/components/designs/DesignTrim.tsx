@@ -24,13 +24,19 @@ export const POSITION_LIMITS: Readonly<Record<PositionField, FieldLimit>> = {
   rotation: PICKGUARD_ROTATION,
 };
 
+/** The Pickguard choice's value for no pickguard at all (design-trim: No Pickguard). */
+export const NO_PICKGUARD = "none";
+
 export interface DesignTrimProps {
   /** The part chosen for each slot, or null for the default. */
   chosen: Readonly<Record<TrimSlot, string | null>>;
+  /** The design has no pickguard. */
+  noPickguard: boolean;
   parts: readonly TrimPart[];
   position: PositionInputs;
   /** The position fields out of range. */
   invalid: ReadonlySet<PositionField>;
+  /** A part's id, null for the default, or `NO_PICKGUARD` for no pickguard. */
   onChange: (slot: TrimSlot, partId: string | null) => void;
   onPosition: (field: PositionField, value: string) => void;
 }
@@ -41,6 +47,7 @@ const LINK =
 /** design-trim: Trim Section and Pickguard Position. */
 export function DesignTrim({
   chosen,
+  noPickguard,
   parts,
   position,
   invalid,
@@ -77,14 +84,20 @@ export function DesignTrim({
           const offered = parts.filter((part) => part.category === slot);
           const part = offered.find((p) => p.id === chosen[slot]) ?? null;
           const label = tParts(`category.${slot}`);
-          if (offered.length === 0) {
+          const noParts = (
+            <>
+              <p className="text-sm text-fg-dim">{t("none")}</p>
+              <GuardedLink href={"/parts" as Route} className={LINK}>
+                {t("addParts")}
+              </GuardedLink>
+            </>
+          );
+          // The Pickguard choice is offered without parts too, for "None".
+          if (offered.length === 0 && slot === "rosette") {
             return (
               <div key={slot} data-slot={slot} className="flex flex-col gap-1">
                 <p className="text-sm font-semibold text-fg">{label}</p>
-                <p className="text-sm text-fg-dim">{t("none")}</p>
-                <GuardedLink href={"/parts" as Route} className={LINK}>
-                  {t("addParts")}
-                </GuardedLink>
+                {noParts}
               </div>
             );
           }
@@ -93,16 +106,21 @@ export function DesignTrim({
             <div key={slot} data-slot={slot} className="flex flex-col gap-2">
               <SelectField
                 label={label}
-                value={part?.id ?? ""}
+                value={slot === "pickguard" && noPickguard ? NO_PICKGUARD : (part?.id ?? "")}
                 onChange={(event) => onChange(slot, event.target.value || null)}
+                hint={slot === "pickguard" && noPickguard ? t("noPickguardHint") : undefined}
               >
                 <option value="">{t("default")}</option>
+                {slot === "pickguard" ? (
+                  <option value={NO_PICKGUARD}>{t("noPickguard")}</option>
+                ) : null}
                 {offered.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
                 ))}
               </SelectField>
+              {offered.length === 0 ? noParts : null}
               {part ? (
                 <div className="flex flex-col gap-1.5" data-testid={`trim-${slot}`}>
                   {prepared ? (

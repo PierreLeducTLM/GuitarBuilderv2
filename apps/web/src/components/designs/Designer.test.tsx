@@ -370,6 +370,7 @@ describe("Rosette and pickguard", () => {
     ]);
     expect([...select("Pickguard").options].map((o) => o.text)).toEqual([
       "Default",
+      "None",
       "Tortoise guard",
     ]);
     await user.selectOptions(select("Rosette"), "r2");
@@ -441,11 +442,55 @@ describe("Rosette and pickguard", () => {
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("removes the pickguard completely, and saves it", async () => {
+    const user = userEvent.setup();
+    address.search = "view=3d";
+    renderDesigner();
+    await user.selectOptions(select("Pickguard"), "g1");
+    expect(shownTrim().pickguard).not.toBeNull();
+    await user.selectOptions(select("Pickguard"), "None");
+    expect(shownTrim()).toEqual(expect.objectContaining({ pickguard: null, noPickguard: true }));
+    expect(screen.queryByRole("group", { name: "Pickguard position" })).toBeNull();
+    expect(screen.getByText("The 3D view shows no pickguard.")).toBeTruthy();
+    expect(screen.getByTestId("unsaved")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Design saved")).toBeTruthy();
+    expect(updates).toEqual([
+      expect.objectContaining({ pickguard_part_id: null, no_pickguard: true }),
+    ]);
+    // "Default" brings the pickguard back.
+    await user.selectOptions(select("Pickguard"), "Default");
+    expect(shownTrim().noPickguard).toBe(false);
+    expect(screen.getByTestId("unsaved")).toBeTruthy();
+  });
+
   it("is not shown to a read-only viewer, whose model keeps the defaults", () => {
     address.search = "view=3d";
     renderDesigner(true);
     expect(screen.queryByRole("heading", { name: "Rosette and pickguard" })).toBeNull();
-    expect(screen.getByTestId("model-view").dataset.trim).toBe("none");
+    expect(shownTrim()).toEqual({
+      rosette: null,
+      pickguard: null,
+      position: { across: 0, along: 0, rotation: 0 },
+      noPickguard: false,
+    });
+  });
+
+  it("shows a read-only viewer a design without a pickguard", () => {
+    address.search = "view=3d";
+    renderWithIntl(
+      <AppProviders>
+        <NavigationGuardProvider>
+          <Designer
+            design={{ ...design, trim: { ...design.trim, noPickguard: true } }}
+            readOnly
+            parts={[]}
+            trimParts={[]}
+          />
+        </NavigationGuardProvider>
+      </AppProviders>,
+    );
+    expect(shownTrim().noPickguard).toBe(true);
   });
 });
 
