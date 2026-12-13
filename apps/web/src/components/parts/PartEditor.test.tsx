@@ -33,6 +33,7 @@ const part: StoredPart = {
   woodPanelId: "w1",
   notes: null,
   photos: [],
+  motif: null,
   createdAt: "2026-12-01T10:00:00Z",
   updatedAt: "2026-12-01T10:00:00Z",
 };
@@ -167,5 +168,65 @@ describe("Part inputs", () => {
     expect(await screen.findByText("Failed to save part. Please try again.")).toBeTruthy();
     expect(input("Thickness").value).toBe("3.2");
     expect(screen.getByTestId("unsaved")).toBeTruthy();
+  });
+});
+
+describe("Preparing for the 3D model", () => {
+  const rosette: StoredPart = {
+    ...part,
+    name: "Abalone rosette",
+    category: "rosette",
+    species: null,
+    woodPanelId: null,
+    photos: ["1700000000000_abcdefgh.jpg"],
+  };
+  const photo = { name: "1700000000000_abcdefgh.jpg", url: "https://example.test/a.jpg" };
+
+  function renderTrim(stored: StoredPart, photos: { name: string; url: string | null }[]) {
+    return renderWithIntl(
+      <AppProviders>
+        <NavigationGuardProvider>
+          <PartEditor part={stored} photos={photos} panels={panels} />
+        </NavigationGuardProvider>
+      </AppProviders>,
+    );
+  }
+
+  it("is offered on a Rosette part with a photo", () => {
+    renderTrim(rosette, [photo]);
+    expect(screen.getByTestId("motif-state").textContent).toBe("Not prepared for the 3D model");
+    const prepare = screen.getByRole("button", { name: "Prepare for the 3D model" });
+    expect((prepare as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("needs a photo", () => {
+    renderTrim({ ...rosette, photos: [] }, []);
+    expect(screen.getByText("Add a photo to prepare this part for the 3D model.")).toBeTruthy();
+    const prepare = screen.getByRole("button", { name: "Prepare for the 3D model" });
+    expect((prepare as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows a prepared part and removes its marks", async () => {
+    const user = userEvent.setup();
+    const motif = {
+      kind: "rosette" as const,
+      photo: photo.name,
+      size: [1000, 800] as const,
+      centre: [500, 400] as const,
+      inner: 300,
+      outer: 400,
+      diameter: 120,
+    };
+    renderTrim({ ...rosette, motif }, [photo]);
+    expect(screen.getByTestId("motif-state").textContent).toBe("Prepared for the 3D model");
+    await user.click(screen.getByRole("button", { name: "Prepare for the 3D model" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    expect(updates).toContainEqual({ motif: null });
+    expect(screen.getByTestId("motif-state").textContent).toBe("Not prepared for the 3D model");
+  });
+
+  it("is not offered on a wood part", () => {
+    renderTrim(part, [photo]);
+    expect(screen.queryByTestId("part-motif")).toBeNull();
   });
 });

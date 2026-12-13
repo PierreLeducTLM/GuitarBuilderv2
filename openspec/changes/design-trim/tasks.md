@@ -1,17 +1,17 @@
 ## 1. Database
 
-- [ ] 1.1 Write the migration: `parts.motif` with `part_motif_is_valid` and the clearing trigger, the `rosette_part_id` and `pickguard_part_id` slots, the three pickguard position columns with their ranges, the slot checks extended, and the grants. Verify pgTAP tests for each rule
-- [ ] 1.2 Update the `@gb/db` types and the client's column lists. Verify `pnpm check`
+- [x] 1.1 Write the migration: `parts.motif` with `part_motif_is_valid` and the clearing trigger, the `rosette_part_id` and `pickguard_part_id` slots, the three pickguard position columns with their ranges, the slot checks extended, and the grants. Verify pgTAP tests for each rule
+- [x] 1.2 Update the `@gb/db` types and the client's column lists. Verify `pnpm check`
 
 ## 2. Geometry
 
-- [ ] 2.1 Add the rosette scale and the pickguard placement (smoothing, scale, centroid, offsets, rotation, photo UVs) to `@gb/geometry`. Verify unit tests against hand-worked values
-- [ ] 2.2 Let `guitarModel` take a trim, and add `trimWarnings`. Verify unit tests for each warning and for an unchanged model without trim
+- [x] 2.1 Add the rosette scale and the pickguard placement (smoothing, scale, centroid, offsets, rotation, photo UVs) to `@gb/geometry`. Verify unit tests against hand-worked values
+- [x] 2.2 Let `guitarModel` take a trim, and add `trimWarnings`. Verify unit tests for each warning and for an unchanged model without trim
 
 ## 3. Preparing a photo
 
-- [ ] 3.1 Build the "Prepare for the 3D model" dialog for Rosette and Pickguard parts, with marks, keyboard support, validation, "Save" and "Remove", in English and French. Verify component tests
-- [ ] 3.2 Show the dialog and the "Prepared for the 3D model" state on the part page for the owner. Verify component tests
+- [x] 3.1 Build the "Prepare for the 3D model" dialog for Rosette and Pickguard parts, with marks, keyboard support, validation, "Save" and "Remove", in English and French. Verify component tests
+- [x] 3.2 Show the dialog and the "Prepared for the 3D model" state on the part page for the owner. Verify component tests
 
 ## 4. Designer
 

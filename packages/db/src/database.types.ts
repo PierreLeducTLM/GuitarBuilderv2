@@ -199,6 +199,11 @@ export type Database = {
           bridge_shape: string;
           fretboard_part_id: string | null;
           neck_part_id: string | null;
+          pickguard_offset_x_mm: number;
+          pickguard_offset_y_mm: number;
+          pickguard_part_id: string | null;
+          pickguard_rotation_deg: number;
+          rosette_part_id: string | null;
           sides_part_id: string | null;
           top_part_id: string | null;
           body_join_fret: number;
@@ -241,6 +246,11 @@ export type Database = {
           bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
+          pickguard_offset_x_mm?: number;
+          pickguard_offset_y_mm?: number;
+          pickguard_part_id?: string | null;
+          pickguard_rotation_deg?: number;
+          rosette_part_id?: string | null;
           sides_part_id?: string | null;
           top_part_id?: string | null;
           body_join_fret: number;
@@ -282,6 +292,11 @@ export type Database = {
           bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
+          pickguard_offset_x_mm?: number;
+          pickguard_offset_y_mm?: number;
+          pickguard_part_id?: string | null;
+          pickguard_rotation_deg?: number;
+          rosette_part_id?: string | null;
           sides_part_id?: string | null;
           top_part_id?: string | null;
           body_join_fret?: number;
@@ -324,6 +339,7 @@ export type Database = {
           created_at: string;
           id: string;
           length_mm: number | null;
+          motif: Json | null;
           name: string;
           notes: string | null;
           owner_id: string;
@@ -341,6 +357,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           length_mm?: number | null;
+          motif?: Json | null;
           name: string;
           notes?: string | null;
           owner_id?: string;
@@ -357,6 +374,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           length_mm?: number | null;
+          motif?: Json | null;
           name?: string;
           notes?: string | null;
           owner_id?: string;
@@ -444,6 +462,18 @@ export type Database = {
       is_own_wood_panel: { Args: { p_panel_id: string }; Returns: boolean };
       load_default_wood_panels: { Args: Record<PropertyKey, never>; Returns: number | null };
       measurement_roles_are_valid: { Args: { p_roles: Json }; Returns: boolean };
+      motif_number_is_valid: {
+        Args: { p_max: number; p_min: number; p_value: Json };
+        Returns: boolean;
+      };
+      motif_point_is_valid: {
+        Args: { p_height: number; p_point: Json; p_width: number };
+        Returns: boolean;
+      };
+      part_motif_is_valid: {
+        Args: { p_category: string; p_motif: Json; p_photos: string[] };
+        Returns: boolean;
+      };
       part_photos_are_valid: { Args: { p_photos: string[] }; Returns: boolean };
       set_build_sharing: { Args: { p_build_id: string; p_enabled: boolean }; Returns: string };
       spectrum_record_is_valid: { Args: { p_record: Json }; Returns: boolean };

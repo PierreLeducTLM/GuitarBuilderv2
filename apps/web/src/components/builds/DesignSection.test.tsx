@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NavigationGuardProvider } from "@/components/shell/NavigationGuard";
 import type { BuildDetailData } from "@/lib/builds/types";
-import { defaultShapes, NO_WOODS } from "@/lib/designs/columns";
+import { defaultShapes, NO_TRIM, NO_WOODS } from "@/lib/designs/columns";
 import type { StoredDesign } from "@/lib/designs/types";
 import { createClient } from "@/lib/supabase/client";
 import { renderWithIntl, type TestLocale } from "@/test/intl";
@@ -31,6 +31,7 @@ function stored(type: GuitarType, shape: BodyShapeId, id = "d1", name = "OM #1")
     curve: BODY_SHAPES[shape].curve,
     values,
     woods: NO_WOODS,
+    trim: NO_TRIM,
     shapes: defaultShapes(type),
     createdAt: "2026-12-12T00:00:00Z",
     updatedAt: "2026-12-12T00:00:00Z",

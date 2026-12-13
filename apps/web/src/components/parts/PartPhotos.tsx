@@ -36,6 +36,8 @@ export interface PartPhotosProps {
   partId: string;
   partName: string;
   photos: PartPhoto[];
+  /** Called with the photos after each upload or deletion. */
+  onPhotosChange?: (photos: PartPhoto[]) => void;
 }
 
 /**
@@ -43,7 +45,7 @@ export interface PartPhotosProps {
  * Private Photo Storage. Files go from the browser to the private bucket; the part then
  * records their names in order. A failed record removes the new files again.
  */
-export function PartPhotos({ partId, partName, photos: initial }: PartPhotosProps) {
+export function PartPhotos({ partId, partName, photos: initial, onPhotosChange }: PartPhotosProps) {
   const t = useTranslations("parts.photos");
   const toast = useToast();
   const confirm = useConfirm();
@@ -54,6 +56,16 @@ export function PartPhotos({ partId, partName, photos: initial }: PartPhotosProp
   const [uploading, setUploading] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   const full = photos.length >= PART_LIMITS.photos;
+  const changed = useRef(onPhotosChange);
+  changed.current = onPhotosChange;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    changed.current?.(photos);
+  }, [photos]);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const files = [...(event.target.files ?? [])];

@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NavigationGuardProvider } from "@/components/shell/NavigationGuard";
-import { defaultShapes, NO_WOODS } from "@/lib/designs/columns";
+import { defaultShapes, NO_TRIM, NO_WOODS } from "@/lib/designs/columns";
 import type { StoredDesign } from "@/lib/designs/types";
 import { renderWithIntl, type TestLocale } from "@/test/intl";
 import { svgFileName } from "./download";
@@ -27,6 +27,7 @@ function stored(type: GuitarType, shape: BodyShapeId, name = "OM #1"): StoredDes
     curve: BODY_SHAPES[shape].curve,
     values,
     woods: NO_WOODS,
+    trim: NO_TRIM,
     shapes: defaultShapes(type),
     createdAt: "2026-12-12T00:00:00Z",
     updatedAt: "2026-12-12T00:00:00Z",

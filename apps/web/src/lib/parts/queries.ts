@@ -1,10 +1,11 @@
 import "server-only";
 import { PART_PHOTOS_BUCKET, partPhotoPath, type Tables } from "@gb/db";
+import { TRIM_SLOTS, type TrimSlot } from "@gb/geometry";
 import { isUuid } from "@/lib/builds/validation";
 import { createClient } from "@/lib/supabase/server";
 import { isWoodCategory, WOOD_CATEGORIES } from "./catalog";
 import { PART_COLUMNS, rowToPart, type StoredPart } from "./form";
-import type { PanelOption, PartPhoto, PartSummary, WoodPart } from "./types";
+import type { PanelOption, PartPhoto, PartSummary, TrimPart, WoodPart } from "./types";
 
 type PartRow = Tables<"parts">;
 
@@ -129,6 +130,41 @@ export async function listWoodParts(userId: string): Promise<WoodPart[]> {
       width: part.width,
       thickness: part.thickness,
       pieces: part.pieces,
+      photoUrl: path ? (links.get(path) ?? null) : null,
+    };
+  });
+}
+
+/**
+ * The user's own Rosette and Pickguard parts, by name, for the designer's "Rosette and
+ * pickguard" group (design-trim), each prepared one with a signed link to its marked photo.
+ */
+export async function listTrimParts(userId: string): Promise<TrimPart[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("parts")
+    .select(PART_COLUMNS)
+    .eq("owner_id", userId)
+    .in("category", [...TRIM_SLOTS])
+    .order("name", { ascending: true });
+  if (error || !data) return [];
+  const parts = (data as unknown as PartRow[]).flatMap((row) => {
+    const part = rowToPart(row);
+    return part && (TRIM_SLOTS as readonly string[]).includes(part.category) ? [part] : [];
+  });
+  const marked = (part: StoredPart) =>
+    part.motif ? partPhotoPath(part.id, part.motif.photo) : null;
+  const links = await signedLinks(
+    supabase,
+    parts.flatMap((part) => marked(part) ?? []),
+  );
+  return parts.map((part) => {
+    const path = marked(part);
+    return {
+      id: part.id,
+      name: part.name,
+      category: part.category as TrimSlot,
+      motif: part.motif,
       photoUrl: path ? (links.get(path) ?? null) : null,
     };
   });

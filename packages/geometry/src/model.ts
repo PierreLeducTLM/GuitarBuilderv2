@@ -1,4 +1,13 @@
 import {
+  PICKGUARD_HOME,
+  type PickguardMotif,
+  type PickguardPosition,
+  placePickguard,
+  polygonCentroid,
+  type RosetteMotif,
+  rosetteRing,
+} from "./motif.ts";
+import {
   bridgeCornerRadius,
   bridgeRect,
   bridgeShapeOf,
@@ -135,8 +144,12 @@ export interface GuitarModel {
     readonly outer: number;
     readonly material: RosetteMaterial;
   }[];
-  /** The pickguard's outline, on the treble side of the soundhole. */
+  /** The pickguard's outline, on the treble side of the soundhole, or the traced one. */
   readonly pickguard: readonly Point[];
+  /** The rosette from a part's photo, in place of the rings (design-trim). */
+  readonly photoRosette: { readonly inner: number; readonly outer: number } | null;
+  /** Where each point of a traced pickguard is on its photo (design-trim). */
+  readonly pickguardUv: readonly Point[] | null;
   readonly fretboard: {
     readonly corners: readonly [Point, Point, Point, Point];
     readonly endY: number;
@@ -256,8 +269,18 @@ function pickguardOutline(cy: number, r: number, halfWidthAt: (y: number) => num
   ].map(([x, y]): Point => [Math.min(x, halfWidthAt(y) - MODEL.pickguardEdge), y]);
 }
 
-/** Builds the model description of a design (spec: guitar-3d-view). */
-export function guitarModel(design: Design): GuitarModel {
+/**
+ * The rosette and pickguard from parts' photos (spec: design-trim), each only once its
+ * photo is ready to show. Without them the model has the default rosette and pickguard.
+ */
+export interface Trim {
+  readonly rosette?: RosetteMotif | null;
+  readonly pickguard?: PickguardMotif | null;
+  readonly position?: PickguardPosition;
+}
+
+/** Builds the model description of a design (spec: guitar-3d-view, design-trim). */
+export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
   const L = design.bodyLength;
   const spans = outlineSpans(design);
   const side = outlinePolyline(spans, MODEL.outlineStep);
@@ -359,17 +382,29 @@ export function guitarModel(design: Design): GuitarModel {
   });
 
   const soundhole = { cx: 0, cy: design.soundholePosition, r: design.soundholeDiameter / 2 };
+  const defaultPickguard = pickguardOutline(soundhole.cy, soundhole.r, halfWidthAt);
+  const traced = trim.pickguard
+    ? placePickguard(
+        trim.pickguard,
+        trim.position ?? PICKGUARD_HOME,
+        polygonCentroid(defaultPickguard),
+      )
+    : null;
   return {
     bodyLength: L,
     side,
     outline,
     soundhole,
-    rosette: MODEL.rosette.map(([a, b, material]) => ({
-      inner: soundhole.r + a,
-      outer: soundhole.r + b,
-      material,
-    })),
-    pickguard: pickguardOutline(soundhole.cy, soundhole.r, halfWidthAt),
+    rosette: trim.rosette
+      ? []
+      : MODEL.rosette.map(([a, b, material]) => ({
+          inner: soundhole.r + a,
+          outer: soundhole.r + b,
+          material,
+        })),
+    pickguard: traced ? traced.outline : defaultPickguard,
+    photoRosette: trim.rosette ? rosetteRing(trim.rosette, soundhole.r) : null,
+    pickguardUv: traced ? traced.uv : null,
     fretboard: { corners: board.corners, endY: board.endPosition },
     frets: board.frets.map((f) => ({ n: f.n, y: f.y, halfWidth: f.halfWidth })),
     dots,

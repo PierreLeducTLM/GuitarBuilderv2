@@ -1318,6 +1318,60 @@
       "message": "Cette pièce a des modifications non enregistrées.",
       "confirm": "Abandonner",
       "cancel": "Continuer l’édition"
+    },
+    "motif": {
+      "section": "Modèle 3D",
+      "prepared": "Préparée pour le modèle 3D",
+      "notPrepared": "Pas préparée pour le modèle 3D",
+      "hint": {
+        "rosette": "Marquez la rosace sur une de ses photos pour la montrer sur le modèle 3D de vos conceptions.",
+        "pickguard": "Tracez la plaque de protection sur une de ses photos pour la montrer sur le modèle 3D de vos conceptions."
+      },
+      "needsPhoto": "Ajoutez une photo pour préparer cette pièce pour le modèle 3D.",
+      "prepare": "Préparer pour le modèle 3D",
+      "saved": "Préparée pour le modèle 3D",
+      "removed": "N'est plus préparée pour le modèle 3D",
+      "title": "Préparer pour le modèle 3D",
+      "photo": "Photo",
+      "photoNumber": "Photo {index}",
+      "straight": "Utilisez une photo prise de face.",
+      "noPhoto": "Cette pièce n'a pas de photo à marquer.",
+      "range": "{field} doit être entre {min} et {max} mm",
+      "startOver": "Recommencer",
+      "save": "Enregistrer",
+      "saving": "Enregistrement...",
+      "remove": "Retirer",
+      "removing": "Retrait...",
+      "failed": "Échec de l'enregistrement. Veuillez réessayer.",
+      "rosette": {
+        "description": "Marquez le centre, le bord intérieur et le bord extérieur de la rosace, puis saisissez son diamètre extérieur.",
+        "photoLabel": "Photo de la rosace : sélectionnez pour placer la marque suivante",
+        "mark": {
+          "centre": "Marquez le centre de la rosace.",
+          "inner": "Marquez le bord intérieur de la rosace.",
+          "outer": "Marquez le bord extérieur de la rosace."
+        },
+        "label": {
+          "centre": "Centre",
+          "inner": "Bord intérieur",
+          "outer": "Bord extérieur"
+        },
+        "entry": "Saisissez le diamètre extérieur, puis enregistrez.",
+        "field": "Diamètre extérieur",
+        "inner": "Diamètre intérieur : {value} mm",
+        "bad": "Le bord extérieur doit être à l'extérieur du bord intérieur, et la rosace sur la photo."
+      },
+      "pickguard": {
+        "description": "Cliquez autour du contour de la plaque de protection, puis saisissez sa longueur, la plus grande distance d'un bord à l'autre.",
+        "photoLabel": "Photo de la plaque de protection : sélectionnez pour ajouter un point",
+        "prompt": "Cliquez au moins 3 points autour du contour de la plaque de protection.",
+        "entry": "Saisissez la longueur, puis enregistrez.",
+        "point": "Point {index}",
+        "count": "{count, plural, =0 {Aucun point} one {# point} other {# points}}",
+        "undo": "Annuler le dernier point",
+        "field": "Longueur",
+        "bad": "Les points doivent être sur la photo, dont au moins 3 différents."
+      }
     }
   }
 }

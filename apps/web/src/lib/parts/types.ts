@@ -1,4 +1,4 @@
-import type { WoodSlot } from "@gb/geometry";
+import type { Motif, TrimSlot, WoodSlot } from "@gb/geometry";
 import type { Species } from "./catalog";
 import type { StoredPart } from "./form";
 
@@ -31,5 +31,18 @@ export interface WoodPart {
   thickness: number | null;
   pieces: 1 | 2;
   /** A signed link to the part's cover photo, or null without a photo (Part Photos on the Model). */
+  photoUrl: string | null;
+}
+
+/**
+ * One of the user's Rosette or Pickguard parts, as the designer's "Rosette and pickguard"
+ * group needs it (design-trim): its marks, if prepared, and a signed link to the marked photo.
+ */
+export interface TrimPart {
+  id: string;
+  name: string;
+  category: TrimSlot;
+  motif: Motif | null;
+  /** A signed link to the photo the marks were made on; null when not prepared. */
   photoUrl: string | null;
 }

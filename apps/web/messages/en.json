@@ -1318,6 +1318,60 @@
       "message": "This part has unsaved changes.",
       "confirm": "Discard",
       "cancel": "Keep editing"
+    },
+    "motif": {
+      "section": "3D model",
+      "prepared": "Prepared for the 3D model",
+      "notPrepared": "Not prepared for the 3D model",
+      "hint": {
+        "rosette": "Mark the rosette on one of its photos to show it on your designs' 3D model.",
+        "pickguard": "Trace the pickguard on one of its photos to show it on your designs' 3D model."
+      },
+      "needsPhoto": "Add a photo to prepare this part for the 3D model.",
+      "prepare": "Prepare for the 3D model",
+      "saved": "Prepared for the 3D model",
+      "removed": "No longer prepared for the 3D model",
+      "title": "Prepare for the 3D model",
+      "photo": "Photo",
+      "photoNumber": "Photo {index}",
+      "straight": "Use a photo taken straight on.",
+      "noPhoto": "This part has no photo to mark.",
+      "range": "{field} must be from {min} to {max} mm",
+      "startOver": "Start over",
+      "save": "Save",
+      "saving": "Saving...",
+      "remove": "Remove",
+      "removing": "Removing...",
+      "failed": "Failed to save. Please try again.",
+      "rosette": {
+        "description": "Mark the centre, the inner edge and the outer edge of the rosette, then enter its outer diameter.",
+        "photoLabel": "Rosette photo: select to place the next mark",
+        "mark": {
+          "centre": "Mark the rosette's centre.",
+          "inner": "Mark the inner edge of the rosette.",
+          "outer": "Mark the outer edge of the rosette."
+        },
+        "label": {
+          "centre": "Centre",
+          "inner": "Inner edge",
+          "outer": "Outer edge"
+        },
+        "entry": "Enter the outer diameter, then save.",
+        "field": "Outer diameter",
+        "inner": "Inner diameter: {value} mm",
+        "bad": "The outer edge must be outside the inner edge, and the rosette on the photo."
+      },
+      "pickguard": {
+        "description": "Click around the pickguard's outline, then enter its length, the largest distance across it.",
+        "photoLabel": "Pickguard photo: select to add a point",
+        "prompt": "Click at least 3 points around the pickguard's outline.",
+        "entry": "Enter the length, then save.",
+        "point": "Point {index}",
+        "count": "{count, plural, =0 {No points} one {# point} other {# points}}",
+        "undo": "Undo last point",
+        "field": "Length",
+        "bad": "The points must be on the photo, at least 3 of them different."
+      }
     }
   }
 }

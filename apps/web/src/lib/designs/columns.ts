@@ -15,10 +15,13 @@ import {
   HEADSTOCK_SHAPES,
   type HeadstockShape,
   headstockOutlineIsValid,
+  PICKGUARD_HOME,
+  PICKGUARD_OFFSET,
+  PICKGUARD_ROTATION,
   WOOD_SLOTS,
   type WoodSlot,
 } from "@gb/geometry";
-import type { DesignWoods, PartShapes, StoredDesign } from "./types";
+import type { DesignTrim, DesignWoods, PartShapes, StoredDesign } from "./types";
 
 type DesignRow = Tables<"guitar_designs">;
 
@@ -87,6 +90,60 @@ export function sameWoods(a: DesignWoods, b: DesignWoods): boolean {
   return WOOD_SLOTS.every((slot) => a[slot] === b[slot]);
 }
 
+/** The columns of the trim slots and the pickguard's position (design-trim). */
+export const TRIM_COLUMNS = [
+  "rosette_part_id",
+  "pickguard_part_id",
+  "pickguard_offset_x_mm",
+  "pickguard_offset_y_mm",
+  "pickguard_rotation_deg",
+] as const satisfies readonly (keyof DesignRow)[];
+
+type TrimColumn = (typeof TRIM_COLUMNS)[number];
+
+/** Both trim slots empty and the pickguard at its default place. */
+export const NO_TRIM: DesignTrim = { rosette: null, pickguard: null, position: PICKGUARD_HOME };
+
+const withinRange = (
+  value: number | null | undefined,
+  limit: { min: number; max: number },
+): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= limit.min && value <= limit.max;
+
+/** The trim of a row; a position out of range reads as the default place. */
+export function rowTrim(row: Partial<Pick<DesignRow, TrimColumn>>): DesignTrim {
+  const across = row.pickguard_offset_x_mm;
+  const along = row.pickguard_offset_y_mm;
+  const rotation = row.pickguard_rotation_deg;
+  const position =
+    withinRange(across, PICKGUARD_OFFSET) &&
+    withinRange(along, PICKGUARD_OFFSET) &&
+    withinRange(rotation, PICKGUARD_ROTATION)
+      ? { across, along, rotation }
+      : PICKGUARD_HOME;
+  return {
+    rosette: row.rosette_part_id ?? null,
+    pickguard: row.pickguard_part_id ?? null,
+    position,
+  };
+}
+
+/** The trim columns, for an insert or an update. */
+export function trimColumns(trim: DesignTrim): Pick<DesignRow, TrimColumn> {
+  return {
+    rosette_part_id: trim.rosette,
+    pickguard_part_id: trim.pickguard,
+    pickguard_offset_x_mm: trim.position.across,
+    pickguard_offset_y_mm: trim.position.along,
+    pickguard_rotation_deg: trim.position.rotation,
+  };
+}
+
+/** True when two trims are the same. */
+export function sameTrim(a: DesignTrim, b: DesignTrim): boolean {
+  return JSON.stringify(trimColumns(a)) === JSON.stringify(trimColumns(b));
+}
+
 /** Every column the designer reads, for `select`. */
 export const DESIGN_COLUMNS = [
   "id",
@@ -100,6 +157,7 @@ export const DESIGN_COLUMNS = [
   "bridge_shape",
   ...DESIGN_FIELDS.map((f) => FIELD_COLUMNS[f]),
   ...WOOD_SLOTS.map((slot) => SLOT_COLUMNS[slot]),
+  ...TRIM_COLUMNS,
   "created_at",
   "updated_at",
 ].join(", ");
@@ -197,6 +255,7 @@ export function rowToDesign(row: DesignRow): StoredDesign | null {
     curve: row.curve as DesignCurve,
     values: rowValues(row),
     woods: rowWoods(row),
+    trim: rowTrim(row),
     shapes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -211,6 +270,7 @@ export function designInsert(design: {
   curve: DesignCurve;
   values: DesignValues;
   woods?: DesignWoods;
+  trim?: DesignTrim;
   shapes?: PartShapes;
 }): TablesInsert<"guitar_designs"> {
   return {
@@ -221,6 +281,7 @@ export function designInsert(design: {
     ...shapeColumns(design.shapes ?? defaultShapes(design.guitarType)),
     ...valueColumns(design.values),
     ...(design.woods ? woodColumns(design.woods) : {}),
+    ...(design.trim ? trimColumns(design.trim) : {}),
   };
 }
 

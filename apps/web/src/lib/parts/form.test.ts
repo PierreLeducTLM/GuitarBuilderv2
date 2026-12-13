@@ -119,6 +119,7 @@ describe("part rows", () => {
     owner_id: "u1",
     name: "Sitka top",
     category: "top",
+    motif: null,
     species: "spruce",
     length_mm: 560,
     width_mm: 215,

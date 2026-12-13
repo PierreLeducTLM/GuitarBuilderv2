@@ -29,6 +29,7 @@ function part(overrides: Partial<PartSummary>): PartSummary {
     woodPanelId: null,
     notes: null,
     photos: ["1765000000000_abcd1234.jpg"],
+    motif: null,
     createdAt: "2026-12-01T10:00:00Z",
     updatedAt: "2026-12-01T10:00:00Z",
     coverUrl: "https://example.test/cover.jpg",

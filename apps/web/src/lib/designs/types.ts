@@ -6,11 +6,22 @@ import type {
   GuitarType,
   HeadstockOutline,
   HeadstockShape,
+  PickguardPosition,
   WoodSlot,
 } from "@gb/geometry";
 
 /** The part chosen for each wood slot, or null for the default wood (design-woods). */
 export type DesignWoods = Readonly<Record<WoodSlot, string | null>>;
+
+/**
+ * The rosette and pickguard parts chosen for a design, or null for the defaults, and the
+ * pickguard's position (design-trim).
+ */
+export interface DesignTrim {
+  readonly rosette: string | null;
+  readonly pickguard: string | null;
+  readonly position: PickguardPosition;
+}
 
 /** The headstock and bridge shapes of a design (guitar-design: Bridge and Headstock Shapes). */
 export interface PartShapes {
@@ -30,6 +41,7 @@ export interface StoredDesign {
   curve: DesignCurve;
   values: DesignValues;
   woods: DesignWoods;
+  trim: DesignTrim;
   shapes: PartShapes;
   createdAt: string;
   updatedAt: string;

@@ -31,9 +31,35 @@ export {
   outlineJoints,
   outlinePolyline,
   type RosetteMaterial,
+  type Trim,
   type Tuner,
   type Vec3,
 } from "./model.ts";
+export {
+  largestExtent,
+  MOTIF_PHOTO_MAX,
+  type Motif,
+  OUTLINE_POINTS,
+  OUTLINE_SMOOTHING,
+  PICKGUARD_HOME,
+  PICKGUARD_LENGTH,
+  PICKGUARD_OFFSET,
+  PICKGUARD_ROTATION,
+  type PickguardMotif,
+  type PickguardPosition,
+  type PlacedPickguard,
+  placePickguard,
+  polygonCentroid,
+  ROSETTE_DIAMETER,
+  ROSETTE_EDGE_SLACK,
+  type RosetteMotif,
+  readMotif,
+  rosetteRing,
+  rosetteScale,
+  smoothOutline,
+  TRIM_SLOTS,
+  type TrimSlot,
+} from "./motif.ts";
 export {
   bridgeCornerRadius,
   bridgeLines,
@@ -118,6 +144,13 @@ export {
   traceHeadstock,
   traceSketch,
 } from "./trace.ts";
+export {
+  insidePolygon,
+  polygonMeetsCircle,
+  ROSETTE_TOLERANCE,
+  type TrimWarning,
+  trimWarnings,
+} from "./trim.ts";
 export {
   type BodyShapeId,
   BRIDGE_SHAPES,

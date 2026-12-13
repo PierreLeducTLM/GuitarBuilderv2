@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProviders } from "@/components/AppProviders";
 import { NavigationGuardProvider } from "@/components/shell/NavigationGuard";
-import { NO_WOODS } from "@/lib/designs/columns";
+import { NO_TRIM, NO_WOODS } from "@/lib/designs/columns";
 import type { StoredDesign } from "@/lib/designs/types";
 import type { WoodPart } from "@/lib/parts/types";
 import { createClient } from "@/lib/supabase/client";
@@ -112,6 +112,7 @@ const design: StoredDesign = {
   curve: BODY_SHAPES.orchestra.curve,
   values: newDesignValues("steel_string", "orchestra"),
   woods: { ...NO_WOODS, back: "p3" },
+  trim: NO_TRIM,
   shapes: { headstockShape: "paddle", headstockOutline: null, bridgeShape: "belly" },
   createdAt: "2026-12-01T10:00:00Z",
   updatedAt: "2026-12-01T10:00:00Z",

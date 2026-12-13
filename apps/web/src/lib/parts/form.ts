@@ -1,4 +1,5 @@
 import type { Tables, TablesUpdate } from "@gb/db";
+import { type Motif, readMotif } from "@gb/geometry";
 import {
   DIMENSIONS,
   type Dimension,
@@ -24,6 +25,8 @@ export interface StoredPart {
   woodPanelId: string | null;
   notes: string | null;
   photos: string[];
+  /** A Rosette or Pickguard part's marks for the 3D model, or null (design-trim). */
+  motif: Motif | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,7 +61,7 @@ export type PartValidation =
   | { valid: false; errors: PartError[] };
 
 export const PART_COLUMNS =
-  "id, owner_id, name, category, species, length_mm, width_mm, thickness_mm, pieces, wood_panel_id, notes, photos, created_at, updated_at";
+  "id, owner_id, name, category, species, length_mm, width_mm, thickness_mm, pieces, wood_panel_id, notes, photos, motif, created_at, updated_at";
 
 /** A part from its row, or null when the row holds a value the app does not know. */
 export function rowToPart(row: Tables<"parts">): StoredPart | null {
@@ -77,6 +80,7 @@ export function rowToPart(row: Tables<"parts">): StoredPart | null {
     woodPanelId: row.wood_panel_id,
     notes: row.notes,
     photos: row.photos,
+    motif: row.motif == null ? null : readMotif(row.category, row.photos, row.motif),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
