@@ -106,15 +106,19 @@ export function BodyDrawing({ template }: { template: BodyTemplate }) {
           strokeDasharray={DASH}
           data-part="fretboard"
         />
-        <rect
-          x={bridge.x}
-          y={bridge.y}
-          width={bridge.width}
-          height={bridge.height}
-          rx={template.bridgeCorner}
-          strokeWidth={LINE}
-          data-part="bridge"
-        />
+        {template.bridgeOutline ? (
+          <polygon points={points(template.bridgeOutline)} strokeWidth={LINE} data-part="bridge" />
+        ) : (
+          <rect
+            x={bridge.x}
+            y={bridge.y}
+            width={bridge.width}
+            height={bridge.height}
+            rx={template.bridgeCorner}
+            strokeWidth={LINE}
+            data-part="bridge"
+          />
+        )}
         {template.bridgeLines.map((line) => (
           <Line key={`${line.from[0]}`} segment={line} part="bridge-ridge" />
         ))}

@@ -9,6 +9,7 @@ import {
 } from "./motif.ts";
 import {
   bridgeCornerRadius,
+  bridgeOutline,
   bridgeRect,
   bridgeShapeOf,
   type Fret,
@@ -190,6 +191,8 @@ export interface GuitarModel {
     readonly y: number;
     readonly width: number;
     readonly depth: number;
+    /** A traced bridge's outline (traced-bridge), extruded in place of the footprint; else null. */
+    readonly outline: readonly Point[] | null;
   };
   readonly saddle: { readonly from: Point; readonly to: Point };
   readonly pins: readonly Point[];
@@ -456,6 +459,7 @@ export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
       y: bridge.y,
       width: bridge.width,
       depth: bridge.height,
+      outline: bridgeOutline(design),
     },
     saddle,
     pins,

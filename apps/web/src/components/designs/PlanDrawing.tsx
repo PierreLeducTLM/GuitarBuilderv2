@@ -27,6 +27,7 @@ const TINTS: Record<DesignWarning, readonly PlanPart[]> = {
   bridgeNearTail: ["bridge"],
   fretboardOverSoundhole: ["fretboard", "soundhole"],
   soundholeReachesBridge: ["soundhole", "bridge"],
+  saddleOffBridge: ["bridge", "saddle"],
 };
 
 /** guitar-design: Plan Drawing. The front view to scale, in mm, headstock at the top. */
@@ -108,17 +109,27 @@ export function PlanDrawing({ name, design, warnings, stale, describedBy }: Plan
               vectorEffect="non-scaling-stroke"
               data-part="soundhole"
             />
-            <rect
-              x={p.bridge.x}
-              y={p.bridge.y}
-              width={p.bridge.width}
-              height={p.bridge.height}
-              rx={p.bridgeCorner}
-              className={stroke("bridge", warned("bridge"))}
-              vectorEffect="non-scaling-stroke"
-              data-part="bridge"
-              data-shape={p.bridgeShape}
-            />
+            {p.bridgeOutline ? (
+              <polygon
+                points={points(p.bridgeOutline)}
+                className={stroke("bridge", warned("bridge"))}
+                vectorEffect="non-scaling-stroke"
+                data-part="bridge"
+                data-shape={p.bridgeShape}
+              />
+            ) : (
+              <rect
+                x={p.bridge.x}
+                y={p.bridge.y}
+                width={p.bridge.width}
+                height={p.bridge.height}
+                rx={p.bridgeCorner}
+                className={stroke("bridge", warned("bridge"))}
+                vectorEffect="non-scaling-stroke"
+                data-part="bridge"
+                data-shape={p.bridgeShape}
+              />
+            )}
             {p.bridgeLines.map((ridge) => (
               <line
                 key={ridge.from[0]}
@@ -136,7 +147,7 @@ export function PlanDrawing({ name, design, warnings, stale, describedBy }: Plan
               y1={p.saddle.from[1]}
               x2={p.saddle.to[0]}
               y2={p.saddle.to[1]}
-              className={stroke("saddle")}
+              className={stroke("saddle", warned("saddle"))}
               strokeWidth={2.5}
               vectorEffect="non-scaling-stroke"
               data-part="saddle"

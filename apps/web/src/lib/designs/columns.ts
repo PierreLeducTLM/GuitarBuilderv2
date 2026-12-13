@@ -3,6 +3,7 @@ import {
   BRIDGE_DEFAULT,
   BRIDGE_SHAPES,
   type BridgeShape,
+  bridgeOutlineIsValid,
   curveIsValid,
   DESIGN_FIELDS,
   DESIGN_SHAPES,
@@ -217,6 +218,7 @@ export const DESIGN_COLUMNS = [
   "headstock_shape",
   "headstock_outline",
   "bridge_shape",
+  "bridge_outline",
   ...DESIGN_FIELDS.map((f) => FIELD_COLUMNS[f]),
   ...WOOD_SLOTS.map((slot) => SLOT_COLUMNS[slot]),
   ...TRIM_COLUMNS,
@@ -247,22 +249,27 @@ export function defaultShapes(guitarType: GuitarType): PartShapes {
     headstockShape: "paddle",
     headstockOutline: null,
     bridgeShape: BRIDGE_DEFAULT[guitarType],
+    bridgeOutline: null,
   };
 }
 
 /** The part shapes of a row, or null when they are not valid. */
 export function rowShapes(
-  row: Pick<DesignRow, "headstock_shape" | "headstock_outline" | "bridge_shape">,
+  row: Pick<DesignRow, "headstock_shape" | "headstock_outline" | "bridge_shape" | "bridge_outline">,
 ): PartShapes | null {
   if (!isHeadstockShape(row.headstock_shape) || !isBridgeShape(row.bridge_shape)) return null;
   const traced = row.headstock_shape === "traced";
   const outline = row.headstock_outline ?? null;
   if (traced !== (outline !== null)) return null;
   if (outline !== null && !headstockOutlineIsValid(outline)) return null;
+  const bridge = row.bridge_outline ?? null;
+  if ((row.bridge_shape === "traced") !== (bridge !== null)) return null;
+  if (bridge !== null && !bridgeOutlineIsValid(bridge)) return null;
   return {
     headstockShape: row.headstock_shape,
     headstockOutline: outline,
     bridgeShape: row.bridge_shape,
+    bridgeOutline: bridge,
   };
 }
 
@@ -274,6 +281,13 @@ export function shapeColumns(shapes: PartShapes) {
       ? shapes.headstockOutline.map(([x, u]) => [x, u])
       : null,
     bridge_shape: shapes.bridgeShape,
+    bridge_outline: shapes.bridgeOutline
+      ? {
+          width: shapes.bridgeOutline.width,
+          depth: shapes.bridgeOutline.depth,
+          points: shapes.bridgeOutline.points.map(([x, u]) => [x, u]),
+        }
+      : null,
   };
 }
 

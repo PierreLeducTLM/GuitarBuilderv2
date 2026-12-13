@@ -1,6 +1,9 @@
 "use client";
 
 import {
+  BRIDGE_OUTLINE_WIDTH,
+  type BridgeTraceFailure,
+  type BridgeTraceResult,
   type HeadstockTraceResult,
   LIMITS,
   outlinePolyline,
@@ -8,6 +11,7 @@ import {
   type Point,
   type TraceFailure,
   type TraceResult,
+  traceBridge,
   traceHeadstock,
   traceSketch,
   withinLimit,
@@ -37,15 +41,23 @@ export type TraceDialogProps = {
       headstockLength: number;
       onUse: (result: HeadstockTraceResult) => void;
     }
+  | {
+      /** A bridge (sketch-tracing: Tracing a Bridge). */
+      target: "bridge";
+      /** The design's bridge width: the default scale of the trace. */
+      bridgeWidth: number;
+      onUse: (result: BridgeTraceResult) => void;
+    }
 );
 
 type Mark = "neck" | "tail";
 type Marks = Readonly<Record<Mark, Point | null>>;
+type Result = TraceResult | HeadstockTraceResult | BridgeTraceResult;
 type Status =
   | { kind: "idle" }
   | { kind: "tracing" }
-  | { kind: "done"; result: TraceResult | HeadstockTraceResult }
-  | { kind: "failed"; reason: TraceFailure };
+  | { kind: "done"; result: Result }
+  | { kind: "failed"; reason: TraceFailure | BridgeTraceFailure; depth?: number };
 
 const NO_MARKS: Marks = { neck: null, tail: null };
 /** A gap above this many mm shows the warning (sketch-tracing: Trace Result). */
@@ -62,9 +74,24 @@ const RESULT_FIELDS = [
 
 /** The values a result shows, by field. */
 function resultValues(
-  result: TraceResult | HeadstockTraceResult,
-): [(typeof RESULT_FIELDS)[number] | "headstockLength" | "headstockWidth", number][] {
+  result: Result,
+): [
+  (
+    | (typeof RESULT_FIELDS)[number]
+    | "headstockLength"
+    | "headstockWidth"
+    | "bridgeWidth"
+    | "bridgeDepth"
+  ),
+  number,
+][] {
   if ("body" in result) return RESULT_FIELDS.map((field) => [field, result.body[field]]);
+  if ("kept" in result) {
+    return [
+      ["bridgeWidth", result.width],
+      ["bridgeDepth", result.depth],
+    ];
+  }
   return [
     ["headstockLength", result.length],
     ["headstockWidth", result.width],
@@ -76,16 +103,28 @@ const polyline = (points: readonly Point[]) =>
 
 /**
  * sketch-tracing: the "Trace a Sketch" dialog, from choosing a photo to using the result,
- * and its headstock mode, "Trace a Headstock".
+ * and its headstock and bridge modes, "Trace a Headstock" and "Trace a Bridge".
  */
 export function TraceDialog(props: TraceDialogProps) {
   const { open, onOpenChange } = props;
-  const headstock = props.target === "headstock";
-  const defaultLength = props.target === "headstock" ? props.headstockLength : props.bodyLength;
-  const limit = headstock ? LIMITS.headstockLength : LIMITS.bodyLength;
-  const lengthField = headstock ? "headstockLength" : "bodyLength";
+  const mode = props.target ?? "body";
+  const part = mode === "body" ? null : mode;
+  const defaultLength =
+    props.target === "headstock"
+      ? props.headstockLength
+      : props.target === "bridge"
+        ? props.bridgeWidth
+        : props.bodyLength;
+  const limit =
+    mode === "headstock"
+      ? LIMITS.headstockLength
+      : mode === "bridge"
+        ? BRIDGE_OUTLINE_WIDTH
+        : LIMITS.bodyLength;
+  const lengthField =
+    mode === "headstock" ? "headstockLength" : mode === "bridge" ? "bridgeWidth" : "bodyLength";
   const t = useTranslations("designs");
-  /** The headstock mode's own wording, where it differs. */
+  /** The headstock and bridge modes' own wording, where it differs. */
   const say = (
     key:
       | "title"
@@ -98,7 +137,7 @@ export function TraceDialog(props: TraceDialogProps) {
       | "tail"
       | "use"
       | "legendFitted",
-  ) => (headstock ? t(`trace.headstock.${key}`) : t(`trace.${key}`));
+  ) => (part ? t(`trace.${part}.${key}`) : t(`trace.${key}`));
   const tDialog = useTranslations("dialog");
   const format = useFormatter();
   const inputId = useId();
@@ -203,10 +242,28 @@ export function TraceDialog(props: TraceDialogProps) {
     setStatus({ kind: "tracing" });
     // Let "Tracing…" paint before the work, which runs on this thread.
     await new Promise((resolve) => setTimeout(resolve, 20));
-    const result = headstock
-      ? traceHeadstock(photo.image, marks.neck, marks.tail, parsedLength)
-      : traceSketch(photo.image, marks.neck, marks.tail, parsedLength);
-    setStatus(result.ok ? { kind: "done", result } : { kind: "failed", reason: result.reason });
+    const result =
+      mode === "headstock"
+        ? traceHeadstock(photo.image, marks.neck, marks.tail, parsedLength)
+        : mode === "bridge"
+          ? traceBridge(photo.image, marks.neck, marks.tail, parsedLength)
+          : traceSketch(photo.image, marks.neck, marks.tail, parsedLength);
+    setStatus(
+      result.ok
+        ? { kind: "done", result }
+        : {
+            kind: "failed",
+            reason: result.reason,
+            depth: "depth" in result ? result.depth : undefined,
+          },
+    );
+  }
+
+  /** Why the trace failed, in the mode's own words. */
+  function failureMessage(reason: TraceFailure | BridgeTraceFailure, depth?: number) {
+    if (reason === "depth") return t("trace.bridge.failure.depth", { depth: mm(depth ?? 0) });
+    if (reason === "noWaist" || !part) return t(`trace.failure.${reason}`);
+    return t(`trace.${part}.failure.${reason}`);
   }
 
   const prompt = !marks.neck ? say("markNeck") : !marks.tail ? say("markTail") : t("trace.marked");
@@ -214,7 +271,9 @@ export function TraceDialog(props: TraceDialogProps) {
   function use() {
     if (!traced) return;
     if (props.target === "headstock") {
-      if ("outline" in traced) props.onUse(traced);
+      if ("length" in traced) props.onUse(traced);
+    } else if (props.target === "bridge") {
+      if ("kept" in traced) props.onUse(traced);
     } else if ("body" in traced) {
       props.onUse(traced);
     }
@@ -223,7 +282,8 @@ export function TraceDialog(props: TraceDialogProps) {
   // The trace and the fitted (or kept) outline over the photo, both sides.
   const overlay = (() => {
     if (!traced || !marks.neck || !marks.tail || !photo) return null;
-    const scale = "body" in traced ? traced.body.bodyLength : traced.length;
+    const scale =
+      "body" in traced ? traced.body.bodyLength : "kept" in traced ? traced.axis : traced.length;
     const toPhoto = planToPhoto(marks.neck, marks.tail, scale);
     const both = (side: readonly Point[]) => [
       polyline(side.map(toPhoto)),
@@ -233,6 +293,7 @@ export function TraceDialog(props: TraceDialogProps) {
       const fitted = outlinePolyline(outlineSpans({ ...traced.body, curve: traced.curve }), 2);
       return { traced: both(traced.profile), fitted: both(fitted) };
     }
+    if ("kept" in traced) return { traced: both(traced.points), fitted: both(traced.kept) };
     const kept = traced.outline.map(([x, u]): Point => [(x * traced.width) / 2, u * traced.length]);
     return { traced: both(traced.points), fitted: both(kept) };
   })();
@@ -423,9 +484,7 @@ export function TraceDialog(props: TraceDialogProps) {
         {status.kind === "failed" ? (
           <p role="alert" className="flex items-start gap-1.5 text-sm text-danger-ink">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            {headstock && status.reason !== "noWaist"
-              ? t(`trace.headstock.failure.${status.reason}`)
-              : t(`trace.failure.${status.reason}`)}
+            {failureMessage(status.reason, status.depth)}
           </p>
         ) : null}
 
@@ -461,8 +520,8 @@ export function TraceDialog(props: TraceDialogProps) {
             {traced.gap > GAP_WARNING ? (
               <p role="status" className="flex items-start gap-1.5 text-sm text-danger-ink">
                 <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                {headstock
-                  ? t("trace.headstock.gapWarning", { gap: mm(traced.gap) })
+                {part
+                  ? t(`trace.${part}.gapWarning`, { gap: mm(traced.gap) })
                   : t("trace.gapWarning", { gap: mm(traced.gap) })}
               </p>
             ) : null}

@@ -882,7 +882,8 @@
     "bridgeShape": {
       "belly": "À ventre",
       "rectangle": "Rectangulaire",
-      "pyramid": "Pyramide"
+      "pyramid": "Pyramide",
+      "traced": "Tracé"
     },
     "card": {
       "size": "{length} × {width} mm",
@@ -941,6 +942,8 @@
       "nutWidth": "Largeur au sillet",
       "fretboardWidth12": "Largeur de la touche à la 12e frette",
       "bridgeShape": "Forme du chevalet",
+      "bridgeDepth": "Profondeur du chevalet",
+      "bridgeWidth": "Largeur du chevalet",
       "compTreble": "Compensation des aigus",
       "compBass": "Compensation des graves",
       "saddleSpacing": "Écartement des cordes au sillet de chevalet",
@@ -973,6 +976,12 @@
       "message": "Le contour tracé est supprimé. La largeur et la longueur de la tête sont conservées.",
       "confirm": "Remplacer"
     },
+    "bridgeChange": {
+      "title": "Remplacer le chevalet tracé ?",
+      "message": "Le contour tracé est supprimé et le chevalet reprend la taille générique.",
+      "confirm": "Remplacer"
+    },
+    "tracedBridge": "Chevalet tracé : {width} × {depth} mm",
     "discard": {
       "title": "Abandonner les modifications ?",
       "message": "Ce modèle a des modifications non enregistrées.",
@@ -1050,7 +1059,8 @@
       "pickguardPastEdge": "La plaque de protection dépasse le bord de la caisse",
       "pickguardOverSoundhole": "La plaque de protection couvre l'ouverture de la rosace",
       "pickguardOverRosette": "La plaque de protection chevauche le décor de la rosace",
-      "rosetteInsideSoundhole": "Le bord intérieur du décor de la rosace est dans son ouverture"
+      "rosetteInsideSoundhole": "Le bord intérieur du décor de la rosace est dans son ouverture",
+      "saddleOffBridge": "Le sillet de chevalet n'est pas sur le chevalet"
     },
     "frets": {
       "title": "Position des frettes",
@@ -1139,6 +1149,26 @@
           "noOutline": "Aucune ligne n'a été trouvée à l'extrémité. Placez le repère sur le contour de la tête.",
           "tooShort": "Les repères sont trop proches.",
           "incomplete": "Le contour n'a pas été trouvé sur une assez grande partie de la tête. Utilisez une photo plus nette, avec toute la tête visible."
+        }
+      },
+      "bridge": {
+        "open": "Tracer le chevalet depuis une photo",
+        "title": "Tracer un chevalet",
+        "description": "Marquez le milieu des bords avant et arrière du chevalet sur la photo d'un dessin. La photo reste sur cet appareil.",
+        "hint": "Photographiez un dessin ou un gabarit du chevalet bien à la verticale, avec tout son contour visible.",
+        "photo": "Photo du dessin du chevalet",
+        "markNeck": "Touchez le milieu du bord avant du chevalet, côté manche",
+        "markTail": "Touchez le milieu de son bord arrière",
+        "neck": "Avant",
+        "tail": "Arrière",
+        "use": "Utiliser ce chevalet",
+        "legendFitted": "Contour retenu",
+        "gapWarning": "Le chevalet s'écarte du dessin de {gap} mm au plus. Vérifiez les repères.",
+        "failure": {
+          "noOutline": "Aucune ligne n'a été trouvée aux repères. Placez les repères sur le contour du chevalet.",
+          "tooShort": "Les repères sont trop proches.",
+          "incomplete": "Le contour n'a pas été trouvé tout autour du chevalet. Utilisez une photo plus nette, avec tout le chevalet visible.",
+          "depth": "Le chevalet tracé a une profondeur de {depth} mm ; un chevalet a une profondeur de 15 à 80 mm. Vérifiez les repères et la largeur."
         }
       }
     },

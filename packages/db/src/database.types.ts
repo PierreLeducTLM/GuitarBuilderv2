@@ -196,6 +196,7 @@ export type Database = {
           back_part_id: string | null;
           binding_part_id: string | null;
           bridge_part_id: string | null;
+          bridge_outline: Json | null;
           bridge_shape: string;
           fretboard_part_id: string | null;
           neck_part_id: string | null;
@@ -251,6 +252,7 @@ export type Database = {
           back_part_id?: string | null;
           binding_part_id?: string | null;
           bridge_part_id?: string | null;
+          bridge_outline?: Json | null;
           bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
@@ -305,6 +307,7 @@ export type Database = {
           back_part_id?: string | null;
           binding_part_id?: string | null;
           bridge_part_id?: string | null;
+          bridge_outline?: Json | null;
           bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
@@ -474,6 +477,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      bridge_outline_is_valid: { Args: { p_outline: Json }; Returns: boolean };
       build_photo_paths: { Args: { p_build_id: string }; Returns: string[] };
       build_share_token: { Args: { p_build_id: string }; Returns: string };
       can_follow_story: { Args: { p_topic: string }; Returns: boolean };

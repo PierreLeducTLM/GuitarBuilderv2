@@ -10,6 +10,10 @@ import {
   TAPER_START,
 } from "./shapes.ts";
 import {
+  BRIDGE_OUTLINE_DEPTH,
+  BRIDGE_OUTLINE_MAX,
+  BRIDGE_OUTLINE_WIDTH,
+  type BridgeOutline,
   type BridgeShape,
   type Design,
   HEADSTOCK_OUTLINE_MAX,
@@ -125,13 +129,69 @@ export interface Rect {
   readonly height: number;
 }
 
-/** The generic bridge: front edge 10 mm nearer the neck than the scale line, centred. */
-export function bridgeRect(
-  design: Pick<Design, "guitarType" | "scaleLength" | "bodyJoinFret">,
-): Rect {
-  const { width, depth } = BRIDGE_SIZE[design.guitarType];
+type BridgeDesign = Pick<
+  Design,
+  "guitarType" | "scaleLength" | "bodyJoinFret" | "bridgeShape" | "bridgeOutline"
+>;
+
+/**
+ * The bridge's footprint: the generic size of the guitar type, or a traced bridge's own
+ * width and depth (traced-bridge), centred, its front 10 mm nearer the neck than the
+ * scale line.
+ */
+export function bridgeRect(design: BridgeDesign): Rect {
+  const traced = tracedBridge(design);
+  const { width, depth } = traced ?? BRIDGE_SIZE[design.guitarType];
   const front = scaleLinePosition(design.scaleLength, design.bodyJoinFret) - BRIDGE_FRONT_OFFSET;
   return { x: -width / 2, y: front, width, height: depth };
+}
+
+/** A traced bridge's outline, or null when the bridge is not traced. */
+function tracedBridge(design: Pick<Design, "bridgeShape" | "bridgeOutline">): BridgeOutline | null {
+  return design.bridgeShape === "traced" && bridgeOutlineIsValid(design.bridgeOutline)
+    ? design.bridgeOutline
+    : null;
+}
+
+/**
+ * A traced bridge as a closed polygon in plan coordinates, from the middle of its front
+ * edge round the treble side and back by the bass side (traced-bridge: Traced Bridge);
+ * null for the other shapes.
+ */
+export function bridgeOutline(design: BridgeDesign): readonly Point[] | null {
+  const traced = tracedBridge(design);
+  if (!traced) return null;
+  const r = bridgeRect(design);
+  const half = traced.width / 2;
+  const side = traced.points.map(([x, u]): Point => [x * half, r.y + u * traced.depth]);
+  // The ends on the centreline are shared by both halves.
+  const mirrored = side
+    .slice(1, -1)
+    .reverse()
+    .map(([x, y]): Point => [0 - x, y]);
+  return [...side, ...mirrored];
+}
+
+/** True when `point` is inside the closed polygon (even-odd rule). */
+export function insidePolygon(point: Point, polygon: readonly Point[]): boolean {
+  const [px, py] = point;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i] as Point;
+    const [xj, yj] = polygon[j] as Point;
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** True when the point is on the bridge: inside its outline, or its footprint. */
+export function onBridge(design: BridgeDesign, point: Point): boolean {
+  const outline = bridgeOutline(design);
+  if (outline) return insidePolygon(point, outline);
+  const r = bridgeRect(design);
+  return (
+    point[0] >= r.x && point[0] <= r.x + r.width && point[1] >= r.y && point[1] <= r.y + r.height
+  );
 }
 
 type HeadstockDesign = Pick<
@@ -154,9 +214,40 @@ export function headstockShapeOf(
   return shape;
 }
 
-/** The design's bridge shape: the guitar type's default unless another is set. */
-export function bridgeShapeOf(design: Pick<Design, "guitarType" | "bridgeShape">): BridgeShape {
-  return design.bridgeShape ?? BRIDGE_DEFAULT[design.guitarType];
+/**
+ * The design's bridge shape: the guitar type's default unless another is set, and never
+ * traced without a valid outline.
+ */
+export function bridgeShapeOf(
+  design: Pick<Design, "guitarType" | "bridgeShape" | "bridgeOutline">,
+): BridgeShape {
+  const shape = design.bridgeShape ?? BRIDGE_DEFAULT[design.guitarType];
+  if (shape === "traced" && !tracedBridge(design)) return BRIDGE_DEFAULT[design.guitarType];
+  return shape;
+}
+
+const unit = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
+const within = (v: unknown, range: { min: number; max: number }) =>
+  typeof v === "number" && Number.isFinite(v) && v >= range.min && v <= range.max;
+
+/**
+ * A traced bridge outline: a width of 100 to 220 mm, a depth of 15 to 80 mm and 3 to 96
+ * points [x, u] from 0 to 1, the first and the last on the centreline (traced-bridge:
+ * Traced Bridge Storage).
+ */
+export function bridgeOutlineIsValid(outline: unknown): outline is BridgeOutline {
+  if (typeof outline !== "object" || outline === null || Array.isArray(outline)) return false;
+  const { width, depth, points } = outline as Record<string, unknown>;
+  return (
+    within(width, BRIDGE_OUTLINE_WIDTH) &&
+    within(depth, BRIDGE_OUTLINE_DEPTH) &&
+    Array.isArray(points) &&
+    points.length >= 3 &&
+    points.length <= BRIDGE_OUTLINE_MAX &&
+    points.every((p) => Array.isArray(p) && p.length === 2 && p.every(unit)) &&
+    points[0][0] === 0 &&
+    points[points.length - 1][0] === 0
+  );
 }
 
 /**
@@ -260,9 +351,7 @@ export function headstockHalfWidth(design: HeadstockDesign, u: number): number {
  * Lines drawn across a bridge of the given shape in the plan: the ridges of a pyramid
  * bridge's two pyramids, PYRAMID_LENGTH from each end.
  */
-export function bridgeLines(
-  design: Pick<Design, "guitarType" | "scaleLength" | "bodyJoinFret" | "bridgeShape">,
-): readonly Segment[] {
+export function bridgeLines(design: BridgeDesign): readonly Segment[] {
   if (bridgeShapeOf(design) !== "pyramid") return [];
   const r = bridgeRect(design);
   return [r.x + PYRAMID_LENGTH, r.x + r.width - PYRAMID_LENGTH].map((x) => ({
@@ -272,6 +361,8 @@ export function bridgeLines(
 }
 
 /** The corner radius of the bridge's footprint, mm: a belly bridge is rounder. */
-export function bridgeCornerRadius(design: Pick<Design, "guitarType" | "bridgeShape">): number {
+export function bridgeCornerRadius(
+  design: Pick<Design, "guitarType" | "bridgeShape" | "bridgeOutline">,
+): number {
   return BRIDGE_CORNER[bridgeShapeOf(design)];
 }

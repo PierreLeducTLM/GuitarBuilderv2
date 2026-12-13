@@ -4,6 +4,9 @@ import { outlineSpans, pointOnSpan } from "./outline.ts";
 import { roundHalfAway } from "./readouts.ts";
 import type { BodyField } from "./shapes.ts";
 import {
+  BRIDGE_OUTLINE_DEPTH,
+  BRIDGE_OUTLINE_MAX,
+  type BridgeOutline,
   type CubicSpan,
   type DesignCurve,
   type HandlePair,
@@ -700,6 +703,305 @@ export function traceHeadstock(
   let gap = 0;
   for (const point of line) gap = Math.max(gap, distanceToPolyline(point, stored));
   return { ok: true, length, width, outline, gap, sides, points: line };
+}
+
+/** A traced bridge (spec: Tracing a Bridge). */
+export interface BridgeTraceResult {
+  readonly ok: true;
+  /** The width the trace was scaled to, mm, rounded to 0.1. */
+  readonly width: number;
+  /** From the outline's foremost point to its rearmost, mm, rounded to 0.1. */
+  readonly depth: number;
+  /** The outline as a design stores it. */
+  readonly outline: BridgeOutline;
+  /** The largest distance, in mm, between the traced line and the stored outline. */
+  readonly gap: number;
+  readonly sides: "both" | "half";
+  /** The traced half outline (mm): x across, u from the front mark towards the back mark. */
+  readonly points: readonly Point[];
+  /** The stored half outline, in the frame of `points`. */
+  readonly kept: readonly Point[];
+  /** The distance between the two marks, mm: the scale of `points` on the photo. */
+  readonly axis: number;
+}
+
+export type BridgeTraceFailure = Exclude<TraceFailure, "noWaist"> | "depth";
+
+export type BridgeTrace =
+  | BridgeTraceResult
+  | {
+      readonly ok: false;
+      readonly reason: BridgeTraceFailure;
+      /** The traced depth, mm, when it is out of range. */
+      readonly depth?: number;
+    };
+
+/** Rays on each side of the bridge, from the neck side round to the tail side. */
+const BRIDGE_RAYS = 720;
+/** The two marks must be at least this many pixels apart. */
+const BRIDGE_MIN_MARKS = 20;
+/** A side is traced when this share of its rays from 5° to 175° find the line. */
+const BRIDGE_COVERAGE = 0.9;
+/** How far, in mm, the stored outline of a traced bridge may stray from the trace. */
+const BRIDGE_TOLERANCE = 0.15;
+
+/**
+ * Traces a bridge drawn in `image` (spec: Bridge Tracing Algorithm). `front` and `back`
+ * are the middles of its front edge (the neck side) and of its back edge, in pixels; the
+ * widest point of the trace is `width` mm across.
+ */
+export function traceBridge(
+  image: GrayImage,
+  front: Point,
+  back: Point,
+  width: number,
+): BridgeTrace {
+  const { width: w, height: h } = image;
+  const length = Math.hypot(back[0] - front[0], back[1] - front[1]);
+  if (length < BRIDGE_MIN_MARKS) return { ok: false, reason: "tooShort" };
+  const grow = Math.max(1, Math.round(Math.max(w, h) / 500));
+  const ink = dilate(inkMask(image), w, h, grow);
+  const reach = Math.max(6, Math.round(0.15 * length));
+  const seeds = [nearestSet(ink, w, h, front, reach), nearestSet(ink, w, h, back, reach)].filter(
+    (seed): seed is number => seed !== null,
+  );
+  if (seeds.length === 0) return { ok: false, reason: "noOutline" };
+  // u runs along the centreline from the front mark to the back mark; n across it.
+  const ux = (back[0] - front[0]) / length;
+  const uy = (back[1] - front[1]) / length;
+  const nx = -uy;
+  const ny = ux;
+  const line = component(ink, w, h, seeds, (x, y) => {
+    const along = (x - front[0]) * ux + (y - front[1]) * uy;
+    return along >= -0.25 * length && along <= 1.25 * length;
+  });
+  // Rays from the middle of the marks: angle 0 points at the front mark, π at the back.
+  const ox = (front[0] + back[0]) / 2;
+  const oy = (front[1] + back[1]) / 2;
+  const far = Math.ceil(Math.hypot(w, h));
+  const scan = (angle: number, side: 1 | -1): Crossing | null => {
+    const du = -Math.cos(angle);
+    const dn = side * Math.sin(angle);
+    const dx = ux * du + nx * dn;
+    const dy = uy * du + ny * dn;
+    let start = -1;
+    let end = -1;
+    let inRun = false;
+    for (let k = 0; k <= far; k++) {
+      const x = Math.round(ox + dx * k);
+      const y = Math.round(oy + dy * k);
+      if (x < 0 || y < 0 || x >= w || y >= h) break;
+      const on = line[y * w + x] === 1;
+      if (on && !inRun) start = k;
+      if (on) end = k;
+      inRun = on;
+    }
+    return end < 0 ? null : { outer: end, run: end - start + 1 };
+  };
+  const angles = Array.from({ length: BRIDGE_RAYS + 1 }, (_, i) => (i / BRIDGE_RAYS) * Math.PI);
+  // Too near the middle is a drawn centreline; on the centreline beyond a mark, too.
+  const real = (c: Crossing | null, angle: number): c is Crossing => {
+    if (c === null || c.outer < 0.2 * length) return false;
+    const across = Math.abs(c.outer * Math.sin(angle));
+    const along = length / 2 - c.outer * Math.cos(angle);
+    return across >= 0.05 * length || (along > -0.05 * length && along < 1.05 * length);
+  };
+  const crossings = {
+    right: angles.map((a) => {
+      const c = scan(a, 1);
+      return real(c, a) ? c : null;
+    }),
+    left: angles.map((a) => {
+      const c = scan(a, -1);
+      return real(c, a) ? c : null;
+    }),
+  };
+  const middle = (a: number) => a >= (5 * Math.PI) / 180 && a <= (175 * Math.PI) / 180;
+  const coverage = (side: "right" | "left") => {
+    let rays = 0;
+    let hits = 0;
+    angles.forEach((a, i) => {
+      if (!middle(a)) return;
+      rays += 1;
+      if (crossings[side][i]) hits += 1;
+    });
+    return hits / rays;
+  };
+  const right = coverage("right");
+  const left = coverage("left");
+  if (right < BRIDGE_COVERAGE && left < BRIDGE_COVERAGE) return { ok: false, reason: "incomplete" };
+  const sides: BridgeTraceResult["sides"] =
+    right >= BRIDGE_COVERAGE && left >= BRIDGE_COVERAGE ? "both" : "half";
+  const used =
+    sides === "both"
+      ? (["right", "left"] as const)
+      : ([right >= BRIDGE_COVERAGE ? "right" : "left"] as const);
+  const mean = (values: readonly number[]) =>
+    values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  const found = (i: number) =>
+    used
+      .map((side) => crossings[side][i])
+      .filter((c): c is Crossing => c !== null && c !== undefined);
+  // The outer edge of the line along each ray, both sides averaged.
+  const edges = smoothRuns(angles.map((_, i) => mean(found(i).map((c) => c.outer + 0.5))));
+  const runs = angles.map((_, i) => mean(found(i).map((c) => c.run)));
+  const at = (i: number): Point | null => {
+    const r = edges[i];
+    const a = angles[i] as number;
+    return r === null || r === undefined ? null : [r * Math.sin(a), length / 2 - r * Math.cos(a)];
+  };
+  // Where each ray meets the line: the sine of the angle between them, the line's
+  // direction taken over a chord of at least `chord` px, so pixel steps do not swing it.
+  const chord = Math.max(6, 0.15 * length);
+  const neighbour = (i: number, step: 1 | -1): Point | null => {
+    const here = at(i);
+    if (!here) return null;
+    let found: Point | null = null;
+    for (let j = i + step; j >= 0 && j <= BRIDGE_RAYS; j += step) {
+      const p = at(j);
+      if (!p) continue;
+      found = p;
+      if (Math.hypot(p[0] - here[0], p[1] - here[1]) >= chord / 2) break;
+    }
+    return found ?? here;
+  };
+  /** The line's direction at ray i, over a chord either side; null without one. */
+  const tangent = (i: number): Point | null => {
+    const before = neighbour(i, -1);
+    const after = neighbour(i, 1);
+    if (!before || !after) return null;
+    const tx = after[0] - before[0];
+    const tu = after[1] - before[1];
+    const t = Math.hypot(tx, tu);
+    return t === 0 ? null : [tx / t, tu / t];
+  };
+  const tangents = angles.map((_, i) => tangent(i));
+  const sines = angles.map((a, i) => {
+    const t = tangents[i];
+    return t ? Math.abs(Math.sin(a) * t[1] + Math.cos(a) * t[0]) : 1;
+  });
+  // A drawn line: half its width, measured across it, is taken off its outer edge. A
+  // filled (photographed) bridge is dark inside its edge: only the growth of the ink.
+  const widths: number[] = [];
+  const inside: number[] = [];
+  const outside: number[] = [];
+  const grey = (r: number, a: number, side: 1 | -1) => {
+    const du = -Math.cos(a);
+    const dn = side * Math.sin(a);
+    const x = Math.round(ox + (ux * du + nx * dn) * r);
+    const y = Math.round(oy + (uy * du + ny * dn) * r);
+    return x >= 0 && y >= 0 && x < w && y < h ? (image.data[y * w + x] ?? 255) : null;
+  };
+  angles.forEach((a, i) => {
+    const run = runs[i];
+    const sine = sines[i] as number;
+    if (run === null || run === undefined || sine < 0.3) return;
+    widths.push(run * sine);
+    for (const side of used) {
+      const c = crossings[side][i];
+      if (!c) continue;
+      const s = side === "right" ? 1 : -1;
+      const ins = grey(c.outer - c.run - 2, a, s);
+      const out = grey(c.outer + 3, a, s);
+      if (ins !== null && out !== null) {
+        inside.push(ins);
+        outside.push(out);
+      }
+    }
+  });
+  if (widths.length === 0) return { ok: false, reason: "incomplete" };
+  const paper = median(outside);
+  const filled = inside.length > 0 && paper - median(inside) >= Math.max(12, 0.1 * paper);
+  const half = filled ? grow : median(widths) / 2;
+  // Each outer-edge point moves inwards by `half`, square to the line.
+  const traced: Point[] = [];
+  angles.forEach((_, i) => {
+    const p = at(i);
+    if (!p) return;
+    const t = tangents[i];
+    let n: Point = t ? [-t[1], t[0]] : [0 - p[0], length / 2 - p[1]];
+    const towards = n[0] * (0 - p[0]) + n[1] * (length / 2 - p[1]);
+    const size = Math.hypot(n[0], n[1]) || 1;
+    if (towards < 0) n = [-n[0], -n[1]];
+    const x = p[0] + (half * n[0]) / size;
+    traced.push([i === 0 || i === BRIDGE_RAYS ? 0 : Math.max(0, x), p[1] + (half * n[1]) / size]);
+  });
+  const path = smoothLine(thin(traced, 1.5));
+  const widest = Math.max(...path.map((p) => p[0]));
+  if (path.length < 3 || widest <= 0) return { ok: false, reason: "incomplete" };
+  const mm = width / 2 / widest;
+  const first = path[0] as Point;
+  const last = path[path.length - 1] as Point;
+  const points: Point[] = [
+    ...(first[0] > 0 ? [[0, first[1]] as Point] : []),
+    ...path,
+    ...(last[0] > 0 ? [[0, last[1]] as Point] : []),
+  ].map(([x, u]): Point => [x * mm, u * mm]);
+  const top = Math.min(...points.map((p) => p[1]));
+  const depth = Math.max(...points.map((p) => p[1])) - top;
+  const rounded = tenth(depth);
+  if (rounded < BRIDGE_OUTLINE_DEPTH.min || rounded > BRIDGE_OUTLINE_DEPTH.max) {
+    return { ok: false, reason: "depth", depth: rounded };
+  }
+
+  let simple = simplify(points, BRIDGE_TOLERANCE);
+  for (let t = BRIDGE_TOLERANCE * 1.5; simple.length > BRIDGE_OUTLINE_MAX; t *= 1.5) {
+    simple = simplify(points, t);
+  }
+  const fraction = (v: number) => Math.min(1, Math.max(0, roundHalfAway(v, 3)));
+  const stored = simple.map(
+    ([x, u], i): Point => [
+      i === 0 || i === simple.length - 1 ? 0 : fraction(x / (width / 2)),
+      fraction((u - top) / depth),
+    ],
+  );
+  const outline: BridgeOutline = { width: tenth(width), depth: rounded, points: stored };
+  const kept = stored.map(([x, u]): Point => [(x * outline.width) / 2, top + u * outline.depth]);
+  let gap = 0;
+  for (const point of points) gap = Math.max(gap, distanceToPolyline(point, kept));
+  return {
+    ok: true,
+    width: outline.width,
+    depth: outline.depth,
+    outline,
+    gap,
+    sides,
+    points,
+    kept,
+    axis: length * mm,
+  };
+}
+
+/** The points of a line at least `gap` apart, its ends kept: rays closer than a pixel add only noise. */
+function thin(line: readonly Point[], gap: number): Point[] {
+  const kept: Point[] = [];
+  line.forEach((point, i) => {
+    const previous = kept[kept.length - 1];
+    const end = i === line.length - 1;
+    if (!previous || end || Math.hypot(point[0] - previous[0], point[1] - previous[1]) >= gap) {
+      if (
+        end &&
+        previous &&
+        kept.length > 1 &&
+        Math.hypot(point[0] - previous[0], point[1] - previous[1]) < gap
+      ) {
+        kept.pop();
+      }
+      kept.push(point);
+    }
+  });
+  return kept;
+}
+
+/** A moving average over 5 neighbouring points, the ends kept on the centreline. */
+function smoothLine(line: readonly Point[]): Point[] {
+  return line.map((point, i) => {
+    if (i === 0 || i === line.length - 1) return point;
+    const near = line.slice(Math.max(0, i - 2), i + 3);
+    const x = near.reduce((sum, p) => sum + p[0], 0) / near.length;
+    const u = near.reduce((sum, p) => sum + p[1], 0) / near.length;
+    return [Math.max(0, x), u];
+  });
 }
 
 /** How far, in mm, the stored outline of a traced headstock may stray from the trace. */

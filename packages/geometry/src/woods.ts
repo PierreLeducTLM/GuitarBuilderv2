@@ -1,7 +1,6 @@
 import { MODEL } from "./model.ts";
-import { fretboard, fretDistance } from "./neck.ts";
+import { bridgeRect, fretboard, fretDistance } from "./neck.ts";
 import { sideLength } from "./outline.ts";
-import { BRIDGE_SIZE } from "./shapes.ts";
 import type { Design } from "./types.ts";
 
 /**
@@ -75,8 +74,8 @@ export function woodNeed(design: Design, slot: WoodSlot, pieces: 1 | 2): WoodNee
       };
     }
     case "bridge": {
-      const size = BRIDGE_SIZE[design.guitarType];
-      return { pieces, length: size.width, width: size.depth, thickness: MODEL.bridgeHeight };
+      const size = bridgeRect(design);
+      return { pieces, length: size.width, width: size.height, thickness: MODEL.bridgeHeight };
     }
     case "binding":
       return { pieces, length: sideLength(design), width: null, thickness: MODEL.bindingWidth };

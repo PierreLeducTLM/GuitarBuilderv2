@@ -882,7 +882,8 @@
     "bridgeShape": {
       "belly": "Belly",
       "rectangle": "Rectangle",
-      "pyramid": "Pyramid"
+      "pyramid": "Pyramid",
+      "traced": "Traced"
     },
     "card": {
       "size": "{length} × {width} mm",
@@ -941,6 +942,8 @@
       "nutWidth": "Nut width",
       "fretboardWidth12": "Fretboard width at the 12th fret",
       "bridgeShape": "Bridge shape",
+      "bridgeDepth": "Bridge depth",
+      "bridgeWidth": "Bridge width",
       "compTreble": "Treble compensation",
       "compBass": "Bass compensation",
       "saddleSpacing": "String spacing at the saddle",
@@ -973,6 +976,12 @@
       "message": "The traced outline is removed. The headstock's width and length are kept.",
       "confirm": "Replace"
     },
+    "bridgeChange": {
+      "title": "Replace the traced bridge?",
+      "message": "The traced outline is removed, and the bridge goes back to the generic size.",
+      "confirm": "Replace"
+    },
+    "tracedBridge": "Traced bridge: {width} × {depth} mm",
     "discard": {
       "title": "Discard changes?",
       "message": "This design has unsaved changes.",
@@ -1050,7 +1059,8 @@
       "pickguardPastEdge": "The pickguard goes past the body's edge",
       "pickguardOverSoundhole": "The pickguard covers the soundhole",
       "pickguardOverRosette": "The pickguard overlaps the rosette",
-      "rosetteInsideSoundhole": "The rosette's inner edge is inside the soundhole"
+      "rosetteInsideSoundhole": "The rosette's inner edge is inside the soundhole",
+      "saddleOffBridge": "The saddle is not on the bridge"
     },
     "frets": {
       "title": "Fret positions",
@@ -1139,6 +1149,26 @@
           "noOutline": "No line was found at the tip. Put the mark on the headstock's outline.",
           "tooShort": "The marks are too close together.",
           "incomplete": "The outline was not found on enough of the headstock. Use a sharper photo with the whole headstock in view."
+        }
+      },
+      "bridge": {
+        "open": "Trace bridge from photo",
+        "title": "Trace a Bridge",
+        "description": "Mark the middle of the bridge's front and back edges on a photo of a drawing. The photo stays on this device.",
+        "hint": "Photograph a drawing or a template of the bridge from straight above, with its whole outline in view.",
+        "photo": "Photo of the bridge drawing",
+        "markNeck": "Tap the middle of the bridge's front edge, on the neck side",
+        "markTail": "Tap the middle of its back edge",
+        "neck": "Front",
+        "tail": "Back",
+        "use": "Use this bridge",
+        "legendFitted": "Kept outline",
+        "gapWarning": "The bridge differs from the drawing by up to {gap} mm. Check the marks.",
+        "failure": {
+          "noOutline": "No line was found at the marks. Put the marks on the bridge's outline.",
+          "tooShort": "The marks are too close together.",
+          "incomplete": "The outline was not found all round the bridge. Use a sharper photo with the whole bridge in view.",
+          "depth": "The traced bridge is {depth} mm deep; a bridge is 15 to 80 mm deep. Check the marks and the width."
         }
       }
     },

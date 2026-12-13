@@ -42,6 +42,7 @@ import {
   type BodyShapeId,
   BRIDGE_DEFAULT,
   BRIDGE_SHAPES,
+  bridgeOutlineIsValid,
   curveIsValid,
   DESIGN_FIELDS,
   type DesignField,
@@ -884,6 +885,7 @@ const DESIGN_UPDATABLE: readonly string[] = [
   "headstock_shape",
   "headstock_outline",
   "bridge_shape",
+  "bridge_outline",
   ...Object.values(DESIGN_VALUE_COLUMNS),
   ...Object.values(SLOT_COLUMNS),
   ...Object.keys(POSITION_COLUMNS),
@@ -919,6 +921,10 @@ function designRefusal(row: Record<string, unknown>): string | null {
   const outline = row.headstock_outline ?? null;
   if (outline !== null && !headstockOutlineIsValid(outline)) return "headstock_outline";
   if ((row.headstock_shape === "traced") !== (outline !== null)) return "headstock_outline";
+  // supabase/migrations/20261222120000_traced_bridge.sql
+  const bridge = row.bridge_outline ?? null;
+  if (bridge !== null && !bridgeOutlineIsValid(bridge)) return "bridge_outline";
+  if ((row.bridge_shape === "traced") !== (bridge !== null)) return "bridge_outline";
   const input = Object.fromEntries(
     DESIGN_FIELDS.map((field) => {
       const value = row[DESIGN_VALUE_COLUMNS[field]];
@@ -984,6 +990,7 @@ function designRow(input: Record<string, unknown>, ownerId: string): Design {
     headstock_shape: "paddle",
     headstock_outline: null,
     bridge_shape: BRIDGE_DEFAULT[guitarType],
+    bridge_outline: null,
     ...input,
     id: String(input.id ?? randomUUID()),
     owner_id: ownerId,

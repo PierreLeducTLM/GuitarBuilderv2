@@ -67,6 +67,8 @@ export {
 export {
   bridgeCornerRadius,
   bridgeLines,
+  bridgeOutline,
+  bridgeOutlineIsValid,
   bridgeRect,
   bridgeShapeOf,
   type Fret,
@@ -78,7 +80,9 @@ export {
   headstockHalfWidth,
   headstockOutlineIsValid,
   headstockShapeOf,
+  insidePolygon,
   nutPosition,
+  onBridge,
   type Rect,
   type Segment,
   saddleLine,
@@ -153,6 +157,9 @@ export {
   tileSheets,
 } from "./templates.ts";
 export {
+  type BridgeTrace,
+  type BridgeTraceFailure,
+  type BridgeTraceResult,
   fitOutline,
   type GrayImage,
   type HeadstockTrace,
@@ -162,11 +169,11 @@ export {
   type TracedBody,
   type TraceFailure,
   type TraceResult,
+  traceBridge,
   traceHeadstock,
   traceSketch,
 } from "./trace.ts";
 export {
-  insidePolygon,
   polygonMeetsCircle,
   ROSETTE_TOLERANCE,
   type TrimWarning,
@@ -174,7 +181,11 @@ export {
 } from "./trim.ts";
 export {
   type BodyShapeId,
+  BRIDGE_OUTLINE_DEPTH,
+  BRIDGE_OUTLINE_MAX,
+  BRIDGE_OUTLINE_WIDTH,
   BRIDGE_SHAPES,
+  type BridgeOutline,
   type BridgeShape,
   type CubicSpan,
   DESIGN_FIELDS,

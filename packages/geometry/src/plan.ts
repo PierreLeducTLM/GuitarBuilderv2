@@ -1,6 +1,7 @@
 import {
   bridgeCornerRadius,
   bridgeLines,
+  bridgeOutline,
   bridgeRect,
   bridgeShapeOf,
   type Fret,
@@ -35,6 +36,8 @@ export interface Plan {
   readonly bridgeCorner: number;
   /** Lines across the bridge: a pyramid bridge's ridges. */
   readonly bridgeLines: readonly Segment[];
+  /** A traced bridge's outline, drawn in place of the footprint (traced-bridge); else null. */
+  readonly bridgeOutline: readonly Point[] | null;
   readonly saddle: Segment;
   readonly headstock: readonly Point[];
   readonly dimensions: readonly DimensionLine[];
@@ -85,6 +88,7 @@ export function plan(design: Design): Plan {
     bridgeShape: bridgeShapeOf(design),
     bridgeCorner: bridgeCornerRadius(design),
     bridgeLines: bridgeLines(design),
+    bridgeOutline: bridgeOutline(design),
     saddle: saddleLine(design),
     headstock: head,
     dimensions: [

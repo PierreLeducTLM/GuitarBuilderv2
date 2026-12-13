@@ -45,6 +45,30 @@ export class Sketch implements GrayImage {
     }
   }
 
+  /** Fills a closed polygon in pixels with `value` (a photographed dark part, for example). */
+  polygon(points: readonly Point[], value: number) {
+    const ys = points.map((p) => p[1]);
+    for (
+      let j = Math.max(0, Math.floor(Math.min(...ys)));
+      j <= Math.min(this.height - 1, Math.ceil(Math.max(...ys)));
+      j++
+    ) {
+      const y = j + 0.5;
+      const xs: number[] = [];
+      for (let k = 0, m = points.length - 1; k < points.length; m = k++) {
+        const [x0, y0] = points[m] as Point;
+        const [x1, y1] = points[k] as Point;
+        if (y0 > y !== y1 > y) xs.push(x0 + ((y - y0) * (x1 - x0)) / (y1 - y0));
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const from = Math.max(0, Math.ceil((xs[k] as number) - 0.5));
+        const to = Math.min(this.width - 1, Math.floor((xs[k + 1] as number) - 0.5));
+        for (let i = from; i <= to; i++) this.data[j * this.width + i] = value;
+      }
+    }
+  }
+
   /** Adds ±amount of noise to every pixel. */
   noise(amount: number, seed = 1) {
     const random = seeded(seed);
@@ -91,4 +115,55 @@ export function circlePixels(placement: Placement, y: number, radius: number): P
     points.push(toPixels(placement, [radius * Math.cos(a), y + radius * Math.sin(a)]));
   }
   return points;
+}
+
+/**
+ * The half outline of a belly bridge in mm, x across from the centreline and u from the
+ * middle of its front edge: `width` wide, `depth` deep at the belly, its wings
+ * `depth - belly` deep with corners rounded `corner` mm, densely sampled from the front
+ * middle round the end to the back middle.
+ */
+export function bellyBridge({
+  width = 152,
+  depth = 35,
+  belly = 10,
+  corner = 6,
+}: {
+  width?: number;
+  depth?: number;
+  belly?: number;
+  corner?: number;
+} = {}): Point[] {
+  const half = width / 2;
+  const wing = depth - belly;
+  const points: Point[] = [];
+  for (let x = 0; x < half - corner; x += 0.5) points.push([x, 0]);
+  for (let k = 0; k <= 20; k++) {
+    const a = -Math.PI / 2 + (k / 20) * (Math.PI / 2);
+    points.push([half - corner + corner * Math.cos(a), corner + corner * Math.sin(a)]);
+  }
+  for (let u = corner; u < wing - corner; u += 0.5) points.push([half, u]);
+  for (let k = 0; k <= 20; k++) {
+    const a = (k / 20) * (Math.PI / 2);
+    points.push([half - corner + corner * Math.cos(a), wing - corner + corner * Math.sin(a)]);
+  }
+  // The belly: a smooth bump behind the saddle, `belly` deeper in the middle.
+  const reach = 0.6 * half;
+  for (let x = half - corner; x >= 0; x -= 0.5) {
+    const t = Math.min(1, x / reach);
+    points.push([x, wing + belly * (1 - t * t) ** 2]);
+  }
+  if ((points[points.length - 1] as Point)[0] !== 0) points.push([0, depth]);
+  return points;
+}
+
+/** A half outline and its mirror as one closed polygon, from the front middle. */
+export function mirrored(half: readonly Point[]): Point[] {
+  return [
+    ...half,
+    ...[...half]
+      .reverse()
+      .slice(1, -1)
+      .map(([x, u]): Point => [-x, u]),
+  ];
 }

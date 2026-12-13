@@ -1,4 +1,5 @@
 import type {
+  BridgeOutline,
   BridgeShape,
   DesignCurve,
   DesignShape,
@@ -32,6 +33,8 @@ export interface PartShapes {
   /** A traced headstock's outline; null unless the headstock shape is "traced". */
   headstockOutline: HeadstockOutline | null;
   bridgeShape: BridgeShape;
+  /** A traced bridge (traced-bridge); null unless the bridge shape is "traced". */
+  bridgeOutline: BridgeOutline | null;
 }
 
 /** A design as stored, read by the designer (guitar-design: Persisted Design Attributes). */

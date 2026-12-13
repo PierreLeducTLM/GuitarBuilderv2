@@ -164,6 +164,7 @@ export const BRIDGE_CORNER: Readonly<Record<BridgeShape, number>> = {
   belly: 8,
   rectangle: 3,
   pyramid: 3,
+  traced: 0,
 };
 /** Where the pyramids of a pyramid bridge start, from each end, mm. */
 export const PYRAMID_LENGTH = 16;

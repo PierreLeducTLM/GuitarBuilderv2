@@ -9,11 +9,18 @@ import {
   inputsFromValues,
   parseInputs,
 } from "@/lib/designs/form";
+import type { PartShapes } from "@/lib/designs/types";
 import { renderWithIntl, type TestLocale } from "@/test/intl";
 import { DesignInputs } from "./DesignInputs";
 
 const { curve: _, guitarType: __, ...orchestra } = newDesignValues("steel_string", "orchestra");
 const defaults = inputsFromValues(orchestra);
+const PADDLE_BELLY: PartShapes = {
+  headstockShape: "paddle",
+  headstockOutline: null,
+  bridgeShape: "belly",
+  bridgeOutline: null,
+};
 
 function renderInputs(
   changes: Partial<Inputs> = {},
@@ -22,11 +29,15 @@ function renderInputs(
     locale = "en",
     bodyShape = "orchestra",
     onTrace,
+    onTraceBridge,
+    shapes = PADDLE_BELLY,
   }: {
     readOnly?: boolean;
     locale?: TestLocale;
     bodyShape?: DesignShape;
     onTrace?: () => void;
+    onTraceBridge?: () => void;
+    shapes?: PartShapes;
   } = {},
 ) {
   const inputs = { ...defaults, ...changes };
@@ -41,9 +52,10 @@ function renderInputs(
       onChange={onChange}
       onShapeChange={onShapeChange}
       onTrace={onTrace}
-      shapes={{ headstockShape: "paddle", headstockOutline: null, bridgeShape: "belly" }}
+      shapes={shapes}
       onHeadstockShapeChange={vi.fn()}
       onBridgeShapeChange={vi.fn()}
+      onTraceBridge={onTraceBridge}
     />,
     { locale },
   );
@@ -228,5 +240,59 @@ describe("DesignInputs", () => {
     expect(messages()).toEqual([
       "La profondeur en bas de caisse doit être au moins celle côté manche",
     ]);
+  });
+
+  describe("traced bridge (sketch-tracing: Tracing a Bridge)", () => {
+    const TRACED: PartShapes = {
+      ...PADDLE_BELLY,
+      bridgeShape: "traced",
+      bridgeOutline: {
+        width: 160,
+        depth: 30.5,
+        points: [
+          [0, 0],
+          [1, 0.5],
+          [0, 1],
+        ],
+      },
+    };
+
+    it("offers the trace action, and lists Traced only for a traced bridge", async () => {
+      const onTraceBridge = vi.fn();
+      renderInputs({}, { onTraceBridge });
+      const select = screen.getByRole("combobox", { name: "Bridge shape" });
+      expect(Array.from((select as HTMLSelectElement).options, (o) => o.text)).toEqual([
+        "Belly",
+        "Rectangle",
+        "Pyramid",
+      ]);
+      expect(screen.queryByTestId("traced-bridge-size")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Trace bridge from photo" }));
+      expect(onTraceBridge).toHaveBeenCalledOnce();
+    });
+
+    it("shows a traced bridge's size", () => {
+      renderInputs({}, { shapes: TRACED });
+      const select = screen.getByRole("combobox", { name: "Bridge shape" }) as HTMLSelectElement;
+      expect(select.value).toBe("traced");
+      expect(screen.getByTestId("traced-bridge-size").textContent).toBe(
+        "Traced bridge: 160 × 30.5 mm",
+      );
+    });
+
+    it("speaks French", () => {
+      renderInputs({}, { shapes: TRACED, locale: "fr", onTraceBridge: vi.fn() });
+      expect(screen.getByTestId("traced-bridge-size").textContent).toBe(
+        "Chevalet tracé : 160 × 30,5 mm",
+      );
+      expect(
+        screen.getByRole("button", { name: "Tracer le chevalet depuis une photo" }),
+      ).toBeTruthy();
+    });
+
+    it("is not offered read-only", () => {
+      renderInputs({}, { readOnly: true, onTraceBridge: undefined });
+      expect(screen.queryByRole("button", { name: "Trace bridge from photo" })).toBeNull();
+    });
   });
 });

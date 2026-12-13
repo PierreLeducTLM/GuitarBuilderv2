@@ -1,5 +1,6 @@
 import { guitarModel, type Trim } from "./model.ts";
 import { rosetteScale } from "./motif.ts";
+import { insidePolygon } from "./neck.ts";
 import type { Design, Point } from "./types.ts";
 
 /** The warnings about a design's rosette and pickguard (spec: design-trim, Trim Warnings). */
@@ -11,19 +12,6 @@ export type TrimWarning =
 
 /** How far, in mm, the rosette's inner edge may lie inside the sound hole. */
 export const ROSETTE_TOLERANCE = 0.5;
-
-/** Whether p is inside the closed polygon (even-odd rule). */
-export function insidePolygon(p: Point, polygon: readonly Point[]): boolean {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [xi, yi] = polygon[i] as Point;
-    const [xj, yj] = polygon[j] as Point;
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
 
 /** The distance from p to the segment ab. */
 function segmentDistance(p: Point, a: Point, b: Point): number {

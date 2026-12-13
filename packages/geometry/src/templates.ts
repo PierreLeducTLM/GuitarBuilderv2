@@ -1,6 +1,7 @@
 import {
   bridgeCornerRadius,
   bridgeLines,
+  bridgeOutline,
   bridgeRect,
   fretboard,
   headstock,
@@ -152,6 +153,8 @@ export interface BodyTemplate {
   readonly bridge: Rect;
   readonly bridgeCorner: number;
   readonly bridgeLines: readonly Segment[];
+  /** A traced bridge's outline, drawn in place of the footprint (traced-bridge); else null. */
+  readonly bridgeOutline: readonly Point[] | null;
   readonly saddle: Segment;
   /** The part of the fretboard over the body, from the neck end to the fretboard end. */
   readonly fretboard: readonly Point[];
@@ -206,6 +209,7 @@ export function bodyTemplate(design: Design, { half: halfOnly = false } = {}): B
     bridge: bridgeRect(design),
     bridgeCorner: bridgeCornerRadius(design),
     bridgeLines: bridgeLines(design),
+    bridgeOutline: bridgeOutline(design),
     saddle: saddleLine(design),
     fretboard: [[-halfAtNeckEnd, 0], [halfAtNeckEnd, 0], board.corners[2], board.corners[3]],
     stations: [

@@ -4,7 +4,9 @@ import type { Tables } from "@gb/db";
 import {
   BODY_SHAPES,
   type BodyShapeId,
+  BRIDGE_SIZE,
   type BridgeShape,
+  type BridgeTraceResult,
   type Design,
   type DesignCurve,
   type DesignField,
@@ -196,7 +198,7 @@ export function Designer({
   const running = useRef(false);
   // The last valid body length, from which a new length scales the positions.
   const lastLength = useRef(design.values.bodyLength);
-  const [traceOpen, setTraceOpen] = useState<null | "body" | "headstock">(null);
+  const [traceOpen, setTraceOpen] = useState<null | "body" | "headstock" | "bridge">(null);
 
   const validation = useMemo(() => validateDesign(parseInputs(inputs)), [inputs]);
   const errors = useMemo(() => fieldErrors(validation.errors), [validation]);
@@ -432,8 +434,25 @@ export function Designer({
     setShapes((before) => ({ ...before, headstockShape: shape, headstockOutline: null }));
   }
 
-  function changeBridgeShape(shape: BridgeShape) {
-    setShapes((before) => ({ ...before, bridgeShape: shape }));
+  /** Tracing a Bridge: the traced outline, with its width and depth (traced-bridge). */
+  function applyBridgeTrace(result: BridgeTraceResult) {
+    setTraceOpen(null);
+    setShapes((before) => ({ ...before, bridgeShape: "traced", bridgeOutline: result.outline }));
+  }
+
+  /** Bridge and Headstock Inputs: leaving a traced bridge asks first, as it drops the outline. */
+  async function changeBridgeShape(shape: Exclude<BridgeShape, "traced">) {
+    if (shape === shapes.bridgeShape) return;
+    if (shapes.bridgeShape === "traced") {
+      const confirmed = await confirm({
+        title: t("bridgeChange.title"),
+        message: t("bridgeChange.message"),
+        confirmLabel: t("bridgeChange.confirm"),
+        cancelLabel: tDialog("cancel"),
+      });
+      if (!confirmed) return;
+    }
+    setShapes((before) => ({ ...before, bridgeShape: shape, bridgeOutline: null }));
   }
 
   /** Changing the Body Shape: the shape's body, positions, soundhole and curve. */
@@ -717,8 +736,9 @@ export function Designer({
             onTrace={readOnly ? undefined : () => setTraceOpen("body")}
             shapes={shapes}
             onHeadstockShapeChange={(shape) => void changeHeadstockShape(shape)}
-            onBridgeShapeChange={changeBridgeShape}
+            onBridgeShapeChange={(shape) => void changeBridgeShape(shape)}
             onTraceHeadstock={readOnly ? undefined : () => setTraceOpen("headstock")}
+            onTraceBridge={readOnly ? undefined : () => setTraceOpen("bridge")}
             extras={{
               neck: <HeelFields {...neckFields} />,
               headstock: <VeneerFields {...neckFields} />,
@@ -746,6 +766,13 @@ export function Designer({
                     : design.values.headstockLength
                 }
                 onUse={applyHeadstockTrace}
+              />
+              <TraceDialog
+                target="bridge"
+                open={traceOpen === "bridge"}
+                onOpenChange={(open) => setTraceOpen(open ? "bridge" : null)}
+                bridgeWidth={shapes.bridgeOutline?.width ?? BRIDGE_SIZE[design.guitarType].width}
+                onUse={applyBridgeTrace}
               />
             </>
           )}

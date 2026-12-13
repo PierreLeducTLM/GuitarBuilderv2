@@ -205,6 +205,34 @@ describe("guitar meshes", () => {
     }
   });
 
+  it("extrudes a traced bridge's outline, its wings sloping like a belly bridge (traced-bridge)", () => {
+    const outline = {
+      width: 160,
+      depth: 30,
+      points: [
+        [0, 0],
+        [1, 0],
+        [1, 0.5],
+        [0.5, 0.6],
+        [0, 1],
+      ] as [number, number][],
+    };
+    const design = orchestra({ bridgeShape: "traced", bridgeOutline: outline });
+    const model = guitarModel(design);
+    const g = buildGeometries(design);
+    const box = new Box3().setFromBufferAttribute(g.bridge.getAttribute("position") as never);
+    expect(box.min.x).toBeCloseTo(-80, 3);
+    expect(box.max.x).toBeCloseTo(80, 3);
+    expect(-box.max.y).toBeCloseTo(model.bridge.y, 3);
+    expect(-box.min.y).toBeCloseTo(model.bridge.y + 30, 3);
+    expect(box.max.z).toBeCloseTo(MODEL.bridgeHeight, 3);
+    const wing = (x: number) =>
+      MODEL.bridgeHeight *
+      (1 - (1 - MODEL.bridgeWingEnd) * Math.min(1, Math.max(0, (x - 38) / 38)));
+    for (const v of vertices(g.bridge)) expect(v.z).toBeLessThanOrEqual(wing(Math.abs(v.x)) + 1e-4);
+    disposeGeometries(g);
+  });
+
   it("shapes the heel by its style (neck-details)", () => {
     const at = (neckDetails: Partial<NeckDetails>) =>
       buildGeometries(orchestra({ neckDetails: { ...NECK_DEFAULTS, ...neckDetails } }));

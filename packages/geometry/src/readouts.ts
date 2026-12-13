@@ -1,6 +1,12 @@
-import { bridgeRect, fretboard, fretDistance, scaleLinePosition } from "./neck.ts";
+import {
+  bridgeRect,
+  fretboard,
+  fretDistance,
+  onBridge,
+  saddleLine,
+  scaleLinePosition,
+} from "./neck.ts";
 import { outlineArea, sideLength } from "./outline.ts";
-import { BRIDGE_FRONT_OFFSET, BRIDGE_SIZE } from "./shapes.ts";
 import type { Design, DesignValues } from "./types.ts";
 
 export interface Readouts {
@@ -43,7 +49,8 @@ export type DesignWarning =
   | "bridgeAboveWaist"
   | "bridgeNearTail"
   | "fretboardOverSoundhole"
-  | "soundholeReachesBridge";
+  | "soundholeReachesBridge"
+  | "saddleOffBridge";
 
 /** The bridge's rear edge must stay at least this far from the tail end, in mm. */
 export const TAIL_CLEARANCE = 30;
@@ -52,13 +59,18 @@ export const TAIL_CLEARANCE = 30;
 export function warnings(design: Design): DesignWarning[] {
   const p = scaleLinePosition(design.scaleLength, design.bodyJoinFret);
   const bridge = bridgeRect(design);
-  const rear = p - BRIDGE_FRONT_OFFSET + BRIDGE_SIZE[design.guitarType].depth;
+  const rear = bridge.y + bridge.height;
   const found: DesignWarning[] = [];
   if (p <= design.waistPosition) found.push("bridgeAboveWaist");
   if (rear > design.bodyLength - TAIL_CLEARANCE) found.push("bridgeNearTail");
   if (readouts(design).fretboardToSoundhole < 0) found.push("fretboardOverSoundhole");
   if (design.soundholePosition + design.soundholeDiameter / 2 >= bridge.y) {
     found.push("soundholeReachesBridge");
+  }
+  // traced-bridge: both ends of the saddle line on the bridge.
+  const saddle = saddleLine(design);
+  if (!onBridge(design, saddle.from) || !onBridge(design, saddle.to)) {
+    found.push("saddleOffBridge");
   }
   return found;
 }

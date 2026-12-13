@@ -375,3 +375,52 @@ for (const [file, size] of [
     await page.screenshot({ path: `${OUT}/${file}.png` });
   });
 }
+
+// traced-bridge: a bridge traced from a drawing, in the dialog, the plan and the 3D view.
+test("captures a traced bridge", async ({ page }) => {
+  const { bellyBridge, mirrored, Sketch, toPixels } = await import(
+    "../../../packages/geometry/src/test-support/sketch.ts"
+  );
+  const { encodeGrayPng } = await import("../e2e/png");
+  const tr = en.designs.trace.bridge;
+  await seedAccounts();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const half = bellyBridge({ width: 170, depth: 38, belly: 14, corner: 12 });
+  const placement = { scale: 4, neck: [400, 110] as const };
+  const at = (p: readonly [number, number]) => toPixels(placement, p);
+  const sketch = new Sketch(800, 400);
+  sketch.line([...mirrored(half), half[0] as readonly [number, number]].map(at), 3);
+  const design = await fakeSupabase.seedDesign({ ownerEmail: LUTHIER.email, name: "OM #1" });
+  await signIn(page, LUTHIER, `/designs/${design.id}`);
+  await page.getByRole("button", { name: tr.open }).click();
+  const dialog = page.getByRole("dialog", { name: tr.title });
+  await dialog.getByLabel(en.designs.trace.choose).setInputFiles({
+    name: "bridge.png",
+    mimeType: "image/png",
+    buffer: encodeGrayPng(800, 400, sketch.data),
+  });
+  const photo = page.getByTestId("trace-photo");
+  for (const point of [at([0, 0]), at([0, 38])]) {
+    const box = await photo.boundingBox();
+    if (!box) throw new Error("no photo");
+    await photo.click({
+      position: { x: (point[0] / 800) * box.width, y: (point[1] / 400) * box.height },
+    });
+  }
+  await dialog.getByRole("spinbutton", { name: en.designs.fields.bridgeWidth }).fill("170");
+  await dialog.getByRole("button", { name: en.designs.trace.trace, exact: true }).click();
+  await expect(page.getByTestId("trace-result")).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: `${OUT}/traced-bridge-dialog.png` });
+  await dialog.getByRole("button", { name: tr.use }).click();
+  await page.getByTestId("design-plan").screenshot({ path: `${OUT}/traced-bridge-plan.png` });
+  await page.getByRole("button", { name: en.designs.detail.save }).click();
+  await page.goto(`/designs/${design.id}?view=3d`);
+  await expect(model(page, "OM #1")).toBeVisible({ timeout: 30_000 });
+  await page
+    .getByRole("group", { name: v.views })
+    .getByRole("button", { name: v.presets.bridge, exact: true })
+    .click();
+  const shot = await settled(page, "OM #1");
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(`${OUT}/traced-bridge-3d.png`, shot);
+});

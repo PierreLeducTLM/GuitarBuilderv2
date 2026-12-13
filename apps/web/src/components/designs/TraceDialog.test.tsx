@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { HeadstockTraceResult, TraceResult } from "@gb/geometry";
+import type { BridgeTraceResult, HeadstockTraceResult, TraceResult } from "@gb/geometry";
 import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ const doubles = vi.hoisted(() => ({
   loadPhoto: vi.fn(),
   traceSketch: vi.fn(),
   traceHeadstock: vi.fn(),
+  traceBridge: vi.fn(),
 }));
 vi.mock("@/lib/designs/trace/photo", async (original) => ({
   ...(await original<typeof import("@/lib/designs/trace/photo")>()),
@@ -20,6 +21,7 @@ vi.mock("@gb/geometry", async (original) => ({
   ...(await original<typeof import("@gb/geometry")>()),
   traceSketch: doubles.traceSketch,
   traceHeadstock: doubles.traceHeadstock,
+  traceBridge: doubles.traceBridge,
 }));
 
 const { TraceDialog } = await import("./TraceDialog");
@@ -360,5 +362,138 @@ describe("Trace a Headstock", () => {
     expect(screen.getByRole("dialog", { name: "Tracer une tête" })).toBeTruthy();
     await choosePhoto("Choisir une photo");
     expect(screen.getByText("Touchez le milieu du sillet")).toBeTruthy();
+  });
+});
+
+describe("Trace a Bridge", () => {
+  const BRIDGE: BridgeTraceResult = {
+    ok: true,
+    width: 160,
+    depth: 36.8,
+    outline: {
+      width: 160,
+      depth: 36.8,
+      points: [
+        [0, 0],
+        [1, 0.2],
+        [0.5, 0.9],
+        [0, 1],
+      ],
+    },
+    gap: 0.31,
+    sides: "both",
+    points: [
+      [0, 0],
+      [80, 7],
+      [40, 33],
+      [0, 36.8],
+    ],
+    kept: [
+      [0, 0],
+      [80, 7.4],
+      [40, 33.1],
+      [0, 36.8],
+    ],
+    axis: 36.8,
+  };
+
+  function renderBridge(locale: TestLocale = "en") {
+    const onUse = vi.fn();
+    renderWithIntl(
+      <TraceDialog target="bridge" open onOpenChange={vi.fn()} bridgeWidth={152} onUse={onUse} />,
+      { locale },
+    );
+    return { onUse };
+  }
+
+  beforeEach(() => {
+    doubles.loadPhoto.mockResolvedValue(PHOTO);
+    doubles.traceBridge.mockReset();
+    doubles.traceSketch.mockReset();
+  });
+
+  it("uses the bridge's wording, marks and width", async () => {
+    renderBridge();
+    expect(screen.getByRole("dialog", { name: "Trace a Bridge" })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Photograph a drawing or a template of the bridge from straight above, with its whole outline in view.",
+      ),
+    ).toBeTruthy();
+    await choosePhoto();
+    expect(
+      screen.getByText("Tap the middle of the bridge's front edge, on the neck side"),
+    ).toBeTruthy();
+    tap(400, 400);
+    expect(screen.getByText("Tap the middle of its back edge")).toBeTruthy();
+    tap(400, 480);
+    expect(screen.getByRole("button", { name: "Front" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    const width = screen.getByRole("spinbutton", { name: "Bridge width" });
+    expect(width).toHaveProperty("value", "152");
+    await userEvent.clear(width);
+    await userEvent.type(width, "90");
+    expect(screen.getByText("Bridge width must be between 100 and 220 mm")).toBeTruthy();
+    expect(traceButton()).toHaveProperty("disabled", true);
+  });
+
+  it("traces the bridge, shows its width and depth, and uses it", async () => {
+    doubles.traceBridge.mockReturnValue(BRIDGE);
+    const { onUse } = renderBridge();
+    await choosePhoto();
+    tap(400, 400);
+    tap(400, 480);
+    const width = screen.getByRole("spinbutton", { name: "Bridge width" });
+    await userEvent.clear(width);
+    await userEvent.type(width, "160");
+    await userEvent.click(traceButton());
+    const result = await screen.findByTestId("trace-result");
+    expect(doubles.traceBridge).toHaveBeenCalledWith(PHOTO.image, [400, 400], [400, 480], 160);
+    expect(doubles.traceSketch).not.toHaveBeenCalled();
+    expect(result.textContent).toContain("Bridge width160 mm");
+    expect(result.textContent).toContain("Bridge depth36.8 mm");
+    expect(result.textContent).toContain("Largest gap: 0.3 mm");
+    expect(result.textContent).toContain("Kept outline");
+    expect(document.querySelectorAll("[data-overlay='traced']")).toHaveLength(2);
+    expect(document.querySelectorAll("[data-overlay='fitted']")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Use this bridge" }));
+    expect(onUse).toHaveBeenCalledWith(BRIDGE);
+  });
+
+  it("shows the bridge's failure messages, the depth included", async () => {
+    renderBridge();
+    await choosePhoto();
+    tap(400, 400);
+    tap(400, 480);
+    for (const [failure, message] of [
+      [
+        { ok: false, reason: "noOutline" },
+        "No line was found at the marks. Put the marks on the bridge's outline.",
+      ],
+      [
+        { ok: false, reason: "incomplete" },
+        "The outline was not found all round the bridge. Use a sharper photo with the whole bridge in view.",
+      ],
+      [{ ok: false, reason: "tooShort" }, "The marks are too close together."],
+      [
+        { ok: false, reason: "depth", depth: 92.4 },
+        "The traced bridge is 92.4 mm deep; a bridge is 15 to 80 mm deep. Check the marks and the width.",
+      ],
+    ] as const) {
+      doubles.traceBridge.mockReturnValue(failure);
+      await userEvent.click(traceButton());
+      expect((await screen.findByRole("alert")).textContent).toBe(message);
+      expect(screen.getByRole("button", { name: "Front" })).toBeTruthy();
+    }
+  });
+
+  it("speaks French", async () => {
+    renderBridge("fr");
+    expect(screen.getByRole("dialog", { name: "Tracer un chevalet" })).toBeTruthy();
+    await choosePhoto("Choisir une photo");
+    expect(
+      screen.getByText("Touchez le milieu du bord avant du chevalet, côté manche"),
+    ).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: "Largeur du chevalet" })).toBeTruthy();
   });
 });

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { guitarModel, MODEL } from "./model.ts";
 import { type PickguardMotif, polygonCentroid, type RosetteMotif } from "./motif.ts";
+import { insidePolygon } from "./neck.ts";
 import { orchestra } from "./test-support/designs.ts";
-import { insidePolygon, polygonMeetsCircle, trimWarnings } from "./trim.ts";
+import { polygonMeetsCircle, trimWarnings } from "./trim.ts";
 
 const rosette = (inner: number): RosetteMotif => ({
   kind: "rosette",

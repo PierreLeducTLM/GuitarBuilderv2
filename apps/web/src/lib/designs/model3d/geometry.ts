@@ -523,24 +523,42 @@ function bridge(model: GuitarModel) {
       shape.lineTo(x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps);
     }
   };
-  shape.moveTo(x + rr, top);
-  line(x + rr, top, x + width - rr, top);
-  shape.quadraticCurveTo(x + width, top, x + width, top - rr);
-  shape.lineTo(x + width, bottom + rr);
-  shape.quadraticCurveTo(x + width, bottom, x + width - rr, bottom);
-  line(x + width - rr, bottom, x + rr, bottom);
-  shape.quadraticCurveTo(x, bottom, x, bottom + rr);
-  shape.lineTo(x, top - rr);
-  shape.quadraticCurveTo(x, top, x + rr, top);
+  // traced-bridge: points closer than 1 mm to the last one kept are dropped, so the
+  // bevel cannot spike on a tiny zigzag.
+  const traced = model.bridge.outline?.filter(
+    (point, i, all) =>
+      i === 0 ||
+      Math.hypot(point[0] - (all[i - 1] as Point)[0], point[1] - (all[i - 1] as Point)[1]) >= 1,
+  );
+  if (traced && traced.length >= 3) {
+    // The traced outline, its edges in 4 mm steps too.
+    const first = traced[0] as Point;
+    shape.moveTo(first[0], -first[1]);
+    traced.forEach((point, i) => {
+      const next = traced[(i + 1) % traced.length] as Point;
+      line(point[0], -point[1], next[0], -next[1]);
+    });
+  } else {
+    shape.moveTo(x + rr, top);
+    line(x + rr, top, x + width - rr, top);
+    shape.quadraticCurveTo(x + width, top, x + width, top - rr);
+    shape.lineTo(x + width, bottom + rr);
+    shape.quadraticCurveTo(x + width, bottom, x + width - rr, bottom);
+    line(x + width - rr, bottom, x + rr, bottom);
+    shape.quadraticCurveTo(x, bottom, x, bottom + rr);
+    shape.lineTo(x, top - rr);
+    shape.quadraticCurveTo(x, top, x + rr, top);
+  }
   const block = slab(shape, 0, MODEL.bridgeHeight, 1.5, 2.5);
-  // A belly bridge's wings slope down beyond the saddle's reach; a pyramid bridge's ends
-  // slope down over their last PYRAMID_LENGTH; a rectangle stays flat.
+  // A belly bridge's wings slope down beyond the saddle's reach, and a traced bridge's
+  // too; a pyramid bridge's ends slope down over their last PYRAMID_LENGTH; a rectangle
+  // stays flat.
   const p = block.getAttribute("position");
   const reach = MODEL.bridgeWingStart;
   const half = width / 2;
   for (let i = 0; i < p.count; i++) {
     const from = Math.abs(p.getX(i));
-    if (kind === "belly") {
+    if (kind === "belly" || kind === "traced") {
       const wing = Math.min(1, Math.max(0, (from - reach) / reach));
       p.setZ(i, p.getZ(i) * (1 - (1 - MODEL.bridgeWingEnd) * wing));
     } else if (kind === "pyramid") {

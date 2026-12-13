@@ -82,30 +82,76 @@ const HEADSTOCK_TRACED = vi.hoisted(() => ({
   sides: "both" as const,
   points: [],
 }));
+const BRIDGE_TRACED = vi.hoisted(() => ({
+  ok: true as const,
+  width: 160,
+  depth: 30,
+  outline: {
+    width: 160,
+    depth: 30,
+    points: [
+      [0, 0],
+      [1, 0],
+      [1, 0.5],
+      [0.5, 0.6],
+      [0, 1],
+    ] as [number, number][],
+  },
+  gap: 0.2,
+  sides: "both" as const,
+  points: [],
+  kept: [],
+  axis: 30,
+}));
 vi.mock("./TraceDialog", () => ({
   TraceDialog: ({
     open,
     target,
     bodyLength,
     headstockLength,
+    bridgeWidth,
     onOpenChange,
     onUse,
   }: {
     open: boolean;
-    target?: "headstock";
+    target?: "headstock" | "bridge";
     bodyLength?: number;
     headstockLength?: number;
+    bridgeWidth?: number;
     onOpenChange: (open: boolean) => void;
     onUse: (result: unknown) => void;
   }) =>
     open ? (
       <div
         role="dialog"
-        aria-label={target ? "Trace a Headstock" : "Trace a Sketch"}
-        data-length={target ? headstockLength : bodyLength}
+        aria-label={
+          target === "headstock"
+            ? "Trace a Headstock"
+            : target === "bridge"
+              ? "Trace a Bridge"
+              : "Trace a Sketch"
+        }
+        data-length={
+          target === "headstock" ? headstockLength : target === "bridge" ? bridgeWidth : bodyLength
+        }
       >
-        <button type="button" onClick={() => onUse(target ? HEADSTOCK_TRACED : TRACED)}>
-          {target ? "Use this headstock" : "Use this outline"}
+        <button
+          type="button"
+          onClick={() =>
+            onUse(
+              target === "headstock"
+                ? HEADSTOCK_TRACED
+                : target === "bridge"
+                  ? BRIDGE_TRACED
+                  : TRACED,
+            )
+          }
+        >
+          {target === "headstock"
+            ? "Use this headstock"
+            : target === "bridge"
+              ? "Use this bridge"
+              : "Use this outline"}
         </button>
         <button type="button" onClick={() => onOpenChange(false)}>
           Cancel
@@ -130,7 +176,12 @@ const design: StoredDesign = {
   values: newDesignValues("steel_string", "orchestra"),
   woods: { ...NO_WOODS, back: "p3" },
   trim: NO_TRIM,
-  shapes: { headstockShape: "paddle", headstockOutline: null, bridgeShape: "belly" },
+  shapes: {
+    headstockShape: "paddle",
+    headstockOutline: null,
+    bridgeShape: "belly",
+    bridgeOutline: null,
+  },
   neck: NECK_DEFAULTS,
   createdAt: "2026-12-01T10:00:00Z",
   updatedAt: "2026-12-01T10:00:00Z",
@@ -667,11 +718,62 @@ describe("Headstock and bridge shapes", () => {
     );
   });
 
+  it("uses a bridge trace as an unsaved Traced bridge, draws it and saves its outline", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.click(screen.getByRole("button", { name: "Trace bridge from photo" }));
+    expect(screen.getByRole("dialog", { name: "Trace a Bridge" }).dataset.length).toBe("152");
+    await user.click(screen.getByRole("button", { name: "Use this bridge" }));
+    expect(screen.queryByRole("dialog", { name: "Trace a Bridge" })).toBeNull();
+    expect(select("Bridge shape").selectedOptions[0]?.textContent).toBe("Traced");
+    expect(screen.getByTestId("traced-bridge-size").textContent).toBe("Traced bridge: 160 × 30 mm");
+    expect(screen.getByTestId("unsaved")).toBeTruthy();
+    const drawn = document.querySelector("[data-part='bridge']");
+    expect(drawn?.tagName.toLowerCase()).toBe("polygon");
+    expect(drawn?.getAttribute("data-shape")).toBe("traced");
+    // A new trace starts at the traced width.
+    await user.click(screen.getByRole("button", { name: "Trace bridge from photo" }));
+    expect(screen.getByRole("dialog", { name: "Trace a Bridge" }).dataset.length).toBe("160");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Design saved")).toBeTruthy();
+    expect(updates).toEqual([
+      expect.objectContaining({
+        bridge_shape: "traced",
+        bridge_outline: BRIDGE_TRACED.outline,
+        headstock_shape: "paddle",
+      }),
+    ]);
+  });
+
+  it("asks before leaving a traced bridge, and cancelling keeps it", async () => {
+    const user = userEvent.setup();
+    renderDesigner();
+    await user.click(screen.getByRole("button", { name: "Trace bridge from photo" }));
+    await user.click(screen.getByRole("button", { name: "Use this bridge" }));
+
+    await user.selectOptions(select("Bridge shape"), "belly");
+    const dialog = await screen.findByRole("dialog", { name: "Replace the traced bridge?" });
+    expect(dialog.textContent).toContain(
+      "The traced outline is removed, and the bridge goes back to the generic size.",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(select("Bridge shape").value).toBe("traced");
+
+    await user.selectOptions(select("Bridge shape"), "belly");
+    await user.click(await screen.findByRole("button", { name: "Replace" }));
+    expect(select("Bridge shape").value).toBe("belly");
+    expect([...select("Bridge shape").options].map((o) => o.value)).not.toContain("traced");
+    expect(screen.queryByTestId("traced-bridge-size")).toBeNull();
+    expect(document.querySelector("[data-part='bridge']")?.tagName.toLowerCase()).toBe("rect");
+  });
+
   it("shows the shapes but no trace action to an administrator", () => {
     renderDesigner(true);
     expect(select("Headstock shape").disabled).toBe(true);
     expect(select("Bridge shape").disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Trace headstock from photo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Trace bridge from photo" })).toBeNull();
   });
 });
 

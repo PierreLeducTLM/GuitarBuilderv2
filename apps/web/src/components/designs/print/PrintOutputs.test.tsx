@@ -138,6 +138,31 @@ describe("Templates", () => {
     expect(body.getAttribute("viewBox")).toBe("-200.5 -10 401 512");
   });
 
+  it("draws a traced bridge's outline on the body (traced-bridge)", () => {
+    const design = stored("steel_string", "orchestra");
+    renderPage({
+      ...design,
+      shapes: {
+        ...design.shapes,
+        bridgeShape: "traced",
+        bridgeOutline: {
+          width: 160,
+          depth: 30,
+          points: [
+            [0, 0],
+            [1, 0],
+            [1, 0.5],
+            [0.5, 0.6],
+            [0, 1],
+          ],
+        },
+      },
+    });
+    const bridge = screen.getByTestId("body-template").querySelector('[data-part="bridge"]');
+    expect(bridge?.tagName.toLowerCase()).toBe("polygon");
+    expect(bridge?.getAttribute("points")?.split(" ")).toHaveLength(8);
+  });
+
   it("draws a half body clipped at the centreline", async () => {
     const user = userEvent.setup();
     renderPage();

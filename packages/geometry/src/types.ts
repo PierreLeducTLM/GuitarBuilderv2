@@ -70,9 +70,26 @@ export const HEADSTOCK_SHAPES: readonly HeadstockShape[] = [
   "traced",
 ];
 
-/** The bridge shapes (headstocks-bridges). */
-export type BridgeShape = "belly" | "rectangle" | "pyramid";
-export const BRIDGE_SHAPES: readonly BridgeShape[] = ["belly", "rectangle", "pyramid"];
+/** The bridge shapes (headstocks-bridges); "traced" follows a traced bridge (traced-bridge). */
+export type BridgeShape = "belly" | "rectangle" | "pyramid" | "traced";
+export const BRIDGE_SHAPES: readonly BridgeShape[] = ["belly", "rectangle", "pyramid", "traced"];
+
+/**
+ * A traced bridge (traced-bridge): its width and depth in mm, and its half outline from
+ * the middle of the front edge round the end to the middle of the back edge, points
+ * [x, u], x across as a fraction of half the width, u from the outline's foremost point
+ * as a fraction of the depth, each from 0 to 1. The other half mirrors it.
+ */
+export interface BridgeOutline {
+  readonly width: number;
+  readonly depth: number;
+  readonly points: readonly Point[];
+}
+/** A traced bridge's width and depth, mm. */
+export const BRIDGE_OUTLINE_WIDTH = { min: 100, max: 220 } as const;
+export const BRIDGE_OUTLINE_DEPTH = { min: 15, max: 80 } as const;
+/** A traced bridge outline has from 3 to this many points. */
+export const BRIDGE_OUTLINE_MAX = 96;
 
 /**
  * A traced headstock's half outline, from beside the nut round to the middle of the tip:
@@ -93,6 +110,8 @@ export interface Design extends DesignValues {
   readonly headstockOutline?: HeadstockOutline | null;
   /** The guitar type's default (BRIDGE_DEFAULT) when not given. */
   readonly bridgeShape?: BridgeShape;
+  /** Set exactly when the bridge shape is "traced". */
+  readonly bridgeOutline?: BridgeOutline | null;
   /** The heel, volute and headstock veneers (neck-details); NECK_DEFAULTS when not given. */
   readonly neckDetails?: NeckDetails;
 }

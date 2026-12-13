@@ -56,9 +56,11 @@ export interface DesignInputsProps {
   /** The headstock and bridge shapes (guitar-design: Bridge and Headstock Inputs). */
   shapes: PartShapes;
   onHeadstockShapeChange: (shape: Exclude<HeadstockShape, "traced">) => void;
-  onBridgeShapeChange: (shape: BridgeShape) => void;
+  onBridgeShapeChange: (shape: Exclude<BridgeShape, "traced">) => void;
   /** Opens the trace dialog for the headstock (sketch-tracing: Tracing a Headstock). */
   onTraceHeadstock?: () => void;
+  /** Opens the trace dialog for the bridge (sketch-tracing: Tracing a Bridge). */
+  onTraceBridge?: () => void;
   /** More inputs at the end of a group: the neck details (neck-details). */
   extras?: Partial<Record<(typeof INPUT_GROUPS)[number]["id"], ReactNode>>;
 }
@@ -78,6 +80,7 @@ export function DesignInputs({
   onHeadstockShapeChange,
   onBridgeShapeChange,
   onTraceHeadstock,
+  onTraceBridge,
   extras,
 }: DesignInputsProps) {
   const t = useTranslations("designs");
@@ -191,14 +194,38 @@ export function DesignInputs({
                 value={shapes.bridgeShape}
                 disabled={readOnly}
                 fieldClassName={WIDE}
-                onChange={(event) => onBridgeShapeChange(event.target.value as BridgeShape)}
+                onChange={(event) =>
+                  onBridgeShapeChange(event.target.value as Exclude<BridgeShape, "traced">)
+                }
               >
-                {BRIDGE_SHAPES.map((shape) => (
-                  <option key={shape} value={shape}>
+                {/* "Traced" is listed only while the bridge is traced (traced-bridge). */}
+                {BRIDGE_SHAPES.filter(
+                  (shape) => shape !== "traced" || shapes.bridgeShape === "traced",
+                ).map((shape) => (
+                  <option key={shape} value={shape} disabled={shape === "traced"}>
                     {t(`bridgeShape.${shape}`)}
                   </option>
                 ))}
               </SelectField>
+            ) : null}
+            {group.id === "bridge" && shapes.bridgeShape === "traced" && shapes.bridgeOutline ? (
+              <p className={`text-sm text-fg-dim ${WIDE}`} data-testid="traced-bridge-size">
+                {t("tracedBridge", {
+                  width: format.number(shapes.bridgeOutline.width, { maximumFractionDigits: 1 }),
+                  depth: format.number(shapes.bridgeOutline.depth, { maximumFractionDigits: 1 }),
+                })}
+              </p>
+            ) : null}
+            {group.id === "bridge" && onTraceBridge && !readOnly ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className={`w-fit ${WIDE}`}
+                onClick={onTraceBridge}
+              >
+                <ScanLine aria-hidden="true" className="size-4" />
+                {t("trace.bridge.open")}
+              </Button>
             ) : null}
             {group.id === "headstock" ? (
               <SelectField
