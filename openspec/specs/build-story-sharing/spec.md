@@ -332,7 +332,7 @@ The system SHALL show in the share dialog, while sharing is on, a "Show the guit
 - **THEN** the server refuses and the build is unchanged
 
 ### Requirement: Story Guitar Photos
-The system SHALL show on the story, between the progress and the timeline, a section "The Guitar" when the switch is on and the linked design is steel-string. It shows five views rendered in the visitor's browser (Three-quarter, Front, Back, Headstock, Playing position) with the design's woods, part photos, rosette and pickguard; Playing position is landscape. "Preparing the photos…" shows while they render. A view opens full size, with previous and next. Without WebGL, the 3D unavailable message shows instead.
+The system SHALL show on the story, between the progress and the timeline, a section "The Guitar" when the switch is on and the linked design is steel-string. It shows five views rendered in the visitor's browser (Three-quarter, Front, Back, Headstock, Playing position) with the design's woods, part photos, rosette and pickguard; Playing position is landscape. "Preparing the photos…" shows meanwhile. A view opens full size, with previous and next. Without WebGL, the 3D unavailable message shows.
 
 #### Scenario: Five views
 - **GIVEN** a shared build showing its steel-string design
