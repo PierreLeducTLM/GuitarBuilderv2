@@ -332,12 +332,12 @@ The system SHALL show in the share dialog, while sharing is on, a "Show the guit
 - **THEN** the server refuses and the build is unchanged
 
 ### Requirement: Story Guitar Photos
-The system SHALL show on the story, between the progress and the timeline, a section "The Guitar" when the switch is on and the linked design is steel-string. It shows five views rendered in the visitor's browser (Three-quarter, Front, Back, Playing position, Headstock) with the design's woods, part photos, rosette and pickguard. "Preparing the photos…" shows while they render. A view opens full size, with previous and next. Without WebGL, the 3D unavailable message shows instead.
+The system SHALL show on the story, between the progress and the timeline, a section "The Guitar" when the switch is on and the linked design is steel-string. It shows five views rendered in the visitor's browser (Three-quarter, Front, Back, Headstock, Playing position) with the design's woods, part photos, rosette and pickguard; Playing position is landscape. "Preparing the photos…" shows while they render. A view opens full size, with previous and next. Without WebGL, the 3D unavailable message shows instead.
 
 #### Scenario: Five views
 - **GIVEN** a shared build showing its steel-string design
 - **WHEN** a visitor opens the story
-- **THEN** "The Guitar" shows five photos named Three-quarter, Front, Back, Playing position and Headstock
+- **THEN** "The Guitar" shows five photos named Three-quarter, Front, Back, Headstock and Playing position
 
 #### Scenario: Switch off or classical design
 - **WHEN** the switch is off, no design is linked, or the linked design is classical
@@ -350,7 +350,8 @@ The system SHALL show on the story, between the progress and the timeline, a sec
 #### Scenario: Sharp when enlarged
 - **GIVEN** a phone whose screen is 844 points tall at 3 device pixels per point
 - **WHEN** the story renders the photos
-- **THEN** each photo is 1899 × 2532 pixels: as tall as the screen in device pixels, at least 1600 and at most 2880 pixels tall
+- **THEN** each standing photo is 1899 × 2532 pixels: as tall as the screen in device pixels, at least 1600 and at most 2880 pixels tall
+- **AND** the Playing position photo is 2532 × 1899 pixels, landscape
 
 ### Requirement: Story 3D Viewer
 The system SHALL offer "Open the 3D viewer" in "The Guitar", opening `/story/<token>/guitar`: a page without the app's navigation that shows the build name, "Back to the story" and the 3D viewer with its preset views, reset, reflection lines and full screen. The page needs no sign-in. When the token opens no story, or the story shows no guitar, the "Story Not Found" page is shown.

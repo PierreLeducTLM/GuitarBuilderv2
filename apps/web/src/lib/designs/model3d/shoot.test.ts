@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHOOT_HEIGHT, shootSize } from "./shoot";
+import { SHOOT_HEIGHT, shootSize, viewSize } from "./shoot";
 
 describe("shootSize", () => {
   it("is as tall as the screen's longer side in device pixels, 3:4", () => {
@@ -17,5 +17,13 @@ describe("shootSize", () => {
 
   it("reads a missing pixel ratio as 1", () => {
     expect(shootSize(1920, 0, 16384).height).toBe(1920);
+  });
+});
+
+describe("viewSize", () => {
+  it("keeps a standing view portrait and lays a landscape view down, 4:3", () => {
+    const size = shootSize(844, 3, 8192);
+    expect(viewSize(size, false)).toEqual({ width: 1899, height: 2532 });
+    expect(viewSize(size, true)).toEqual({ width: 2532, height: 1899 });
   });
 });

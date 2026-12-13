@@ -97,7 +97,7 @@ test.describe("showing the guitar on the story", () => {
     const photos = photoList(visitor);
     await expect(photos).toBeVisible({ timeout: 30_000 });
     await expect(photos.getByRole("img")).toHaveCount(5);
-    for (const view of ["threeQuarter", "front", "back", "playing", "headstock"] as const) {
+    for (const view of ["threeQuarter", "front", "back", "headstock", "playing"] as const) {
       await expect(
         photos.getByRole("img", {
           name: `OM for Claire, ${en.designs.view3d.presets[view]} view`,

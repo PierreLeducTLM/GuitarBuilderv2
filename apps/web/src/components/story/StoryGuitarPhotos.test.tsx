@@ -60,11 +60,14 @@ describe("StoryGuitarPhotos", () => {
       "OM #3, Three-quarter view",
       "OM #3, Front view",
       "OM #3, Back view",
-      "OM #3, Playing position view",
       "OM #3, Headstock view",
+      "OM #3, Playing position view",
     ]);
     expect(images.map((image) => image.getAttribute("src"))).toEqual(URLS);
     expect(screen.queryByRole("status")).toBeNull();
+    // The playing position lies landscape across two cells; the others stand.
+    expect(images[4]?.className).toContain("aspect-[4/3]");
+    expect(images[0]?.className).toContain("aspect-[3/4]");
   });
 
   it("links to the 3D viewer", () => {
@@ -91,6 +94,9 @@ describe("StoryGuitarPhotos", () => {
       await screen.findByRole("button", { name: "Open the Three-quarter photo" }),
     );
     await userEvent.click(within(viewer()).getByRole("button", { name: "Previous photo" }));
+    expect(within(viewer()).getByRole("img").getAttribute("alt")).toBe(
+      "OM #3, Playing position view",
+    );
     expect(within(viewer()).getByRole("img").getAttribute("src")).toBe("blob:5");
     expect(within(viewer()).getByText("5 / 5")).toBeTruthy();
   });

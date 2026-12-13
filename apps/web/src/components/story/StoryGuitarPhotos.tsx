@@ -11,15 +11,18 @@ import { supportsWebGL } from "@/lib/designs/model3d/support";
 import type { StoryGuitar } from "@/lib/story/guitar";
 
 /** The story's five views, in order (build-story-sharing: Story Guitar Photos). */
-export const STORY_VIEWS = ["threeQuarter", "front", "back", "playing", "headstock"] as const;
+export const STORY_VIEWS = ["threeQuarter", "front", "back", "headstock", "playing"] as const;
 type StoryView = (typeof STORY_VIEWS)[number];
+
+/** The views shot landscape (4:3), the guitar lying as it is played; the others stand. */
+const LANDSCAPE_VIEWS: readonly StoryView[] = ["playing"];
 
 /** Renders the views; three.js loads only when the section is shown. */
 export type ShootPhotos = (guitar: StoryGuitar) => Promise<string[]>;
 
 const shootInBrowser: ShootPhotos = async (guitar) => {
   const { shootGuitar } = await import("@/lib/designs/model3d/shoot");
-  return shootGuitar(guitar, STORY_VIEWS);
+  return shootGuitar(guitar, STORY_VIEWS, LANDSCAPE_VIEWS);
 };
 
 type Photos =
@@ -108,11 +111,11 @@ export function StoryGuitarPhotos({
         </p>
       ) : null}
       {photos.status === "ready" ? (
-        <ul aria-label={t("photos")} className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <ul aria-label={t("photos")} className="grid grid-cols-2 gap-2 sm:grid-cols-6">
           {STORY_VIEWS.map((view, index) => (
             <li
               key={view}
-              className={index === 0 ? "col-span-2 sm:col-span-1" : undefined}
+              className={LANDSCAPE_VIEWS.includes(view) ? "@container col-span-2" : undefined}
               data-testid={`guitar-photo-${view}`}
             >
               <button
@@ -125,7 +128,13 @@ export function StoryGuitarPhotos({
                 <img
                   src={photos.urls[index]}
                   alt={t("alt", { name, view: label(view) })}
-                  className="aspect-[3/4] w-full object-contain"
+                  className={
+                    LANDSCAPE_VIEWS.includes(view)
+                      ? // On wide screens, as tall as a standing photo two cells (a gap and
+                        // two borders) narrower: the captions line up.
+                        "aspect-[4/3] w-full object-contain sm:aspect-auto sm:h-[calc((100cqw-0.75rem)*2/3)]"
+                      : "aspect-[3/4] w-full object-contain"
+                  }
                 />
                 <span className="border-t border-line px-2 py-1.5 text-center text-xs font-medium text-fg-dim">
                   {label(view)}

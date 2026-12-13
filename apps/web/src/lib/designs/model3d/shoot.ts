@@ -61,15 +61,24 @@ function capture(source: HTMLCanvasElement): Promise<string> {
   });
 }
 
+/** A photo's size: portrait as given, or landscape (4:3) with the sides swapped. */
+export function viewSize(
+  portrait: { width: number; height: number },
+  landscape: boolean,
+): { width: number; height: number } {
+  return landscape ? { width: portrait.height, height: portrait.width } : portrait;
+}
+
 /**
  * Renders the guitar from each view on a stage outside the page, once its part photos
  * have loaded (build-story-sharing: Story Guitar Photos; story-guitar design 4), and
- * answers the photos as object URLs; the caller revokes them. Throws when WebGL cannot
- * draw.
+ * answers the photos as object URLs; the caller revokes them. The views in `landscape`
+ * are shot 4:3 lying down, the others 3:4 standing. Throws when WebGL cannot draw.
  */
 export async function shootGuitar(
   { design, woods, trim }: ShootInput,
   views: readonly ViewPreset[],
+  landscape: readonly ViewPreset[] = [],
 ): Promise<string[]> {
   const canvas = document.createElement("canvas");
   const pending: Promise<unknown>[] = [];
@@ -99,7 +108,14 @@ export async function shootGuitar(
     stage.setDesign(design);
     await settle(pending);
     const photos: Promise<string>[] = [];
+    let shown = size;
     for (const view of views) {
+      const wanted = viewSize(size, landscape.includes(view));
+      if (wanted.width !== shown.width || wanted.height !== shown.height) {
+        stage.resize(wanted.width, wanted.height);
+        shown = wanted;
+      }
+      // After the resize, so the camera frames the guitar for this photo's shape.
       stage.setView(view, true);
       stage.render();
       photos.push(capture(canvas));
