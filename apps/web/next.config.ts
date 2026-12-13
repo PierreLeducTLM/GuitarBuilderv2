@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   typedRoutes: true,
   poweredByHeader: false,
+  // Next.js reminds about releases that fix a published security advisory.
+  experimental: { agentUpgrade: "security" },
   // The end-to-end tests build into their own directory (see playwright.config.ts).
   distDir: process.env.NEXT_DIST_DIR || ".next",
   transpilePackages: ["@gb/ui", "@gb/db", "@gb/dsp"],
