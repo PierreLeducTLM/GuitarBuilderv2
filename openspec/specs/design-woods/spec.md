@@ -171,3 +171,39 @@ The system SHALL give the 3D view the photos of the owner's own parts only, thro
 - **GIVEN** a shared build showing its design, whose Top part has two photos
 - **WHEN** a visitor opens the story
 - **THEN** the page holds a link to the Top part's first photo and none to its second
+
+### Requirement: Finished Look of Part Photos
+The system SHALL show the photos of the Top, Back and Sides on the 3D model as under a blonde shellac finish, the owner's photos being of bare wood. Per channel, in linear light, with R the bare value and Y the pixel's luminance: f = 1 + 2.9·(1 − Y)^1.4, k = f·(1 − R)²/(2R), and the finished value is (1 + k − √(k² + 2k)) × (1, 0.965, 0.86). Dark woods change much more than light ones. The stored photo is unchanged.
+
+#### Scenario: Rosewood deepens
+- **WHEN** a bare rosewood pixel (140, 95, 75) is shown on the model
+- **THEN** it is drawn as (95, 55, 39)
+
+#### Scenario: Spruce barely changes
+- **WHEN** a bare spruce pixel (222, 206, 170) is shown on the model
+- **THEN** it is drawn as (213, 190, 141)
+
+#### Scenario: The photo in the inventory
+- **WHEN** the owner opens the part's photos in the parts inventory
+- **THEN** they are shown as taken
+
+### Requirement: Back Centre Strip
+The system SHALL offer, under the Back choice in the designer's Woods section, a "Back centre strip" switch, on by default. With it off, the model's two-piece back is bookmatched without its ivoroid and black centre strip, whether it shows the default wood, a species or a part's photo. When the chosen Back part is one piece, the switch is disabled and reads "A one-piece back has no centre strip." The choice is saved with the design and shown wherever its model is shown.
+
+#### Scenario: Removing the strip
+- **GIVEN** a design whose Back is the default two-piece rosewood
+- **WHEN** the owner turns off "Back centre strip" and saves
+- **THEN** the model's back shows no centre strip, now and when the design is opened again
+
+#### Scenario: A one-piece back
+- **WHEN** the chosen Back part is one piece
+- **THEN** the switch is disabled with "A one-piece back has no centre strip."
+
+#### Scenario: Existing designs
+- **WHEN** a design saved before this choice existed is opened
+- **THEN** its back keeps its centre strip
+
+#### Scenario: On the story
+- **GIVEN** a shared build showing a design without a back strip
+- **WHEN** a visitor views its guitar
+- **THEN** the back shows no centre strip

@@ -63,18 +63,26 @@ const sides = part({
 });
 const parts = [sitka, cedar, back, neck, sides];
 
-function renderWoods(woods: Partial<Woods> = {}, locale: TestLocale = "en") {
+function renderWoods(
+  woods: Partial<Woods> = {},
+  locale: TestLocale = "en",
+  { backStrip = true, extra = [] as WoodPart[] } = {},
+) {
   const onChange = vi.fn();
+  const onBackStrip = vi.fn();
   renderWithIntl(
     <DesignWoods
       design={orchestra}
       woods={{ ...NO_WOODS, ...woods }}
-      parts={parts}
+      parts={[...parts, ...extra]}
       onChange={onChange}
+      backStrip={backStrip}
+      onBackStrip={onBackStrip}
     />,
     { locale },
   );
-  return onChange;
+  Object.assign(onChange, { onBackStrip });
+  return onChange as typeof onChange & { onBackStrip: typeof onBackStrip };
 }
 
 /** The Woods group with one extra Top part, chosen. */
@@ -85,6 +93,8 @@ function renderWithTop(overrides: Partial<WoodPart> & Pick<WoodPart, "id" | "nam
       woods={{ ...NO_WOODS, top: overrides.id }}
       parts={[...parts, part(overrides)]}
       onChange={vi.fn()}
+      backStrip
+      onBackStrip={vi.fn()}
     />,
   );
 }
@@ -200,5 +210,43 @@ describe("Fit Check", () => {
         pass: true,
       });
     }
+  });
+});
+
+describe("Back Centre Strip", () => {
+  const strip = () => screen.getByRole("switch", { name: "Back centre strip" });
+
+  it("is on by default, right after the Back choice", () => {
+    renderWoods();
+    expect(strip().getAttribute("aria-checked")).toBe("true");
+    expect(
+      screen.getByText("An ivoroid and black strip down the middle of a two-piece back."),
+    ).toBeTruthy();
+    const back = screen.getByRole("combobox", { name: "Back" });
+    expect(back.compareDocumentPosition(strip()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is turned off by the owner", async () => {
+    const changes = renderWoods();
+    await userEvent.click(strip());
+    expect(changes.onBackStrip).toHaveBeenCalledWith(false);
+  });
+
+  it("shows a design without its strip", () => {
+    renderWoods({}, "en", { backStrip: false });
+    expect(strip().getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("is disabled for a one-piece back", () => {
+    const solid = part({ id: "p9", name: "Solid back", category: "back", pieces: 1 });
+    renderWoods({ back: "p9" }, "en", { extra: [solid] });
+    expect(strip().hasAttribute("disabled")).toBe(true);
+    expect(strip().getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("A one-piece back has no centre strip.")).toBeTruthy();
+  });
+
+  it("speaks French", () => {
+    renderWoods({}, "fr");
+    expect(screen.getByRole("switch", { name: "Filet central du fond" })).toBeTruthy();
   });
 });

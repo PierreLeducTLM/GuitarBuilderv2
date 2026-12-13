@@ -1119,7 +1119,10 @@
         "thickness": "Thickness not measured"
       },
       "shownDefault": "The 3D view shows the default wood for this part.",
-      "shownPhoto": "The 3D view shows this part's photo."
+      "shownPhoto": "The 3D view shows this part's photo.",
+      "backStrip": "Back centre strip",
+      "backStripHint": "An ivoroid and black strip down the middle of a two-piece back.",
+      "backStripOnePiece": "A one-piece back has no centre strip."
     },
     "trace": {
       "open": "Trace from photo",

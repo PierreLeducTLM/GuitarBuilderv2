@@ -113,6 +113,24 @@ describe("Woods on the Model", () => {
     expect(woodTexture("sides", "maple", 2)?.size).toEqual([2048, 256]);
   });
 
+  it("draws a two-piece back without its strip when the design has none", () => {
+    const { ctx, calls, fills } = recorder();
+    woodTexture("back", "koa", 2, false)?.draw(ctx, 64, 64);
+    expect(calls.includes("drawImage")).toBe(true);
+    expect(fills.includes(finish.solid.ivoroid)).toBe(false);
+  });
+
+  it("keeps a back with and without its strip apart", () => {
+    const canvas: CanvasFactory = (width, height) =>
+      ({ width, height, getContext: () => null }) as unknown as HTMLCanvasElement;
+    const woods = createWoodMaterials(canvas);
+    const striped = woods.material("back", "koa", 2);
+    const plain = woods.material("back", "koa", 2, false);
+    expect(plain).not.toBe(striped);
+    expect(woods.material("back", "koa", 2, false)).toBe(plain);
+    expect(woods.material("back", "koa", 2, true)).toBe(striped);
+  });
+
   it("makes each material once and disposes of them", () => {
     let made = 0;
     const canvas: CanvasFactory = (width, height) => {

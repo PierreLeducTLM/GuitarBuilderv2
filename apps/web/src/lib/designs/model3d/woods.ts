@@ -62,6 +62,8 @@ export const SPECIES_WOOD: Readonly<Record<Species, WoodName | null>> = {
 
 /** The default wood of each slot (guitar-3d-view: Default Finish). */
 export type DefaultWood = "spruce" | "rosewood" | "mahogany" | "ebony" | "ivoroid";
+/** The default back's wood, drawn as a species when it has no centre strip (Back Centre Strip). */
+export const DEFAULT_BACK_WOOD: WoodName = "rosewood";
 export const SLOT_DEFAULT: Readonly<Record<WoodSlot, DefaultWood>> = {
   top: "spruce",
   back: "rosewood",
@@ -159,15 +161,23 @@ interface TextureRecipe {
   repeat: boolean;
 }
 
-/** How a slot's texture is drawn for a wood; null for the plain binding. */
-export function woodTexture(slot: WoodSlot, wood: WoodName, pieces: 1 | 2): TextureRecipe | null {
+/**
+ * How a slot's texture is drawn for a wood; null for the plain binding. A two-piece back has
+ * its centre strip unless `strip` is false (design-woods: Back Centre Strip).
+ */
+export function woodTexture(
+  slot: WoodSlot,
+  wood: WoodName,
+  pieces: 1 | 2,
+  strip = true,
+): TextureRecipe | null {
   const tokens = finish.wood[wood];
   const lines = grainLines(tokens);
   switch (slot) {
     case "top":
     case "back": {
       const board = grain(tokens, lines, { bookmatch: pieces === 2, wave: 14, seed: 101 });
-      const draw = slot === "back" && pieces === 2 ? centreStrip(board) : board;
+      const draw = slot === "back" && pieces === 2 && strip ? centreStrip(board) : board;
       return { size: [1024, 2048], draw, repeat: false };
     }
     case "sides":
@@ -368,6 +378,8 @@ export interface ModelTrim {
   readonly position: PickguardPosition;
   /** The design has no pickguard (design-trim: No Pickguard). */
   readonly noPickguard?: boolean;
+  /** The two-piece back has no centre strip (design-woods: Back Centre Strip). */
+  readonly noBackStrip?: boolean;
 }
 
 export const NO_MODEL_TRIM: ModelTrim = {
@@ -437,10 +449,12 @@ export function pickguardCanvasSize(width: number, height: number): [number, num
 
 /** The species and photo materials of one viewer, made on first use and kept until disposed. */
 export interface WoodMaterials {
-  material(slot: WoodSlot, wood: WoodName, pieces: 1 | 2): Material;
+  /** A two-piece back has its centre strip unless `strip` is false (Back Centre Strip). */
+  material(slot: WoodSlot, wood: WoodName, pieces: 1 | 2, strip?: boolean): Material;
   /**
    * The material of a part's photo on a slot, or null while it loads or when it cannot be
-   * loaded; `onReady` is called once it can be shown.
+   * loaded; `onReady` is called once it can be shown. A two-piece back has its centre strip
+   * unless `strip` is false.
    */
   photoMaterial(
     slot: PhotoSlot,
@@ -448,6 +462,7 @@ export interface WoodMaterials {
     pieces: 1 | 2,
     surface: PhotoSurface,
     onReady: () => void,
+    strip?: boolean,
   ): Material | null;
   /**
    * The material of a rosette or pickguard from a part's photo (design-trim), or null while
@@ -518,6 +533,7 @@ export function createWoodMaterials(
     image: PhotoImage,
     pieces: 1 | 2,
     surface: PhotoSurface,
+    strip: boolean,
   ): { material: Material; map: Texture } {
     const [width, height] = PHOTO_CANVAS[slot];
     const c = canvas(width, height);
@@ -530,7 +546,11 @@ export function createWoodMaterials(
         draw(context, w, h);
         finishPhoto(context, w, h);
       };
-      (slot === "back" && pieces === 2 ? centreStrip(finished) : finished)(ctx, width, height);
+      (slot === "back" && pieces === 2 && strip ? centreStrip(finished) : finished)(
+        ctx,
+        width,
+        height,
+      );
     }
     const map = new CanvasTexture(c);
     map.colorSpace = SRGBColorSpace;
@@ -577,8 +597,8 @@ export function createWoodMaterials(
     return { material, map };
   }
 
-  function make(slot: WoodSlot, wood: WoodName, pieces: 1 | 2): Material {
-    const recipe = woodTexture(slot, wood, pieces);
+  function make(slot: WoodSlot, wood: WoodName, pieces: 1 | 2, strip = true): Material {
+    const recipe = woodTexture(slot, wood, pieces, strip);
     if (!recipe) {
       // A wooden binding: a plain strip in the wood's lighter base colour.
       return new MeshPhysicalMaterial({
@@ -624,11 +644,11 @@ export function createWoodMaterials(
   }
 
   return {
-    material(slot, wood, pieces) {
-      const key = `${slot}:${wood}:${pieces}`;
+    material(slot, wood, pieces, strip = true) {
+      const key = `${slot}:${wood}:${pieces}${strip ? "" : ":plain"}`;
       let material = materials.get(key);
       if (!material) {
-        material = make(slot, wood, pieces);
+        material = make(slot, wood, pieces, strip);
         materials.set(key, material);
       }
       return material;
@@ -643,17 +663,17 @@ export function createWoodMaterials(
       }
       return material;
     },
-    photoMaterial(slot, url, pieces, surface, onReady) {
+    photoMaterial(slot, url, pieces, surface, onReady, strip = true) {
       const image = photo(url, onReady);
       if (!image) return null;
       // A resized design redraws the photo and lets the previous drawing go.
-      const key = `${slot}:${pieces}:${url}`;
+      const key = `${slot}:${pieces}${strip ? "" : ":plain"}:${url}`;
       const size = `${surface.u.toFixed(1)}x${surface.v.toFixed(1)}`;
       const made = photoMaterials.get(key);
       if (made?.size === size) return made.material;
       made?.material.dispose();
       made?.map.dispose();
-      const next = { size, ...makePhoto(slot, image, pieces, surface) };
+      const next = { size, ...makePhoto(slot, image, pieces, surface, strip) };
       photoMaterials.set(key, next);
       return next.material;
     },

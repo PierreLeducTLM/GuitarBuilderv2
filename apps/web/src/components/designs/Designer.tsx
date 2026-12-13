@@ -182,6 +182,8 @@ export function Designer({
     pickguard: design.trim.pickguard,
   });
   const [noPickguard, setNoPickguard] = useState(design.trim.noPickguard);
+  // design-woods: Back Centre Strip.
+  const [noBackStrip, setNoBackStrip] = useState(design.trim.noBackStrip);
   const [positionInputs, setPositionInputs] = useState<PositionInputs>(() =>
     positionInputsOf(design.trim.position),
   );
@@ -258,8 +260,9 @@ export function Designer({
       pickguard: noPickguard ? null : trimSlots.pickguard,
       position,
       noPickguard,
+      noBackStrip,
     }),
-    [trimSlots, position, noPickguard],
+    [trimSlots, position, noPickguard, noBackStrip],
   );
   const modelTrim: ModelTrim = useMemo(
     () => ({
@@ -267,18 +270,21 @@ export function Designer({
       pickguard: noPickguard ? null : preparedTrim(trimParts, trimSlots.pickguard, "pickguard"),
       position,
       noPickguard,
+      noBackStrip,
     }),
-    [trimParts, trimSlots, position, noPickguard],
+    [trimParts, trimSlots, position, noPickguard, noBackStrip],
   );
-  // A read-only view shows no part photos, but does show a design without a pickguard.
+  // A read-only view shows no part photos, but does show a design without a pickguard or
+  // without a back strip.
   const readOnlyTrim: ModelTrim = useMemo(
     () => ({
       rosette: null,
       pickguard: null,
       position: PICKGUARD_HOME,
       noPickguard: design.trim.noPickguard,
+      noBackStrip: design.trim.noBackStrip,
     }),
-    [design.trim.noPickguard],
+    [design.trim.noPickguard, design.trim.noBackStrip],
   );
   // The position is offered, and checked, only with a prepared pickguard.
   const positionBlocks = modelTrim.pickguard !== null && positionInvalid.size > 0;
@@ -783,6 +789,8 @@ export function Designer({
                 woods={woods}
                 parts={parts}
                 onChange={(slot, partId) => setWoods((before) => ({ ...before, [slot]: partId }))}
+                backStrip={!noBackStrip}
+                onBackStrip={(on) => setNoBackStrip(!on)}
               />
             </div>
           )}

@@ -25,6 +25,8 @@ export interface DesignTrim {
   readonly position: PickguardPosition;
   /** No pickguard at all (design-trim: No Pickguard); the pickguard part is then null. */
   readonly noPickguard: boolean;
+  /** No centre strip on a two-piece back (design-woods: Back Centre Strip). */
+  readonly noBackStrip: boolean;
 }
 
 /** The headstock and bridge shapes of a design (guitar-design: Bridge and Headstock Shapes). */

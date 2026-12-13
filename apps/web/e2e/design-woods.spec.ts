@@ -211,6 +211,25 @@ test.describe("saving the woods", () => {
     await expect(fitOf(page, "top")).toBeVisible();
   });
 
+  test("removes the back's centre strip and keeps it removed", async ({ page }) => {
+    const design = await openDesign(page);
+    const strip = page.getByRole("switch", { name: w.backStrip });
+    await expect(strip).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByText(w.backStripHint)).toBeVisible();
+    await strip.click();
+    await expect(strip).toHaveAttribute("aria-checked", "false");
+    await expect(unsaved(page)).toHaveText(d.detail.unsaved);
+    await saveButton(page).click();
+    await expect(toasts(page)).toContainText(d.detail.saved);
+    expect((await stored(design.id)).no_back_strip).toBe(true);
+
+    await page.reload();
+    await expect(page.getByRole("switch", { name: w.backStrip })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+  });
+
   test("asks before leaving an unsaved choice, and discards it", async ({ page }) => {
     await seedWoodParts();
     const design = await openDesign(page);

@@ -188,6 +188,10 @@ describe("Photo materials", () => {
     expect(contexts.at(-1)?.fills).toContain(finish.solid.ivoroid);
     woods.photoMaterial("top", "https://p/b.jpg", 2, surface, () => {});
     expect(contexts.at(-1)?.fills).not.toContain(finish.solid.ivoroid);
+    // Back Centre Strip: a design without one draws the bookmatched photo alone.
+    const plain = woods.photoMaterial("back", "https://p/b.jpg", 2, surface, () => {}, false);
+    expect(contexts.at(-1)?.fills).not.toContain(finish.solid.ivoroid);
+    expect(woods.photoMaterial("back", "https://p/b.jpg", 2, surface, () => {}, false)).toBe(plain);
   });
 
   it("shows the photo under blonde shellac, before the centre strip", async () => {

@@ -56,6 +56,7 @@ describe("trim columns", () => {
     pickguard_offset_y_mm: -12.5,
     pickguard_rotation_deg: 15,
     no_pickguard: false,
+    no_back_strip: true,
   };
 
   it("reads a row's trim", () => {
@@ -64,8 +65,12 @@ describe("trim columns", () => {
       pickguard: null,
       position: { across: 5, along: -12.5, rotation: 15 },
       noPickguard: false,
+      noBackStrip: true,
     });
     expect(rowTrim({})).toEqual(NO_TRIM);
+    // design-woods: Back Centre Strip, kept by default.
+    expect(NO_TRIM.noBackStrip).toBe(false);
+    expect(sameTrim({ ...NO_TRIM, noBackStrip: true }, NO_TRIM)).toBe(false);
   });
 
   it("reads no pickguard, but never with a pickguard part", () => {

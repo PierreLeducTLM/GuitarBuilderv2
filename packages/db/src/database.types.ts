@@ -206,6 +206,7 @@ export type Database = {
           bridge_shape: string;
           fretboard_part_id: string | null;
           neck_part_id: string | null;
+          no_back_strip: boolean;
           no_pickguard: boolean;
           heel_style: string;
           heel_length_mm: number;
@@ -262,6 +263,7 @@ export type Database = {
           bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
+          no_back_strip?: boolean;
           no_pickguard?: boolean;
           heel_style?: string;
           heel_length_mm?: number;
@@ -317,6 +319,7 @@ export type Database = {
           bridge_shape?: string;
           fretboard_part_id?: string | null;
           neck_part_id?: string | null;
+          no_back_strip?: boolean;
           no_pickguard?: boolean;
           heel_style?: string;
           heel_length_mm?: number;

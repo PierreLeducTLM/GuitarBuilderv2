@@ -1119,7 +1119,10 @@
         "thickness": "Épaisseur non mesurée"
       },
       "shownDefault": "La vue 3D montre le bois par défaut pour cette pièce.",
-      "shownPhoto": "La vue 3D montre la photo de cette pièce."
+      "shownPhoto": "La vue 3D montre la photo de cette pièce.",
+      "backStrip": "Filet central du fond",
+      "backStripHint": "Un filet ivoroïde et noir au milieu d’un fond en deux pièces.",
+      "backStripOnePiece": "Un fond d’une pièce n’a pas de filet central."
     },
     "trace": {
       "open": "Tracer depuis une photo",

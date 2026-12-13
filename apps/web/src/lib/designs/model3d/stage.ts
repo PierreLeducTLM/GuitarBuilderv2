@@ -36,6 +36,7 @@ import {
 } from "./geometry";
 import { presetCamera, type ViewPreset } from "./views";
 import {
+  DEFAULT_BACK_WOOD,
   isPhotoSlot,
   type ModelTrim,
   NO_MODEL_TRIM,
@@ -248,6 +249,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
           : null;
     if (veneer && options.woods) return options.woods.veneer(veneer);
     const slot = slotOf(name);
+    // Only a two-piece back has a centre strip, unless the design has none (Back Centre Strip).
+    const strip = !(slot === "back" && trim.noBackStrip);
     // A part's photo, once loaded, takes the place of its species (Part Photos on the Model).
     const photo = slot ? slotPhoto(slot, woods[slot]) : null;
     if (slot && isPhotoSlot(slot) && photo && options.woods && surfaces) {
@@ -259,12 +262,17 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
         () => {
           if (!disposed) applyMaterials();
         },
+        strip,
       );
       if (material) return material;
     }
     const wood = slot ? slotWood(slot, woods[slot]) : null;
+    // The default back without its strip: the default wood's species texture, two pieces.
+    if (slot === "back" && !wood && !strip && options.woods) {
+      return options.woods.material("back", DEFAULT_BACK_WOOD, 2, false);
+    }
     if (!slot || !wood || !options.woods) return options.finish.materials[PART_MATERIAL[name]];
-    return options.woods.material(slot, wood, woods[slot]?.pieces ?? 1);
+    return options.woods.material(slot, wood, woods[slot]?.pieces ?? 1, strip);
   }
 
   /** Turns the guitar about the Z axis, through the body's neck end. */

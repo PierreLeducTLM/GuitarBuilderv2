@@ -9,10 +9,11 @@ import {
   type WoodSlot,
   woodNeed,
 } from "@gb/geometry";
-import { Chip, SelectField } from "@gb/ui";
+import { Chip, SelectField, Switch } from "@gb/ui";
 import { ChevronDown } from "lucide-react";
 import type { Route } from "next";
 import { useFormatter, useTranslations } from "next-intl";
+import { Fragment } from "react";
 import { GuardedLink } from "@/components/shell/NavigationGuard";
 import { isPhotoSlot, SLOT_DEFAULT, SPECIES_WOOD } from "@/lib/designs/model3d/woods";
 import type { DesignWoods as Woods } from "@/lib/designs/types";
@@ -24,6 +25,9 @@ export interface DesignWoodsProps {
   woods: Woods;
   parts: readonly WoodPart[];
   onChange: (slot: WoodSlot, partId: string | null) => void;
+  /** Whether a two-piece back has its centre strip (Back Centre Strip). */
+  backStrip: boolean;
+  onBackStrip: (on: boolean) => void;
 }
 
 const LINK =
@@ -39,8 +43,15 @@ function useMillimetres() {
   return { one, pair };
 }
 
-/** design-woods: Woods Section, Wood Needs and Fit Check. */
-export function DesignWoods({ design, woods, parts, onChange }: DesignWoodsProps) {
+/** design-woods: Woods Section, Wood Needs and Fit Check, Back Centre Strip. */
+export function DesignWoods({
+  design,
+  woods,
+  parts,
+  onChange,
+  backStrip,
+  onBackStrip,
+}: DesignWoodsProps) {
   const t = useTranslations("designs.woods");
   const tParts = useTranslations("parts");
   const mm = useMillimetres();
@@ -61,6 +72,19 @@ export function DesignWoods({ design, woods, parts, onChange }: DesignWoodsProps
     return t(`small.${problem.dimension}`, { value, need });
   };
 
+  // A one-piece back has no strip to remove.
+  const back = parts.find((part) => part.category === "back" && part.id === woods.back);
+  const onePieceBack = back?.pieces === 1;
+  const stripSwitch = (
+    <Switch
+      label={t("backStrip")}
+      description={t(onePieceBack ? "backStripOnePiece" : "backStripHint")}
+      checked={backStrip && !onePieceBack}
+      disabled={onePieceBack}
+      onCheckedChange={onBackStrip}
+    />
+  );
+
   return (
     <details
       open
@@ -76,69 +100,78 @@ export function DesignWoods({ design, woods, parts, onChange }: DesignWoodsProps
       </summary>
       <div className="flex flex-col gap-5 px-4 pt-1 pb-4">
         <p className="text-sm text-fg-dim">{t("hint")}</p>
-        {WOOD_SLOTS.map((slot) => {
-          const offered = parts.filter((part) => part.category === slot);
-          const chosen = offered.find((part) => part.id === woods[slot]) ?? null;
-          const label = tParts(`category.${slot}`);
-          if (offered.length === 0) {
-            return (
-              <div key={slot} data-slot={slot} className="flex flex-col gap-1">
-                <p className="text-sm font-semibold text-fg">{label}</p>
-                <p className="text-sm text-fg-dim">{t("none")}</p>
-                <GuardedLink href={"/parts" as Route} className={LINK}>
-                  {t("addParts")}
-                </GuardedLink>
-              </div>
-            );
-          }
-          const need = chosen ? woodNeed(design, slot, chosen.pieces) : null;
-          const fit = chosen && need ? checkFit(need, chosen) : null;
-          const shownPhoto = Boolean(chosen?.photoUrl) && isPhotoSlot(slot);
-          const shownDefault =
-            chosen && !shownPhoto && (!chosen.species || !SPECIES_WOOD[chosen.species]);
-          return (
-            <div key={slot} data-slot={slot} className="flex flex-col gap-2">
-              <SelectField
-                label={label}
-                value={chosen?.id ?? ""}
-                onChange={(event) => onChange(slot, event.target.value || null)}
-              >
-                <option value="">
-                  {t("default", { wood: t(`defaultWood.${SLOT_DEFAULT[slot]}`) })}
-                </option>
-                {offered.map((part) => (
-                  <option key={part.id} value={part.id}>
-                    {part.species
-                      ? t("option", { name: part.name, species: tParts(`species.${part.species}`) })
-                      : part.name}
-                  </option>
-                ))}
-              </SelectField>
-              {chosen && need && fit ? (
-                <div className="flex flex-col gap-1.5" data-testid={`fit-${slot}`}>
-                  <p className="font-mono text-sm text-fg-dim">{needText(need, slot)}</p>
-                  {fit.fits ? (
-                    <Chip tone="done" className="w-fit">
-                      {t("fits")}
-                    </Chip>
-                  ) : (
-                    <ul className="flex flex-col gap-1 text-sm text-danger-ink">
-                      {fit.problems.map((problem) => (
-                        <li key={problem.dimension}>{problemText(problem)}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {shownPhoto ? <p className="text-sm text-fg-dim">{t("shownPhoto")}</p> : null}
-                  {shownDefault ? <p className="text-sm text-fg-dim">{t("shownDefault")}</p> : null}
-                  <GuardedLink href={`/parts/${chosen.id}` as Route} className={LINK}>
-                    {t("openPart", { name: chosen.name })}
-                  </GuardedLink>
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
+        {WOOD_SLOTS.map((slot) =>
+          slot === "back" ? (
+            <Fragment key={slot}>
+              {slotChoice(slot)}
+              {stripSwitch}
+            </Fragment>
+          ) : (
+            slotChoice(slot)
+          ),
+        )}
       </div>
     </details>
   );
+
+  function slotChoice(slot: WoodSlot) {
+    const offered = parts.filter((part) => part.category === slot);
+    const chosen = offered.find((part) => part.id === woods[slot]) ?? null;
+    const label = tParts(`category.${slot}`);
+    if (offered.length === 0) {
+      return (
+        <div key={slot} data-slot={slot} className="flex flex-col gap-1">
+          <p className="text-sm font-semibold text-fg">{label}</p>
+          <p className="text-sm text-fg-dim">{t("none")}</p>
+          <GuardedLink href={"/parts" as Route} className={LINK}>
+            {t("addParts")}
+          </GuardedLink>
+        </div>
+      );
+    }
+    const need = chosen ? woodNeed(design, slot, chosen.pieces) : null;
+    const fit = chosen && need ? checkFit(need, chosen) : null;
+    const shownPhoto = Boolean(chosen?.photoUrl) && isPhotoSlot(slot);
+    const shownDefault =
+      chosen && !shownPhoto && (!chosen.species || !SPECIES_WOOD[chosen.species]);
+    return (
+      <div key={slot} data-slot={slot} className="flex flex-col gap-2">
+        <SelectField
+          label={label}
+          value={chosen?.id ?? ""}
+          onChange={(event) => onChange(slot, event.target.value || null)}
+        >
+          <option value="">{t("default", { wood: t(`defaultWood.${SLOT_DEFAULT[slot]}`) })}</option>
+          {offered.map((part) => (
+            <option key={part.id} value={part.id}>
+              {part.species
+                ? t("option", { name: part.name, species: tParts(`species.${part.species}`) })
+                : part.name}
+            </option>
+          ))}
+        </SelectField>
+        {chosen && need && fit ? (
+          <div className="flex flex-col gap-1.5" data-testid={`fit-${slot}`}>
+            <p className="font-mono text-sm text-fg-dim">{needText(need, slot)}</p>
+            {fit.fits ? (
+              <Chip tone="done" className="w-fit">
+                {t("fits")}
+              </Chip>
+            ) : (
+              <ul className="flex flex-col gap-1 text-sm text-danger-ink">
+                {fit.problems.map((problem) => (
+                  <li key={problem.dimension}>{problemText(problem)}</li>
+                ))}
+              </ul>
+            )}
+            {shownPhoto ? <p className="text-sm text-fg-dim">{t("shownPhoto")}</p> : null}
+            {shownDefault ? <p className="text-sm text-fg-dim">{t("shownDefault")}</p> : null}
+            <GuardedLink href={`/parts/${chosen.id}` as Route} className={LINK}>
+              {t("openPart", { name: chosen.name })}
+            </GuardedLink>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 }

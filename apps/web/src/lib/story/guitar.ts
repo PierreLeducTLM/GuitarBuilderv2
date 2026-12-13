@@ -112,7 +112,7 @@ export async function readStoryGuitar(
       else pickguard = { motif: motif as PickguardMotif, photo };
     }
   }
-  const { noPickguard, position } = stored.trim;
+  const { noPickguard, noBackStrip, position } = stored.trim;
   return {
     design: {
       ...stored.values,
@@ -122,7 +122,13 @@ export async function readStoryGuitar(
       neckDetails: stored.neck,
     },
     woods,
-    trim: { rosette, pickguard: noPickguard ? null : pickguard, position, noPickguard },
+    trim: {
+      rosette,
+      pickguard: noPickguard ? null : pickguard,
+      position,
+      noPickguard,
+      noBackStrip,
+    },
   };
 }
 

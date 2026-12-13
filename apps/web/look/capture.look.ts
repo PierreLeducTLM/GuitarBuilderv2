@@ -544,7 +544,7 @@ test("captures bare photos under shellac", async ({ page }) => {
   const ids: Record<string, string> = {};
   const plain: Record<string, string> = {};
   for (const slot of ["top", "back", "sides"] as const) {
-    const name = "1765500000001_bare.png";
+    const name = "1765500000001_barewood.png";
     const part = await fakeSupabase.seedPart({
       ownerEmail: LUTHIER.email,
       name: `Bare ${slot}`,
@@ -574,13 +574,28 @@ test("captures bare photos under shellac", async ({ page }) => {
     name: "Species",
     ...plain,
   });
-  const { writeFile } = await import("node:fs/promises");
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  await mkdir(OUT, { recursive: true });
   await writeFile(`${OUT}/shellac-bare-top.png`, photos.top);
   await writeFile(`${OUT}/shellac-bare-back.png`, photos.back);
   await signIn(page, LUTHIER, `/designs/${withPhotos.id}?view=3d`);
+  // no-back-strip: the same photos on a back without its centre strip.
+  const withoutStrip = await fakeSupabase.seedDesign({
+    ownerEmail: LUTHIER.email,
+    name: "Plain",
+    ...ids,
+    no_back_strip: true,
+  });
+  const defaultWithoutStrip = await fakeSupabase.seedDesign({
+    ownerEmail: LUTHIER.email,
+    name: "Default",
+    no_back_strip: true,
+  });
   for (const [design, label] of [
     [withPhotos, "Photos"],
     [withSpecies, "Species"],
+    [withoutStrip, "Plain"],
+    [defaultWithoutStrip, "Default"],
   ] as const) {
     await page.goto(`/designs/${design.id}?view=3d`);
     await expect(model(page, label)).toBeVisible({ timeout: 30_000 });

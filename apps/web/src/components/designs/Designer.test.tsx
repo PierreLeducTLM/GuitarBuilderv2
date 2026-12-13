@@ -519,6 +519,20 @@ describe("Rosette and pickguard", () => {
     expect(screen.getByTestId("unsaved")).toBeTruthy();
   });
 
+  it("removes the back strip, and saves it", async () => {
+    const user = userEvent.setup();
+    address.search = "view=3d";
+    renderDesigner();
+    const strip = screen.getByRole("switch", { name: "Back centre strip" });
+    expect(strip.getAttribute("aria-checked")).toBe("true");
+    await user.click(strip);
+    expect(shownTrim().noBackStrip).toBe(true);
+    expect(screen.getByTestId("unsaved")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Design saved")).toBeTruthy();
+    expect(updates).toEqual([expect.objectContaining({ no_back_strip: true })]);
+  });
+
   it("is not shown to a read-only viewer, whose model keeps the defaults", () => {
     address.search = "view=3d";
     renderDesigner(true);
@@ -528,6 +542,7 @@ describe("Rosette and pickguard", () => {
       pickguard: null,
       position: { across: 0, along: 0, rotation: 0 },
       noPickguard: false,
+      noBackStrip: false,
     });
   });
 
@@ -546,6 +561,23 @@ describe("Rosette and pickguard", () => {
       </AppProviders>,
     );
     expect(shownTrim().noPickguard).toBe(true);
+  });
+
+  it("shows a read-only viewer a design without a back strip", () => {
+    address.search = "view=3d";
+    renderWithIntl(
+      <AppProviders>
+        <NavigationGuardProvider>
+          <Designer
+            design={{ ...design, trim: { ...design.trim, noBackStrip: true } }}
+            readOnly
+            parts={[]}
+            trimParts={[]}
+          />
+        </NavigationGuardProvider>
+      </AppProviders>,
+    );
+    expect(shownTrim().noBackStrip).toBe(true);
   });
 });
 
