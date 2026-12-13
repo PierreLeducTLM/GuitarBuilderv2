@@ -424,3 +424,58 @@ test("captures a traced bridge", async ({ page }) => {
   const { writeFile } = await import("node:fs/promises");
   await writeFile(`${OUT}/traced-bridge-3d.png`, shot);
 });
+
+// story-guitar: the guitar a shared story shows, its five photos and the 3D viewer page,
+// as an anonymous visitor sees them.
+test("captures a shared guitar on its story", async ({ page }) => {
+  const { encodeRgbPng } = await import("../e2e/png");
+  await seedAccounts();
+  const topPhoto = encodeRgbPng(600, 900, (x) =>
+    Math.sin(x * 0.9) > 0.6 ? [196, 160, 110] : [226, 196, 150],
+  );
+  const top = await fakeSupabase.seedPart({
+    ownerEmail: LUTHIER.email,
+    name: "Sitka top",
+    category: "top",
+    species: "spruce",
+    pieces: 2,
+    photos: ["1765600000002_sitkatop.png"],
+  });
+  await fakeSupabase.seedPartObject(`${top.id}/1765600000002_sitkatop.png`, topPhoto);
+  const back = await fakeSupabase.seedPart({
+    ownerEmail: LUTHIER.email,
+    name: "Koa back",
+    category: "back",
+    species: "koa",
+    pieces: 2,
+  });
+  const design = await fakeSupabase.seedDesign({
+    ownerEmail: LUTHIER.email,
+    name: "OM #1",
+    top_part_id: top.id,
+    back_part_id: back.id,
+  });
+  const token = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
+  await fakeSupabase.seedBuild({
+    ownerEmail: LUTHIER.email,
+    name: "OM for Claire",
+    guitar_type: "steel_string",
+    design_id: design.id,
+    share_token: token,
+    share_design: true,
+  });
+  await page.goto(`/story/${token}`);
+  const photos = page.getByRole("list", { name: en.story.guitar.photos });
+  await expect(photos).toBeVisible({ timeout: 30_000 });
+  await page
+    .getByRole("region", { name: en.story.guitar.title })
+    .screenshot({ path: `${OUT}/story-guitar-section.png` });
+  await photos.getByRole("button").first().click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/story-guitar-lightbox.png` });
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: en.story.guitar.open }).click();
+  await expect(model(page, "OM for Claire")).toBeVisible({ timeout: 30_000 });
+  await settled(page, "OM for Claire");
+  await page.screenshot({ path: `${OUT}/story-guitar-viewer.png` });
+});

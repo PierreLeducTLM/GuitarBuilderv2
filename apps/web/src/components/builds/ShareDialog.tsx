@@ -4,13 +4,15 @@ import { Button, buttonClasses, DialogFrame, Switch, TextField, useToast } from 
 import { Check, Copy, ExternalLink, Link2Off } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { readShareToken, setSharing } from "@/lib/builds/sharing";
+import { readShareDesign, readShareToken, setShareDesign, setSharing } from "@/lib/builds/sharing";
 
 const COPIED_MS = 2000;
 
 export interface ShareDialogProps {
   buildId: string;
   buildName: string;
+  /** Whether the build has a linked design, which the story can show. */
+  hasDesign: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -18,7 +20,7 @@ export interface ShareDialogProps {
 type ShareState =
   | { status: "loading" }
   | { status: "failed" }
-  | { status: "ready"; token: string | null };
+  | { status: "ready"; token: string | null; showGuitar: boolean };
 
 /**
  * build-story-sharing: Share Dialog, Enable Sharing, Share Link Actions, Disable Sharing.
@@ -29,7 +31,7 @@ export function ShareDialog(props: ShareDialogProps) {
   return props.open ? <OpenShareDialog {...props} /> : null;
 }
 
-function OpenShareDialog({ buildId, buildName, onOpenChange }: ShareDialogProps) {
+function OpenShareDialog({ buildId, buildName, hasDesign, onOpenChange }: ShareDialogProps) {
   const t = useTranslations("builds.share");
   const tDialog = useTranslations("dialog");
   const toast = useToast();
@@ -37,8 +39,12 @@ function OpenShareDialog({ buildId, buildName, onOpenChange }: ShareDialogProps)
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    readShareToken(buildId).then((result) =>
-      setState(result.ok ? { status: "ready", token: result.token } : { status: "failed" }),
+    Promise.all([readShareToken(buildId), readShareDesign(buildId)]).then(([result, showGuitar]) =>
+      setState(
+        result.ok && showGuitar !== null
+          ? { status: "ready", token: result.token, showGuitar }
+          : { status: "failed" },
+      ),
     );
   }, [buildId]);
 
@@ -50,7 +56,23 @@ function OpenShareDialog({ buildId, buildName, onOpenChange }: ShareDialogProps)
       toast.show({ type: "error", message: t(enabled ? "enableFailed" : "disableFailed") });
       return;
     }
-    setState({ status: "ready", token: result.token });
+    setState((current) => ({
+      status: "ready",
+      token: result.token,
+      showGuitar: current.status === "ready" && current.showGuitar,
+    }));
+  }
+
+  // build-story-sharing: Show the Guitar Switch.
+  async function changeShowGuitar(on: boolean) {
+    setPending(true);
+    const saved = await setShareDesign(buildId, on);
+    setPending(false);
+    if (!saved) {
+      toast.show({ type: "error", message: t("guitarFailed") });
+      return;
+    }
+    setState((current) => (current.status === "ready" ? { ...current, showGuitar: on } : current));
   }
 
   const link =
@@ -86,6 +108,15 @@ function OpenShareDialog({ buildId, buildName, onOpenChange }: ShareDialogProps)
               <p className="text-sm text-fg-dim">{t("disabledHint")}</p>
             </div>
           </div>
+        ) : null}
+        {link && state.status === "ready" ? (
+          <Switch
+            label={t("showGuitar")}
+            description={t(hasDesign ? "showGuitarOn" : "showGuitarNoDesign")}
+            checked={hasDesign && state.showGuitar}
+            disabled={!hasDesign || pending}
+            onCheckedChange={changeShowGuitar}
+          />
         ) : null}
         {link ? <ShareLink link={link} /> : null}
       </div>

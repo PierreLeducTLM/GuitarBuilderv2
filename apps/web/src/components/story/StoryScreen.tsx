@@ -3,9 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { displayGraph } from "@/lib/sequence/variant";
+import type { StoryGuitar } from "@/lib/story/guitar";
 import { type Story, storyTimeline } from "@/lib/story/story";
 import { shouldNotify } from "@/lib/story/updates";
 import { registerStoryWorker } from "@/lib/story/worker";
+import { StoryGuitarPhotos } from "./StoryGuitarPhotos";
 import { StoryUpdates } from "./StoryUpdates";
 import { StoryView } from "./StoryView";
 import { useStory } from "./useStory";
@@ -14,6 +16,8 @@ import { useStorySignals } from "./useStorySignals";
 export interface StoryScreenProps {
   token: string;
   initial: Story;
+  /** The guitar the owner shows, as the story was opened (Story Guitar Photos). */
+  guitar?: StoryGuitar | null;
 }
 
 /** Number of steps in a story's timeline. */
@@ -29,7 +33,7 @@ type NotificationRegistration = Pick<ServiceWorkerRegistration, "showNotificatio
  * story; a refresh that adds timeline steps shows a notification, and clicking one
  * brings the latest step into view.
  */
-export function StoryScreen({ token, initial }: StoryScreenProps) {
+export function StoryScreen({ token, initial, guitar = null }: StoryScreenProps) {
   const t = useTranslations("story.updates.notification");
   const { story, refresh } = useStory(token, initial);
   const [updatesOn, setUpdatesOn] = useState(false);
@@ -71,6 +75,11 @@ export function StoryScreen({ token, initial }: StoryScreenProps) {
     <StoryView
       story={story}
       headerAction={<StoryUpdates token={token} onChange={setUpdatesOn} />}
+      guitar={
+        guitar && story ? (
+          <StoryGuitarPhotos token={token} name={story.name} guitar={guitar} />
+        ) : null
+      }
     />
   );
 }

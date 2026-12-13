@@ -26,3 +26,32 @@ export function setSharing(buildId: string, enabled: boolean): Promise<ShareResu
     createClient().rpc("set_build_sharing", { p_build_id: buildId, p_enabled: enabled }),
   );
 }
+
+/** Whether the story shows the build's design (build-story-sharing: Show the Guitar Switch). */
+export async function readShareDesign(buildId: string): Promise<boolean | null> {
+  try {
+    const { data, error } = await createClient()
+      .from("builds")
+      .select("share_design")
+      .eq("id", buildId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data.share_design === true;
+  } catch {
+    return null;
+  }
+}
+
+/** Shows or hides the design on the story; resolves false when the server refuses. */
+export async function setShareDesign(buildId: string, on: boolean): Promise<boolean> {
+  try {
+    const { data, error } = await createClient()
+      .from("builds")
+      .update({ share_design: on })
+      .eq("id", buildId)
+      .select("id");
+    return !error && (data?.length ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}

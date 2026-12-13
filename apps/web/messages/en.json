@@ -156,6 +156,18 @@
         "title": "Update: {name}",
         "body": "New progress has been posted! Click to see."
       }
+    },
+    "guitar": {
+      "title": "The Guitar",
+      "preparing": "Preparing the photos…",
+      "photos": "Photos of the guitar",
+      "open": "Open the 3D viewer",
+      "openPhoto": "Open the {view} photo",
+      "alt": "{name}, {view} view",
+      "closeViewer": "Close photo",
+      "back": "Back to the story",
+      "viewerTitle": "{name} in 3D",
+      "described": "The guitar as designed for this build. Drag to turn it, or choose a view."
     }
   },
   "builds": {
@@ -206,7 +218,11 @@
       "done": "Done",
       "loadFailed": "Failed to load the sharing settings",
       "enableFailed": "Failed to enable sharing",
-      "disableFailed": "Failed to disable sharing"
+      "disableFailed": "Failed to disable sharing",
+      "showGuitar": "Show the guitar",
+      "showGuitarOn": "Clients see photos of the linked design and can turn it in 3D.",
+      "showGuitarNoDesign": "Link a design to this build to show the guitar.",
+      "guitarFailed": "Failed to update the guitar"
     },
     "actions": {
       "more": "More actions",

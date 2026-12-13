@@ -81,6 +81,7 @@ export const fakeSupabase = {
     failPartUpdate?: boolean;
     partUpdateDelayMs?: number;
     failPartDelete?: boolean;
+    failShareDesign?: boolean;
   }) {
     await fetch(`${FAKE_SUPABASE}/__test/config`, { method: "POST", body: JSON.stringify(config) });
   },
@@ -184,6 +185,10 @@ export interface SeedBuild {
   sequence_state?: Record<string, unknown>[];
   design_id?: string | null;
   id?: string;
+  /** Shares the build with this token (build-story-sharing). */
+  share_token?: string;
+  /** "Show the guitar" on its story (story-guitar). */
+  share_design?: boolean;
 }
 
 export interface StoredBuild {

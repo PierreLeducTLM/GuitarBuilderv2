@@ -187,6 +187,12 @@ A build can point to one of its owner's designs (`guitar-builds`: Build Design).
 
 "Open in wood calculator" opens `/wood-properties?design=<id>`, which starts the calculator with the design's body length and lower bout width as the target plate (`wood-panel-properties`: Plate Size from a Design). "Reset to defaults" or opening a saved panel removes the note.
 
+### The guitar on a build's story
+
+While a build is shared, its share dialog offers "Show the guitar" (`builds.share_design`, migration `supabase/migrations/20261223120000_story_guitar.sql`). It is off by default, needs a linked design, and only the owner can change it. With it on and a steel-string design, the public story shows "The Guitar" between the progress and the timeline: five views (Three-quarter, Front, Back, Playing position, Headstock) rendered in the visitor's browser by `shootGuitar` (`apps/web/src/lib/designs/model3d/shoot.ts`) with the design's woods, part photos, rosette and pickguard. "Open the 3D viewer" opens `/story/<token>/guitar`, the designer's 3D viewer on a page of its own, without the app's navigation.
+
+`get_story_guitar(token)` gives the guitar to anyone with the token: the design without its id, owner, name, dates or part ids, and for each part the model shows only its species, pieces, marks and the one photo it uses. The story's server signs those photos for one hour with `SUPABASE_SECRET_KEY` (or the legacy `SUPABASE_SERVICE_ROLE_KEY`), a server-only variable used for nothing else (`apps/web/src/lib/story/guitarServer.ts`). Without it, the guitar shows its wood species instead of the part photos.
+
 ## Parts
 
 "Parts" (`/parts`, under Tools) is the user's inventory of wood and hardware (`parts-inventory`): each part has a name, one of fifteen categories, a species and a linked wood panel for the seven wood categories, optional length, width and thickness in mm, one or two pieces, notes and up to eight photos. Parts are private to their owner, administrators included. They live in `public.parts` (migration `supabase/migrations/20261214120000_parts.sql`), which checks every value rule itself; a unit test (`apps/web/src/lib/parts/catalog.test.ts`) fails when the migration's categories, species and ranges and `apps/web/src/lib/parts/catalog.ts` disagree. Deleting a wood panel clears the parts linked to it.
@@ -287,6 +293,6 @@ The same command runs between any two local stacks with `LEGACY_DATABASE_URL`, `
 
 ## Deployment
 
-- **Web app:** a Vercel project imported from this repository with **Root Directory** `apps/web` and the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Production and Preview (Supabase's Vercel integration creates both). Every pull request gets a preview deployment.
+- **Web app:** a Vercel project imported from this repository with **Root Directory** `apps/web` and the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Production and Preview (Supabase's Vercel integration creates both). The server-only `SUPABASE_SECRET_KEY` signs the part photos of a guitar shown on a story; without it the story shows the wood species. Every pull request gets a preview deployment.
 - **Database:** `.github/workflows/deploy-db.yml` applies new migrations to the hosted Supabase project when they reach `main`. It needs the repository secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` and `SUPABASE_DB_PASSWORD`, and skips itself until they are set. It can also be run by hand from the Actions tab.
 - **Auth redirects:** in Supabase, Authentication → URL Configuration, set the Site URL to the production address and allow `http://localhost:3000/**` and the Vercel preview addresses.

@@ -156,6 +156,18 @@
         "title": "Mise à jour : {name}",
         "body": "Nouvel avancement publié ! Cliquez pour voir."
       }
+    },
+    "guitar": {
+      "title": "La guitare",
+      "preparing": "Préparation des photos…",
+      "photos": "Photos de la guitare",
+      "open": "Ouvrir la vue 3D",
+      "openPhoto": "Ouvrir la photo {view}",
+      "alt": "{name}, vue {view}",
+      "closeViewer": "Fermer la photo",
+      "back": "Retour à l’histoire",
+      "viewerTitle": "{name} en 3D",
+      "described": "La guitare telle que conçue pour cette fabrication. Faites-la tourner, ou choisissez une vue."
     }
   },
   "builds": {
@@ -206,7 +218,11 @@
       "done": "Terminé",
       "loadFailed": "Impossible de charger les paramètres de partage",
       "enableFailed": "Impossible d’activer le partage",
-      "disableFailed": "Impossible de désactiver le partage"
+      "disableFailed": "Impossible de désactiver le partage",
+      "showGuitar": "Montrer la guitare",
+      "showGuitarOn": "Vos clients voient des photos du modèle lié et peuvent le tourner en 3D.",
+      "showGuitarNoDesign": "Liez un modèle à cette fabrication pour montrer la guitare.",
+      "guitarFailed": "Échec de la mise à jour de la guitare"
     },
     "actions": {
       "more": "Plus d’actions",

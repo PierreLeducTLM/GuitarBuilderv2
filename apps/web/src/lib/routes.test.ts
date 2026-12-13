@@ -148,6 +148,7 @@ describe("classifyPath", () => {
     ["/references", "adminSection"],
     ["/admin", "adminSection"],
     ["/story/abc123", "story"],
+    ["/story/abc123/guitar", "story"],
     ["/sign-in", "signIn"],
     ["/auth/confirm", "authCallback"],
     ["/does-not-exist", "unknown"],
@@ -173,6 +174,7 @@ describe("classifyPath", () => {
     ["/admin/users", "unknown"],
     ["/story", "unknown"],
     ["/story/a/b", "unknown"],
+    ["/story/a/guitar/b", "unknown"],
   ])("%s is %s", (path, kind) => {
     expect(classifyPath(path)).toBe(kind);
   });

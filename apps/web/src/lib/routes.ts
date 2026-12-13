@@ -78,7 +78,8 @@ export type RouteKind =
 export function classifyPath(pathname: string): RouteKind {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   if (path === "/") return "root";
-  if (/^\/story\/[^/]+$/.test(path)) return "story";
+  // The story and its 3D viewer (build-story-sharing: Public Story Route, Story 3D Viewer).
+  if (/^\/story\/[^/]+(\/guitar)?$/.test(path)) return "story";
   if (path === SIGN_IN_ROUTE) return "signIn";
   if (path === "/auth/confirm") return "authCallback";
   if (path === "/references" || path === "/admin") return "adminSection";

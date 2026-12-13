@@ -60,6 +60,8 @@ export default defineConfig({
         NEXT_DIST_DIR: ".next-e2e",
         NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${FAKE_SUPABASE_PORT}`,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e-anon-key",
+        // Server-only: signs a shared guitar's part photos (story-guitar), as the fake server expects.
+        SUPABASE_SECRET_KEY: "e2e-secret-key",
         NEXT_TELEMETRY_DISABLED: "1",
       },
     },

@@ -47,7 +47,7 @@ The system SHALL show a full-screen loading indicator ("Loading...") while it de
 - **AND** neither the sign-in form nor the shell is shown yet
 
 ### Requirement: Public Build Story Route
-The system SHALL serve every URL of the form `/story/<share token>` without requiring sign-in and without the shell (no header, navigation, or user menu), whether or not the visitor has a session. The content and access rules of the story page are specified by the build-sharing capability.
+The system SHALL serve every URL of the form `/story/<share token>`, and its 3D viewer `/story/<share token>/guitar`, without requiring sign-in and without the shell (no header, navigation, or user menu), whether or not the visitor has a session. The content and access rules of these pages are specified by the build-sharing capability.
 
 #### Scenario: Anonymous visitor opens a story link
 - **GIVEN** no signed-in session exists
@@ -59,6 +59,11 @@ The system SHALL serve every URL of the form `/story/<share token>` without requ
 - **GIVEN** the user is signed in
 - **WHEN** the user opens `/story/abc123`
 - **THEN** the public story page is shown without the shell's header and navigation
+
+#### Scenario: Anonymous visitor opens the 3D viewer
+- **GIVEN** no signed-in session exists
+- **WHEN** the visitor opens `/story/abc123/guitar`
+- **THEN** the sign-in screen is not shown
 
 ### Requirement: Application Sections and URLs
 The system SHALL organize the signed-in application into four destinations, in this order: Builds, Tools, Assistant and You. Each destination and each section under it has a bookmarkable URL. Administrators additionally have the References and Admin sections. The URLs and labels (English / French) are listed in the scenarios.

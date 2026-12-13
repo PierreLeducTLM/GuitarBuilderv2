@@ -11,7 +11,7 @@
  *          POST /rest/v1/rpc/update_build_step, POST /rest/v1/rpc/build_photo_paths
  *          POST /rest/v1/rpc/set_build_sharing, POST /rest/v1/rpc/build_share_token,
  *          POST /rest/v1/rpc/get_build_story (without the variant filter, which the
- *          story page applies too)
+ *          story page applies too), POST /rest/v1/rpc/get_story_guitar
  *          GET|POST|PATCH|DELETE /rest/v1/wood_panels, GET /rest/v1/default_wood_panels,
  *          POST /rest/v1/rpc/load_default_wood_panels
  *          GET|POST|PATCH|DELETE /rest/v1/guitar_designs, GET|POST|PATCH|DELETE /rest/v1/parts
@@ -20,7 +20,8 @@
  *          GET|HEAD /storage/v1/object/public/step-photos/<path> (public read)
  *          POST /storage/v1/object/part-photos/<path> (upload), DELETE /storage/v1/object/part-photos
  *          (remove), POST /storage/v1/object/sign/part-photos[/<path>] (signed links) and
- *          GET /storage/v1/object/sign/part-photos/<path>?token=... (signed read); the bucket is private
+ *          GET /storage/v1/object/sign/part-photos/<path>?token=... (signed read); the bucket is private,
+ *          and the server-only key SERVICE_KEY ("e2e-secret-key") signs any part photo
  * Test control: POST /__test/reset, POST /__test/users, POST /__test/config,
  *          POST /__test/builds, GET /__test/builds, GET /__test/objects,
  *          POST /__test/wood_panels, POST /__test/wood_panels/remove, GET /__test/wood_panels, POST /__test/default_wood_panels
@@ -90,6 +91,7 @@ interface Build {
   sequence_state: Record<string, unknown>[];
   share_enabled: boolean;
   share_token: string | null;
+  share_design: boolean;
   design_id: string | null;
   created_at: string;
   updated_at: string;
@@ -164,6 +166,8 @@ interface Config {
   partUpdateDelayMs: number;
   /** Refuse part deletion (Delete Part). */
   failPartDelete: boolean;
+  /** Refuse "Show the guitar" changes (story-guitar: Show the Guitar Switch). */
+  failShareDesign: boolean;
 }
 
 const users = new Map<string, User>();
@@ -210,6 +214,7 @@ const defaults: Config = {
   failPartUpdate: false,
   partUpdateDelayMs: 0,
   failPartDelete: false,
+  failShareDesign: false,
 };
 let config: Config = { ...defaults };
 /** "<METHOD> <table>" of every REST request since the last reset. */
@@ -343,6 +348,7 @@ const BUILD_COLUMNS = [
   "bobo_neck",
   "sequence_state",
   "share_enabled",
+  "share_design",
   "design_id",
   "created_at",
   "updated_at",
@@ -1387,6 +1393,7 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
         sequence_state: [],
         share_enabled: false,
         share_token: null,
+        share_design: false,
         design_id: null,
         created_at: now,
         updated_at: now,
@@ -1396,13 +1403,16 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
     }
     case "PATCH": {
       const input = await body(request);
-      const allowed = ["guitar_type", "bobo_neck", "design_id"];
+      const allowed = ["guitar_type", "bobo_neck", "design_id", "share_design"];
       if (!viewer || Object.keys(input).some((column) => !allowed.includes(column))) {
         return restError(response, 401, "42501", "permission denied for table builds");
       }
       const rows = filterRows(readableBuilds(viewer), params).filter(
         (b) => b.owner_id === viewer.id,
       );
+      if ("share_design" in input && config.failShareDesign) {
+        return restError(response, 500, "XX000", "fake-supabase: share design failure");
+      }
       if ("guitar_type" in input && !isGuitarType(input.guitar_type)) {
         return restError(response, 403, "42501", "new row violates row-level security policy");
       }
@@ -1417,6 +1427,7 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
         if ("design_id" in input) row.design_id = (input.design_id ?? null) as string | null;
         if ("guitar_type" in input) row.guitar_type = input.guitar_type as Build["guitar_type"];
         if ("bobo_neck" in input) row.bobo_neck = input.bobo_neck === true;
+        if ("share_design" in input) row.share_design = input.share_design === true;
         row.updated_at = new Date().toISOString();
       }
       return sendRows(
@@ -1449,6 +1460,9 @@ const ONE_PIXEL_PNG =
 const PART_PHOTO_PATH = /^[0-9a-f-]{36}\/[0-9]{1,16}_[a-z0-9]{8}\.(jpg|png|webp)$/;
 
 /** Whether `path` is <part id>/<file> for a part the user owns (the Storage policies). */
+/** The server-only key the app signs shared guitars' photos with (SUPABASE_SECRET_KEY). */
+const SERVICE_KEY = "e2e-secret-key";
+
 function ownsPartPhotoPath(user: User | undefined, path: string): boolean {
   if (!user || !PART_PHOTO_PATH.test(path)) return false;
   return parts.get(path.split("/")[0] ?? "")?.owner_id === user.id;
@@ -1467,6 +1481,7 @@ async function handlePartStorage(
   url: URL,
 ): Promise<boolean> {
   const viewer = bearerUser(request);
+  const service = request.headers.authorization?.replace(/^Bearer\s+/i, "") === SERVICE_KEY;
   const objectPrefix = `/storage/v1/object/${PART_BUCKET}/`;
   const signPrefix = `/storage/v1/object/sign/${PART_BUCKET}`;
 
@@ -1490,7 +1505,7 @@ async function handlePartStorage(
       response,
       200,
       list.map((path) =>
-        partObjects.has(path) && ownsPartPhotoPath(viewer, path)
+        partObjects.has(path) && (service || ownsPartPhotoPath(viewer, path))
           ? { path, signedURL: signedLink(path), error: null }
           : {
               path,
@@ -1687,8 +1702,9 @@ const server = createServer(async (request, response) => {
           guitar_type: (input.guitar_type ?? null) as Build["guitar_type"],
           bobo_neck: input.bobo_neck !== false,
           sequence_state: (input.sequence_state ?? []) as Build["sequence_state"],
-          share_enabled: false,
-          share_token: null,
+          share_enabled: typeof input.share_token === "string",
+          share_token: typeof input.share_token === "string" ? input.share_token : null,
+          share_design: input.share_design === true,
           design_id: (input.design_id ?? null) as string | null,
           created_at: created,
           updated_at: String(input.updated_at ?? created),
@@ -1875,6 +1891,53 @@ const server = createServer(async (request, response) => {
             entry.completed === true ? entry : { key: entry.key, completed: false },
           ),
         });
+      }
+
+      case "POST /rest/v1/rpc/get_story_guitar": {
+        const input = await body(request);
+        const build = [...builds.values()].find(
+          (candidate) =>
+            candidate.share_enabled &&
+            candidate.share_token === input.p_token &&
+            candidate.share_design,
+        );
+        const design = build?.design_id ? designs.get(build.design_id) : undefined;
+        if (!build || !design || design.owner_id !== build.owner_id)
+          return send(response, 200, null);
+        if (design.guitar_type !== "steel_string") return send(response, 200, null);
+        const slots = [
+          ...["top", "back", "sides", "neck", "fretboard", "bridge", "binding"].map((slot) => ({
+            slot,
+            trim: false,
+          })),
+          { slot: "rosette", trim: true },
+          { slot: "pickguard", trim: true },
+        ];
+        const shown = slots.flatMap(({ slot, trim }) => {
+          const part = parts.get(String(design[`${slot}_part_id`] ?? ""));
+          if (!part || part.owner_id !== design.owner_id || part.category !== slot) return [];
+          const motif = (part.motif ?? null) as Record<string, unknown> | null;
+          if (trim && !motif) return [];
+          return [
+            {
+              slot,
+              partId: part.id,
+              species: trim ? null : part.species,
+              pieces: part.pieces,
+              photo: trim
+                ? String(motif?.photo)
+                : ["top", "back", "sides"].includes(slot)
+                  ? (part.photos[0] ?? null)
+                  : null,
+              motif: trim ? motif : null,
+            },
+          ];
+        });
+        const hidden = new Set(["id", "owner_id", "name", "created_at", "updated_at"]);
+        const row = Object.fromEntries(
+          Object.entries(design).filter(([key]) => !hidden.has(key) && !key.endsWith("_part_id")),
+        );
+        return send(response, 200, { design: row, parts: shown });
       }
 
       case "POST /rest/v1/rpc/build_photo_paths": {

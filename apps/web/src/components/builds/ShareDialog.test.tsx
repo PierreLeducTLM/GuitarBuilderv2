@@ -14,10 +14,14 @@ const TOKEN = "dddddddd-0000-4000-8000-00000000000d";
 const sharing = vi.hoisted(() => ({
   read: vi.fn<(buildId: string) => Promise<ShareResult>>(),
   set: vi.fn<(buildId: string, enabled: boolean) => Promise<ShareResult>>(),
+  readGuitar: vi.fn<(buildId: string) => Promise<boolean | null>>(),
+  setGuitar: vi.fn<(buildId: string, on: boolean) => Promise<boolean>>(),
 }));
 vi.mock("@/lib/builds/sharing", () => ({
   readShareToken: (buildId: string) => sharing.read(buildId),
   setSharing: (buildId: string, enabled: boolean) => sharing.set(buildId, enabled),
+  readShareDesign: (buildId: string) => sharing.readGuitar(buildId),
+  setShareDesign: (buildId: string, on: boolean) => sharing.setGuitar(buildId, on),
 }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 
@@ -33,14 +37,20 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function ShareHarness() {
+function ShareHarness({ hasDesign }: { hasDesign: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}>
         open share
       </button>
-      <ShareDialog buildId="build-1" buildName="OM #3" open={open} onOpenChange={setOpen} />
+      <ShareDialog
+        buildId="build-1"
+        buildName="OM #3"
+        hasDesign={hasDesign}
+        open={open}
+        onOpenChange={setOpen}
+      />
     </>
   );
 }
@@ -49,12 +59,16 @@ function setup({
   stored = { ok: true, token: null } as ShareResult,
   locale = "en" as TestLocale,
   user = userEvent.setup(),
+  hasDesign = true,
+  showGuitar = false as boolean | null,
 } = {}) {
   sharing.read.mockReset().mockResolvedValue(stored);
   sharing.set.mockReset();
+  sharing.readGuitar.mockReset().mockResolvedValue(showGuitar);
+  sharing.setGuitar.mockReset();
   renderWithIntl(
     <AppProviders>
-      <ShareHarness />
+      <ShareHarness hasDesign={hasDesign} />
     </AppProviders>,
     { locale },
   );
@@ -225,5 +239,70 @@ describe("ShareDialog", () => {
       screen.getByRole("link", { name: "Aperçu de l’histoire de la fabrication" }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Terminé" })).toBeTruthy();
+  });
+});
+
+describe("ShareDialog: Show the guitar", () => {
+  it("is offered only while sharing is on, off by default", async () => {
+    const user = setup();
+    await openDialog(user);
+    expect(screen.queryByRole("switch", { name: "Show the guitar" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    sharing.read.mockResolvedValue({ ok: true, token: TOKEN });
+    await openDialog(user);
+    const guitar = screen.getByRole("switch", { name: "Show the guitar" });
+    expect(guitar.getAttribute("aria-checked")).toBe("false");
+    expect(guitar.hasAttribute("disabled")).toBe(false);
+    expect(
+      screen.getByText("Clients see photos of the linked design and can turn it in 3D."),
+    ).toBeTruthy();
+  });
+
+  it("turns the guitar on and keeps it shown", async () => {
+    const user = setup({ stored: { ok: true, token: TOKEN } });
+    await openDialog(user);
+    sharing.setGuitar.mockResolvedValue(true);
+    await user.click(screen.getByRole("switch", { name: "Show the guitar" }));
+    expect(sharing.setGuitar).toHaveBeenCalledWith("build-1", true);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("switch", { name: "Show the guitar" }).getAttribute("aria-checked"),
+      ).toBe("true"),
+    );
+  });
+
+  it("says so when the change fails, and keeps the switch as it was", async () => {
+    const user = setup({ stored: { ok: true, token: TOKEN }, showGuitar: true });
+    await openDialog(user);
+    sharing.setGuitar.mockResolvedValue(false);
+    await user.click(screen.getByRole("switch", { name: "Show the guitar" }));
+    expect(await screen.findByText("Failed to update the guitar")).toBeTruthy();
+    expect(
+      screen.getByRole("switch", { name: "Show the guitar" }).getAttribute("aria-checked"),
+    ).toBe("true");
+  });
+
+  it("asks for a linked design first", async () => {
+    const user = setup({ stored: { ok: true, token: TOKEN }, hasDesign: false, showGuitar: true });
+    await openDialog(user);
+    const guitar = screen.getByRole("switch", { name: "Show the guitar" });
+    expect(guitar.hasAttribute("disabled")).toBe(true);
+    expect(guitar.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("Link a design to this build to show the guitar.")).toBeTruthy();
+  });
+
+  it("shows the loading failure when the switch cannot be read", async () => {
+    const user = setup({ stored: { ok: true, token: TOKEN }, showGuitar: null });
+    await user.click(screen.getByRole("button", { name: "open share" }));
+    expect(await screen.findByText("Failed to load the sharing settings")).toBeTruthy();
+  });
+
+  it("speaks French", async () => {
+    const user = setup({ stored: { ok: true, token: TOKEN }, locale: "fr", hasDesign: false });
+    await user.click(screen.getByRole("button", { name: "open share" }));
+    expect(await screen.findByRole("switch", { name: "Montrer la guitare" })).toBeTruthy();
+    expect(
+      screen.getByText("Liez un modèle à cette fabrication pour montrer la guitare."),
+    ).toBeTruthy();
   });
 });

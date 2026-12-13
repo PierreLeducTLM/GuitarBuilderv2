@@ -39,6 +39,7 @@ export function BuildFrame({ children }: { children: ReactNode }) {
         <ShareDialog
           buildId={build.id}
           buildName={build.name}
+          hasDesign={build.designId !== null}
           open={sharing}
           onOpenChange={setSharing}
         />

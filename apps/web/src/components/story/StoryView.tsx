@@ -20,19 +20,29 @@ export interface StoryViewProps {
   story: Story | null;
   /** Shown at the end of the header: the updates switch. */
   headerAction?: ReactNode;
+  /** Shown between the progress and the timeline: the guitar (Story Guitar Photos). */
+  guitar?: ReactNode;
 }
 
 /**
  * build-story-sharing: the public story, without the app's navigation. Story Header,
- * Story Progress, the timeline (Story Timeline Filtering) or an empty state, and
- * nothing else (Story Hidden Information).
+ * Story Progress, the guitar when the owner shows it, the timeline (Story Timeline
+ * Filtering) or an empty state, and nothing else (Story Hidden Information).
  */
-export function StoryView({ story, headerAction }: StoryViewProps) {
+export function StoryView({ story, headerAction, guitar }: StoryViewProps) {
   if (!story) return <StoryNotFound reason="notFound" />;
-  return <StoryContent story={story} headerAction={headerAction} />;
+  return <StoryContent story={story} headerAction={headerAction} guitar={guitar} />;
 }
 
-function StoryContent({ story, headerAction }: { story: Story; headerAction?: ReactNode }) {
+function StoryContent({
+  story,
+  headerAction,
+  guitar,
+}: {
+  story: Story;
+  headerAction?: ReactNode;
+  guitar?: ReactNode;
+}) {
   const t = useTranslations("story");
   const format = useFormatter();
   const graph = displayGraph(story.variant);
@@ -68,6 +78,7 @@ function StoryContent({ story, headerAction }: { story: Story; headerAction?: Re
             {t("progress.percent", { percent: figures.percent })}
           </span>
         </section>
+        {guitar}
         {empty ? (
           <StoryEmpty kind={empty} />
         ) : (
