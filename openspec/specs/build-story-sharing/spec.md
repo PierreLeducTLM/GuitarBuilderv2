@@ -347,6 +347,11 @@ The system SHALL show on the story, between the progress and the timeline, a sec
 - **WHEN** the visitor opens the Front photo and presses next
 - **THEN** the Back photo is shown with the counter "3 / 5"
 
+#### Scenario: Sharp when enlarged
+- **GIVEN** a phone whose screen is 844 points tall at 3 device pixels per point
+- **WHEN** the story renders the photos
+- **THEN** each photo is 1899 × 2532 pixels: as tall as the screen in device pixels, at least 1600 and at most 2880 pixels tall
+
 ### Requirement: Story 3D Viewer
 The system SHALL offer "Open the 3D viewer" in "The Guitar", opening `/story/<token>/guitar`: a page without the app's navigation that shows the build name, "Back to the story" and the 3D viewer with its preset views, reset, reflection lines and full screen. The page needs no sign-in. When the token opens no story, or the story shows no guitar, the "Story Not Found" page is shown.
 

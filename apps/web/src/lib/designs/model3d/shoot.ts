@@ -11,8 +11,23 @@ import {
   type WoodMaterials,
 } from "./woods";
 
-/** The size of each photo, pixels: portrait, as the guitar stands. */
-export const SHOOT_SIZE = { width: 720, height: 960 } as const;
+/** The height of each photo, pixels: sharp when enlarged, within what a GPU draws well. */
+export const SHOOT_HEIGHT = { min: 1600, max: 2880 } as const;
+
+/**
+ * The size of each photo, pixels, portrait (3:4) as the guitar stands: as tall as the
+ * screen's longer side in device pixels, so a photo opened full size and zoomed stays
+ * sharp, within SHOOT_HEIGHT and the GPU's largest drawing size.
+ */
+export function shootSize(
+  screenLongSide: number,
+  pixelRatio: number,
+  gpuLimit: number,
+): { width: number; height: number } {
+  const wanted = Math.round(screenLongSide * Math.max(1, pixelRatio || 1));
+  const height = Math.min(gpuLimit, SHOOT_HEIGHT.max, Math.max(SHOOT_HEIGHT.min, wanted));
+  return { width: Math.round((height * 3) / 4), height };
+}
 
 export interface ShootInput {
   design: Design;
@@ -71,7 +86,14 @@ export async function shootGuitar(
     materials = createWoodMaterials(undefined, load);
     stage = createStage(canvas, { finish, woods: materials, reducedMotion: true });
     stage.renderer.setPixelRatio(1);
-    stage.resize(SHOOT_SIZE.width, SHOOT_SIZE.height);
+    const gl = stage.renderer.getContext();
+    const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+    const size = shootSize(
+      Math.max(window.screen.width, window.screen.height),
+      window.devicePixelRatio,
+      Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number, viewport[1] ?? Infinity),
+    );
+    stage.resize(size.width, size.height);
     stage.setWoods(woods);
     stage.setTrim(trim);
     stage.setDesign(design);

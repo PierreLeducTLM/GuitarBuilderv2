@@ -470,6 +470,11 @@ test("captures a shared guitar on its story", async ({ page }) => {
   await page
     .getByRole("region", { name: en.story.guitar.title })
     .screenshot({ path: `${OUT}/story-guitar-section.png` });
+  const natural = await photos
+    .getByRole("img")
+    .first()
+    .evaluate((image: HTMLImageElement) => `${image.naturalWidth} × ${image.naturalHeight}`);
+  console.log(`story photo size: ${natural}`);
   await photos.getByRole("button").first().click();
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/story-guitar-lightbox.png` });
