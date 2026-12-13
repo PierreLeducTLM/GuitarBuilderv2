@@ -30,6 +30,7 @@ import {
   withAlpha,
 } from "./finish";
 import type { PartName } from "./geometry";
+import { applyShellac } from "./shellac";
 
 /**
  * Woods on the Model (spec: design-woods; design decision 7): the species of a chosen
@@ -306,6 +307,17 @@ export const browserPhoto: PhotoLoader = (url) =>
     image.src = url;
   });
 
+/**
+ * Shows the bare wood drawn on a canvas as under blonde shellac (design-woods: Finished Look
+ * of Part Photos). Does nothing where the pixels cannot be read.
+ */
+export function finishPhoto(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  const data = ctx.getImageData?.(0, 0, width, height);
+  if (!data?.data) return;
+  applyShellac(data.data);
+  ctx.putImageData(data, 0, 0);
+}
+
 /** Draws a photo over the regions of a canvas of `width` × `height` pixels. */
 export function drawPhoto(
   ctx: CanvasRenderingContext2D,
@@ -513,7 +525,12 @@ export function createWoodMaterials(
     if (ctx) {
       const draw: Draw = (context, w, h) =>
         drawPhoto(context, w, h, image, photoRegions(surface, pieces));
-      (slot === "back" && pieces === 2 ? centreStrip(draw) : draw)(ctx, width, height);
+      // The finish first, so the back's centre strip keeps its own colours.
+      const finished: Draw = (context, w, h) => {
+        draw(context, w, h);
+        finishPhoto(context, w, h);
+      };
+      (slot === "back" && pieces === 2 ? centreStrip(finished) : finished)(ctx, width, height);
     }
     const map = new CanvasTexture(c);
     map.colorSpace = SRGBColorSpace;

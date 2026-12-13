@@ -517,3 +517,81 @@ test("captures the story language", async ({ page, browser }) => {
   await page.waitForTimeout(300);
   await dialog.screenshot({ path: `${OUT}/story-language-dialog.png` });
 });
+
+/**
+ * shellac-finish: bare-wood photos (a pale spruce top, a sanded rosewood back and sides)
+ * shown as under blonde shellac, beside the species finishes without photos.
+ */
+test("captures bare photos under shellac", async ({ page }) => {
+  const { encodeRgbPng } = await import("../e2e/png");
+  const bare = (base: readonly number[], streak: readonly number[], light: readonly number[]) =>
+    encodeRgbPng(1200, 450, (x, y) => {
+      const line = Math.sin(y * 0.6 + 3 * Math.sin(x * 0.003)) * 0.5 + 0.5;
+      const band = Math.sin(y * 0.05 + 2 * Math.sin(x * 0.002)) * 0.5 + 0.5;
+      const mix = (a: number, b: number, t: number) => Math.round(a + (b - a) * t);
+      return [0, 1, 2].map((c) => {
+        const dark = mix(base[c] ?? 0, streak[c] ?? 0, line ** 6);
+        return mix(dark, light[c] ?? 0, band ** 4 * 0.6);
+      }) as [number, number, number];
+    });
+  const photos = {
+    top: bare([222, 206, 170], [190, 165, 125], [232, 220, 190]),
+    back: bare([140, 95, 75], [80, 50, 40], [170, 120, 95]),
+    sides: bare([140, 95, 75], [80, 50, 40], [170, 120, 95]),
+  };
+  await seedAccounts();
+  const species = { top: "spruce", back: "rosewood", sides: "rosewood" } as const;
+  const ids: Record<string, string> = {};
+  const plain: Record<string, string> = {};
+  for (const slot of ["top", "back", "sides"] as const) {
+    const name = "1765500000001_bare.png";
+    const part = await fakeSupabase.seedPart({
+      ownerEmail: LUTHIER.email,
+      name: `Bare ${slot}`,
+      category: slot,
+      species: species[slot],
+      pieces: 2,
+      photos: [name],
+    });
+    await fakeSupabase.seedPartObject(`${part.id}/${name}`, photos[slot]);
+    ids[`${slot}_part_id`] = part.id;
+    const none = await fakeSupabase.seedPart({
+      ownerEmail: LUTHIER.email,
+      name: `Species ${slot}`,
+      category: slot,
+      species: species[slot],
+      pieces: 2,
+    });
+    plain[`${slot}_part_id`] = none.id;
+  }
+  const withPhotos = await fakeSupabase.seedDesign({
+    ownerEmail: LUTHIER.email,
+    name: "Photos",
+    ...ids,
+  });
+  const withSpecies = await fakeSupabase.seedDesign({
+    ownerEmail: LUTHIER.email,
+    name: "Species",
+    ...plain,
+  });
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(`${OUT}/shellac-bare-top.png`, photos.top);
+  await writeFile(`${OUT}/shellac-bare-back.png`, photos.back);
+  await signIn(page, LUTHIER, `/designs/${withPhotos.id}?view=3d`);
+  for (const [design, label] of [
+    [withPhotos, "Photos"],
+    [withSpecies, "Species"],
+  ] as const) {
+    await page.goto(`/designs/${design.id}?view=3d`);
+    await expect(model(page, label)).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(2_000);
+    const presets = page.getByRole("group", { name: v.views });
+    for (const preset of ["front", "back"] as const) {
+      await presets.getByRole("button", { name: v.presets[preset], exact: true }).click();
+      await settled(page, label);
+      await model(page, label).screenshot({
+        path: `${OUT}/shellac-${label.toLowerCase()}-${preset}.png`,
+      });
+    }
+  }
+});

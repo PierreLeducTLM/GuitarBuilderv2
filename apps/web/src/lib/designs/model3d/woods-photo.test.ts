@@ -190,6 +190,37 @@ describe("Photo materials", () => {
     expect(contexts.at(-1)?.fills).not.toContain(finish.solid.ivoroid);
   });
 
+  it("shows the photo under blonde shellac, before the centre strip", async () => {
+    const pixels = new Uint8ClampedArray([140, 95, 75, 255]);
+    const calls: string[] = [];
+    const canvas: CanvasFactory = (width, height) => {
+      const recorded = recorder();
+      const ctx = new Proxy(recorded.ctx as unknown as Record<string, unknown>, {
+        get(target, key) {
+          if (key === "getImageData") return () => ({ data: pixels });
+          if (key === "putImageData") return () => calls.push("putImageData");
+          const value = target[key as string];
+          return typeof value === "function"
+            ? (...args: unknown[]) => {
+                calls.push(String(key));
+                return (value as (...a: unknown[]) => unknown)(...args);
+              }
+            : value;
+        },
+      });
+      return { width, height, getContext: () => ctx } as unknown as HTMLCanvasElement;
+    };
+    const loader = deferredLoader();
+    const woods = createWoodMaterials(canvas, loader.load);
+    woods.photoMaterial("back", "https://p/s.jpg", 2, surface, () => {});
+    loader.pending.get("https://p/s.jpg")?.resolve(image(1000, 3000));
+    await flush();
+    woods.photoMaterial("back", "https://p/s.jpg", 2, surface, () => {});
+    expect([...pixels]).toEqual([95, 55, 39, 255]);
+    expect(calls.lastIndexOf("drawImage")).toBeLessThan(calls.indexOf("putImageData"));
+    expect(calls.indexOf("putImageData")).toBeLessThan(calls.lastIndexOf("fillRect"));
+  });
+
   it("redraws for a resized design and lets the previous drawing go", async () => {
     const { woods, loader } = setup();
     woods.photoMaterial("top", "https://p/c.jpg", 1, surface, () => {});
