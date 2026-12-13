@@ -43,13 +43,16 @@ async function seedGuitar({
     design_id: linked ? design.id : null,
     share_token: TOKEN,
     share_design: showGuitar,
+    // Labels in English, as most checks read them (story-language).
+    share_locale: "en",
   });
   return { top, design, build };
 }
 
+/** A visitor without a session; `locale` is the language they chose on a story. */
 async function anonymousPage(browser: Browser, locale?: "fr") {
   const context = await browser.newContext();
-  if (locale) await context.addCookies([{ name: "gb-locale", value: locale, url: APP }]);
+  if (locale) await context.addCookies([{ name: "gb-story-locale", value: locale, url: APP }]);
   return context.newPage();
 }
 
@@ -211,7 +214,9 @@ test.describe("showing the guitar on the story", () => {
     await visitor.goto(`/story/${TOKEN}`);
     await expect(guitarSection(visitor, fr.story.guitar.title)).toBeVisible();
     await expect(photoList(visitor, fr.story.guitar.photos)).toBeVisible({ timeout: 30_000 });
-    await expect(visitor.getByRole("link", { name: fr.story.guitar.open })).toBeVisible();
+    await visitor.getByRole("link", { name: fr.story.guitar.open }).click();
+    // The viewer follows the story's language too.
+    await expect(visitor.getByRole("link", { name: fr.story.guitar.back })).toBeVisible();
     await visitor.context().close();
   });
 });

@@ -11,9 +11,11 @@ test.beforeEach(async () => {
   await seedAccounts();
 });
 
-async function seedStoryBuild() {
+async function seedStoryBuild({ locale = "en" as "en" | "fr" | "default" } = {}) {
   return fakeSupabase.seedBuild({
     ownerEmail: LUTHIER.email,
+    // Labels in English, as most checks read them; "default" keeps the default (French).
+    ...(locale === "default" ? {} : { share_locale: locale }),
     name: "OM #3",
     guitar_type: "steel_string",
     bobo_neck: true,
@@ -179,19 +181,67 @@ test.describe("story links", () => {
     expect(await response.text()).toContain("notificationclick");
   });
 
-  test("shows the story in the visitor's stored language", async ({ page, browser }) => {
-    const build = await seedStoryBuild();
+  test("shows a story in French by default, whatever the app language", async ({
+    page,
+    browser,
+  }) => {
+    const build = await seedStoryBuild({ locale: "default" });
     await signIn(page, LUTHIER);
     await openShareDialog(page, build.id);
+    const language = shareDialog(page).getByRole("group", { name: en.builds.share.language });
+    await expect(language.getByRole("radio", { name: en.builds.share.languageFr })).toBeChecked();
     const link = await setPublicAccess(page, true);
 
     const context = await browser.newContext();
-    await context.addCookies([{ name: "gb-locale", value: "fr", url: APP }]);
+    await context.addCookies([{ name: "gb-locale", value: "en", url: APP }]);
     const visitor = await context.newPage();
     await visitor.goto(link ?? "");
     await expect(visitor.getByText(fr.story.title)).toBeVisible();
     await expect(visitor.getByText("Commencée le 6 décembre 2025")).toBeVisible();
     await expect(visitor.getByText("1 étape sur 120")).toBeVisible();
+    // The owner's notes are shown as written.
+    await expect(visitor.getByText("Rod bent.")).toBeVisible();
+    await context.close();
+  });
+
+  test("the owner chooses English, and a visitor switches to French for every story", async ({
+    page,
+    browser,
+  }) => {
+    const build = await seedStoryBuild({ locale: "default" });
+    const other = await seedStoryBuild({ locale: "default" });
+    await signIn(page, LUTHIER);
+    await openShareDialog(page, other.id);
+    const otherLink = await setPublicAccess(page, true);
+    await openShareDialog(page, build.id);
+    const language = shareDialog(page).getByRole("group", { name: en.builds.share.language });
+    await language.getByRole("radio", { name: en.builds.share.languageEn }).click();
+    await expect(language.getByRole("radio", { name: en.builds.share.languageEn })).toBeChecked();
+    const link = await setPublicAccess(page, true);
+    await page.getByRole("button", { name: en.builds.share.done }).click();
+    await openShareDialog(page, build.id);
+    await expect(
+      shareDialog(page)
+        .getByRole("group", { name: en.builds.share.language })
+        .getByRole("radio", { name: en.builds.share.languageEn }),
+    ).toBeChecked();
+
+    const visitor = await anonymousPage(browser);
+    await visitor.goto(link ?? "");
+    await expect(visitor.getByText(en.story.title)).toBeVisible();
+    await visitor.getByRole("radio", { name: en.language.frName }).check();
+    await expect(visitor.getByText(fr.story.title)).toBeVisible();
+    await expect(visitor.getByRole("radio", { name: fr.language.frName })).toBeChecked();
+    await visitor.reload();
+    await expect(visitor.getByText(fr.story.title)).toBeVisible();
+    await visitor.goto(otherLink ?? "");
+    await expect(visitor.getByText(fr.story.title)).toBeVisible();
+    // The app's own language is left alone.
+    const cookies = await visitor.context().cookies(APP);
+    expect(cookies.find((cookie) => cookie.name === "gb-locale")).toBeUndefined();
+    await visitor.goto("/sign-in");
+    await expect(visitor.getByText(en.auth.note)).toBeVisible();
+    await visitor.context().close();
   });
 
   test("fits a phone screen without sideways scrolling @phone", async ({ page, browser }) => {

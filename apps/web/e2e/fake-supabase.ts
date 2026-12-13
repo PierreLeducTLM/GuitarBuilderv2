@@ -11,7 +11,8 @@
  *          POST /rest/v1/rpc/update_build_step, POST /rest/v1/rpc/build_photo_paths
  *          POST /rest/v1/rpc/set_build_sharing, POST /rest/v1/rpc/build_share_token,
  *          POST /rest/v1/rpc/get_build_story (without the variant filter, which the
- *          story page applies too), POST /rest/v1/rpc/get_story_guitar
+ *          story page applies too), POST /rest/v1/rpc/get_story_locale,
+ *          POST /rest/v1/rpc/get_story_guitar
  *          GET|POST|PATCH|DELETE /rest/v1/wood_panels, GET /rest/v1/default_wood_panels,
  *          POST /rest/v1/rpc/load_default_wood_panels
  *          GET|POST|PATCH|DELETE /rest/v1/guitar_designs, GET|POST|PATCH|DELETE /rest/v1/parts
@@ -92,6 +93,7 @@ interface Build {
   share_enabled: boolean;
   share_token: string | null;
   share_design: boolean;
+  share_locale: "en" | "fr";
   design_id: string | null;
   created_at: string;
   updated_at: string;
@@ -349,6 +351,7 @@ const BUILD_COLUMNS = [
   "sequence_state",
   "share_enabled",
   "share_design",
+  "share_locale",
   "design_id",
   "created_at",
   "updated_at",
@@ -1394,6 +1397,7 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
         share_enabled: false,
         share_token: null,
         share_design: false,
+        share_locale: "fr",
         design_id: null,
         created_at: now,
         updated_at: now,
@@ -1403,7 +1407,7 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
     }
     case "PATCH": {
       const input = await body(request);
-      const allowed = ["guitar_type", "bobo_neck", "design_id", "share_design"];
+      const allowed = ["guitar_type", "bobo_neck", "design_id", "share_design", "share_locale"];
       if (!viewer || Object.keys(input).some((column) => !allowed.includes(column))) {
         return restError(response, 401, "42501", "permission denied for table builds");
       }
@@ -1412,6 +1416,10 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
       );
       if ("share_design" in input && config.failShareDesign) {
         return restError(response, 500, "XX000", "fake-supabase: share design failure");
+      }
+      // builds_share_locale_check.
+      if ("share_locale" in input && input.share_locale !== "en" && input.share_locale !== "fr") {
+        return restError(response, 400, "23514", "builds_share_locale_check");
       }
       if ("guitar_type" in input && !isGuitarType(input.guitar_type)) {
         return restError(response, 403, "42501", "new row violates row-level security policy");
@@ -1428,6 +1436,7 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
         if ("guitar_type" in input) row.guitar_type = input.guitar_type as Build["guitar_type"];
         if ("bobo_neck" in input) row.bobo_neck = input.bobo_neck === true;
         if ("share_design" in input) row.share_design = input.share_design === true;
+        if ("share_locale" in input) row.share_locale = input.share_locale as Build["share_locale"];
         row.updated_at = new Date().toISOString();
       }
       return sendRows(
@@ -1705,6 +1714,7 @@ const server = createServer(async (request, response) => {
           share_enabled: typeof input.share_token === "string",
           share_token: typeof input.share_token === "string" ? input.share_token : null,
           share_design: input.share_design === true,
+          share_locale: input.share_locale === "en" ? "en" : "fr",
           design_id: (input.design_id ?? null) as string | null,
           created_at: created,
           updated_at: String(input.updated_at ?? created),
@@ -1891,6 +1901,14 @@ const server = createServer(async (request, response) => {
             entry.completed === true ? entry : { key: entry.key, completed: false },
           ),
         });
+      }
+
+      case "POST /rest/v1/rpc/get_story_locale": {
+        const input = await body(request);
+        const build = [...builds.values()].find(
+          (candidate) => candidate.share_enabled && candidate.share_token === input.p_token,
+        );
+        return send(response, 200, build ? build.share_locale : null);
       }
 
       case "POST /rest/v1/rpc/get_story_guitar": {

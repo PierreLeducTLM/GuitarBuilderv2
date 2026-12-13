@@ -222,7 +222,12 @@
       "showGuitar": "Montrer la guitare",
       "showGuitarOn": "Vos clients voient des photos du modèle lié et peuvent le tourner en 3D.",
       "showGuitarNoDesign": "Liez un modèle à cette fabrication pour montrer la guitare.",
-      "guitarFailed": "Échec de la mise à jour de la guitare"
+      "guitarFailed": "Échec de la mise à jour de la guitare",
+      "language": "Langue de l’histoire",
+      "languageHint": "La langue des libellés de l’histoire. Vos notes sont affichées telles que vous les avez écrites.",
+      "languageEn": "English",
+      "languageFr": "Français",
+      "languageFailed": "Échec de la mise à jour de la langue de l’histoire"
     },
     "actions": {
       "more": "Plus d’actions",

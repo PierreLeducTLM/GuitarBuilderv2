@@ -1,10 +1,25 @@
 "use client";
 
-import { Button, buttonClasses, DialogFrame, Switch, TextField, useToast } from "@gb/ui";
+import {
+  Button,
+  buttonClasses,
+  DialogFrame,
+  SegmentedControl,
+  Switch,
+  TextField,
+  useToast,
+} from "@gb/ui";
 import { Check, Copy, ExternalLink, Link2Off } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { readShareDesign, readShareToken, setShareDesign, setSharing } from "@/lib/builds/sharing";
+import type { AppLocale } from "@/i18n/config";
+import {
+  readShareSettings,
+  readShareToken,
+  setShareDesign,
+  setShareLocale,
+  setSharing,
+} from "@/lib/builds/sharing";
 
 const COPIED_MS = 2000;
 
@@ -20,7 +35,7 @@ export interface ShareDialogProps {
 type ShareState =
   | { status: "loading" }
   | { status: "failed" }
-  | { status: "ready"; token: string | null; showGuitar: boolean };
+  | { status: "ready"; token: string | null; showGuitar: boolean; locale: AppLocale };
 
 /**
  * build-story-sharing: Share Dialog, Enable Sharing, Share Link Actions, Disable Sharing.
@@ -39,10 +54,10 @@ function OpenShareDialog({ buildId, buildName, hasDesign, onOpenChange }: ShareD
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    Promise.all([readShareToken(buildId), readShareDesign(buildId)]).then(([result, showGuitar]) =>
+    Promise.all([readShareToken(buildId), readShareSettings(buildId)]).then(([result, settings]) =>
       setState(
-        result.ok && showGuitar !== null
-          ? { status: "ready", token: result.token, showGuitar }
+        result.ok && settings !== null
+          ? { status: "ready", token: result.token, ...settings }
           : { status: "failed" },
       ),
     );
@@ -56,11 +71,9 @@ function OpenShareDialog({ buildId, buildName, hasDesign, onOpenChange }: ShareD
       toast.show({ type: "error", message: t(enabled ? "enableFailed" : "disableFailed") });
       return;
     }
-    setState((current) => ({
-      status: "ready",
-      token: result.token,
-      showGuitar: current.status === "ready" && current.showGuitar,
-    }));
+    setState((current) =>
+      current.status === "ready" ? { ...current, token: result.token } : current,
+    );
   }
 
   // build-story-sharing: Show the Guitar Switch.
@@ -73,6 +86,18 @@ function OpenShareDialog({ buildId, buildName, hasDesign, onOpenChange }: ShareD
       return;
     }
     setState((current) => (current.status === "ready" ? { ...current, showGuitar: on } : current));
+  }
+
+  // build-story-sharing: Story Language.
+  async function changeLocale(locale: AppLocale) {
+    setPending(true);
+    const saved = await setShareLocale(buildId, locale);
+    setPending(false);
+    if (!saved) {
+      toast.show({ type: "error", message: t("languageFailed") });
+      return;
+    }
+    setState((current) => (current.status === "ready" ? { ...current, locale } : current));
   }
 
   const link =
@@ -107,6 +132,24 @@ function OpenShareDialog({ buildId, buildName, hasDesign, onOpenChange }: ShareD
               <p className="text-sm font-semibold text-fg">{t("disabledTitle")}</p>
               <p className="text-sm text-fg-dim">{t("disabledHint")}</p>
             </div>
+          </div>
+        ) : null}
+        {state.status === "ready" ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <p className="text-sm font-semibold text-fg">{t("language")}</p>
+              <p className="text-sm text-fg-dim">{t("languageHint")}</p>
+            </div>
+            <SegmentedControl
+              label={t("language")}
+              value={state.locale}
+              onChange={changeLocale}
+              disabled={pending}
+              options={[
+                { value: "en", label: t("languageEn") },
+                { value: "fr", label: t("languageFr") },
+              ]}
+            />
           </div>
         ) : null}
         {link && state.status === "ready" ? (

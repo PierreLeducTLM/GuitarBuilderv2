@@ -222,7 +222,12 @@
       "showGuitar": "Show the guitar",
       "showGuitarOn": "Clients see photos of the linked design and can turn it in 3D.",
       "showGuitarNoDesign": "Link a design to this build to show the guitar.",
-      "guitarFailed": "Failed to update the guitar"
+      "guitarFailed": "Failed to update the guitar",
+      "language": "Story language",
+      "languageHint": "The language of the story's labels. Your notes are shown as you wrote them.",
+      "languageEn": "English",
+      "languageFr": "Français",
+      "languageFailed": "Failed to update the story language"
     },
     "actions": {
       "more": "More actions",

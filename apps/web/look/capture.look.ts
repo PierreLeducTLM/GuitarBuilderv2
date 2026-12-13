@@ -1,7 +1,7 @@
 // Review captures of the 3D view (guitar-3d-view, Approved Look). Not a test: it saves
 // images for the owner to compare with docs/design/guitar-3d-look/.
 import { expect, type Page, test } from "@playwright/test";
-import { en, fakeSupabase, LUTHIER, seedAccounts, signIn } from "../e2e/support";
+import { en, fakeSupabase, fr, LUTHIER, seedAccounts, signIn } from "../e2e/support";
 
 const v = en.designs.view3d;
 const OUT = "test-results/look";
@@ -463,6 +463,7 @@ test("captures a shared guitar on its story", async ({ page }) => {
     design_id: design.id,
     share_token: token,
     share_design: true,
+    share_locale: "en",
   });
   await page.goto(`/story/${token}`);
   const photos = page.getByRole("list", { name: en.story.guitar.photos });
@@ -483,4 +484,36 @@ test("captures a shared guitar on its story", async ({ page }) => {
   await expect(model(page, "OM for Claire")).toBeVisible({ timeout: 30_000 });
   await settled(page, "OM for Claire");
   await page.screenshot({ path: `${OUT}/story-guitar-viewer.png` });
+});
+
+// story-language: a story in its default language (French) with the visitor's EN/FR switch,
+// and the owner's "Story language" choice in the share dialog.
+test("captures the story language", async ({ page, browser }) => {
+  await seedAccounts();
+  const token = "bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb";
+  const build = await fakeSupabase.seedBuild({
+    ownerEmail: LUTHIER.email,
+    name: "OM for Claire",
+    guitar_type: "steel_string",
+    share_token: token,
+    created_at: "2025-12-06T15:30:00Z",
+    sequence_state: [
+      { key: "TrussRod", completed: true, notes: "Rod bent.", photos: [], measurements: [] },
+    ],
+  });
+  const visitor = await (
+    await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  ).newPage();
+  await visitor.goto(`/story/${token}`);
+  await expect(visitor.getByText(fr.story.title)).toBeVisible();
+  await visitor.screenshot({ path: `${OUT}/story-language-fr.png` });
+  await visitor.context().close();
+
+  await signIn(page, LUTHIER, `/builds/${build.id}`);
+  await page.getByRole("button", { name: en.builds.actions.more }).click();
+  await page.getByRole("menuitem", { name: en.builds.detail.share }).click();
+  const dialog = page.getByRole("dialog", { name: en.builds.share.title });
+  await expect(dialog.getByRole("group", { name: en.builds.share.language })).toBeVisible();
+  await page.waitForTimeout(300);
+  await dialog.screenshot({ path: `${OUT}/story-language-dialog.png` });
 });

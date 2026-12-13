@@ -2,6 +2,7 @@
 // build-story-sharing: Live Story Updates and Story Update Notifications, through the
 // story page with a fake Realtime channel and a fake service worker.
 import { act, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppProviders } from "@/components/AppProviders";
 import { displayGraph } from "@/lib/sequence/variant";
@@ -34,6 +35,9 @@ function initialStory(documented: number) {
   if (!story) throw new Error("unreadable story");
   return story;
 }
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 /** A browser Supabase client with a Realtime channel the test can signal. */
 const realtime = vi.hoisted(() => ({
@@ -133,6 +137,22 @@ afterEach(() => {
   realtime.answers = [];
   realtime.rpcCalls = 0;
   realtime.channels = [];
+  refresh.mockClear();
+  for (const name of ["gb-story-locale", "gb-locale"]) {
+    // biome-ignore lint/suspicious/noDocumentCookie: resetting the test's cookies
+    document.cookie = `${name}=; path=/; max-age=0`;
+  }
+});
+
+describe("StoryScreen language switch", () => {
+  it("remembers the visitor's choice for stories only and shows it at once", async () => {
+    updatesOn({ remembered: false, permission: "default" });
+    renderScreen();
+    await userEvent.click(screen.getByRole("radio", { name: "French" }));
+    expect(document.cookie).toContain("gb-story-locale=fr");
+    expect(document.cookie).not.toContain("gb-locale=");
+    expect(refresh).toHaveBeenCalled();
+  });
 });
 
 describe("StoryScreen live updates", () => {

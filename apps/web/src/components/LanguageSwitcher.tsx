@@ -9,8 +9,16 @@ import { type AppLocale, LOCALE_COOKIE, PREFERENCE_COOKIE_MAX_AGE } from "@/i18n
 /**
  * EN/FR switch (app-shell: Language Switching). Stores the choice in a cookie and
  * re-renders the server components in the new language without reloading the page.
+ * Stories pass their own cookie (build-story-sharing: Story Language Switch), so a
+ * visitor's choice there leaves the app's language alone.
  */
-export function LanguageSwitcher({ className }: { className?: string }) {
+export function LanguageSwitcher({
+  className,
+  cookie = LOCALE_COOKIE,
+}: {
+  className?: string;
+  cookie?: string;
+}) {
   const t = useTranslations("language");
   const locale = useLocale();
   const router = useRouter();
@@ -20,7 +28,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   function change(next: AppLocale) {
     setRequested(next);
     // biome-ignore lint/suspicious/noDocumentCookie: a plain preference cookie, read by the server
-    document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=${PREFERENCE_COOKIE_MAX_AGE}; samesite=lax`;
+    document.cookie = `${cookie}=${next}; path=/; max-age=${PREFERENCE_COOKIE_MAX_AGE}; samesite=lax`;
     startTransition(() => router.refresh());
   }
 

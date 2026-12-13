@@ -304,7 +304,7 @@ The system SHALL NOT let anonymous visitors or other signed-in users list shared
 - **THEN** user B's build is not listed
 
 ### Requirement: Sharing Localization
-The system SHALL present the share dialog and the public story, including prompts, notifications and dates, in English and French. The share dialog follows the user's selected language. The story page follows the language preference already stored in the visitor's browser and falls back to English.
+The system SHALL present the share dialog and the public story, including prompts, notifications and dates, in English and French. The share dialog follows the user's selected language. The story's labels follow the visitor's choice on a story in this browser (Story Language Switch), otherwise the build's story language (Story Language). The owner's notes, measurements and the build name are shown as written, never translated.
 
 #### Scenario: French owner shares
 - **GIVEN** the owner selected French
@@ -312,8 +312,9 @@ The system SHALL present the share dialog and the public story, including prompt
 - **THEN** all of its labels and messages are in French
 
 #### Scenario: Visitor without a preference
-- **WHEN** a visitor with no stored language preference opens a story
-- **THEN** the story is shown in English
+- **GIVEN** a build whose story language is French
+- **WHEN** a visitor who never chose a language on a story opens it, whatever the app language stored in their browser
+- **THEN** the story's labels are in French and the owner's notes are shown as written
 
 ### Requirement: Show the Guitar Switch
 The system SHALL show in the share dialog, while sharing is on, a "Show the guitar" switch with "Clients see photos of the linked design and can turn it in 3D." It is off by default. When the build has no linked design, the switch is disabled and reads "Link a design to this build to show the guitar." Only the owner can change it, and it is kept when sharing is turned off and on again. If saving fails, "Failed to update the guitar" is shown and the switch keeps its state.
@@ -380,3 +381,28 @@ The system SHALL give anyone with the token of a shared build whose switch is on
 #### Scenario: No signing key
 - **WHEN** the server has no key to sign part photos
 - **THEN** the guitar is shown with its species finish
+
+### Requirement: Story Language
+The system SHALL keep for each build a story language, English or French, French by default, including for builds shared before it existed. The share dialog offers "Story language" with English and Français whether sharing is on or off. Only the owner can change it. If saving fails, "Failed to update the story language" is shown and the choice keeps its value. Anyone with the token of a shared build may read its story language and nothing more.
+
+#### Scenario: Default French
+- **GIVEN** a build shared before the story language existed
+- **WHEN** a visitor without a choice opens its story
+- **THEN** the story's labels are in French
+
+#### Scenario: Owner chooses English
+- **WHEN** the owner chooses English under "Story language"
+- **THEN** a visitor without a choice sees the story and its 3D viewer in English
+
+#### Scenario: Only the owner
+- **WHEN** another user or an administrator tries to change a build's story language
+- **THEN** it is not changed
+
+### Requirement: Story Language Switch
+The system SHALL show an EN/FR switch in the story's header. Choosing a language shows the story's labels in it at once, is remembered in this browser for every story and its 3D viewer, and wins over the story language. It does not change the app's language.
+
+#### Scenario: Visitor switches
+- **GIVEN** a story shown in French
+- **WHEN** the visitor chooses EN
+- **THEN** the labels are in English, and stay in English when the visitor opens another story
+- **AND** the app's language in this browser is unchanged

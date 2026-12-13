@@ -14,6 +14,7 @@ export type Database = {
           owner_id: string;
           sequence_state: NonNullable<Json>;
           share_design: boolean;
+          share_locale: string;
           share_enabled: boolean;
           share_token: string | null;
           updated_at: string;
@@ -29,6 +30,7 @@ export type Database = {
           owner_id?: string;
           sequence_state?: NonNullable<Json>;
           share_design?: boolean;
+          share_locale?: string;
           share_enabled?: boolean;
           share_token?: string | null;
           updated_at?: string;
@@ -43,6 +45,7 @@ export type Database = {
           owner_id?: string;
           sequence_state?: NonNullable<Json>;
           share_design?: boolean;
+          share_locale?: string;
           share_enabled?: boolean;
           share_token?: string | null;
           updated_at?: string;
@@ -488,6 +491,7 @@ export type Database = {
       headstock_outline_is_valid: { Args: { p_outline: Json }; Returns: boolean };
       get_build_story: { Args: { p_token: string }; Returns: Json };
       get_story_guitar: { Args: { p_token: string }; Returns: Json };
+      get_story_locale: { Args: { p_token: string }; Returns: string };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_own_part_photo_path: { Args: { p_name: string }; Returns: boolean };
       is_own_step_photo_path: { Args: { p_name: string }; Returns: boolean };

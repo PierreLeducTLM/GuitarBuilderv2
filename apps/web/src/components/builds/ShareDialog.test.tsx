@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -16,12 +16,18 @@ const sharing = vi.hoisted(() => ({
   set: vi.fn<(buildId: string, enabled: boolean) => Promise<ShareResult>>(),
   readGuitar: vi.fn<(buildId: string) => Promise<boolean | null>>(),
   setGuitar: vi.fn<(buildId: string, on: boolean) => Promise<boolean>>(),
+  locale: "fr" as "en" | "fr",
+  setLocale: vi.fn<(buildId: string, locale: "en" | "fr") => Promise<boolean>>(),
 }));
 vi.mock("@/lib/builds/sharing", () => ({
   readShareToken: (buildId: string) => sharing.read(buildId),
   setSharing: (buildId: string, enabled: boolean) => sharing.set(buildId, enabled),
-  readShareDesign: (buildId: string) => sharing.readGuitar(buildId),
+  readShareSettings: async (buildId: string) => {
+    const showGuitar = await sharing.readGuitar(buildId);
+    return showGuitar === null ? null : { showGuitar, locale: sharing.locale };
+  },
   setShareDesign: (buildId: string, on: boolean) => sharing.setGuitar(buildId, on),
+  setShareLocale: (buildId: string, locale: "en" | "fr") => sharing.setLocale(buildId, locale),
 }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 
@@ -61,7 +67,10 @@ function setup({
   user = userEvent.setup(),
   hasDesign = true,
   showGuitar = false as boolean | null,
+  storyLocale = "fr" as "en" | "fr",
 } = {}) {
+  sharing.locale = storyLocale;
+  sharing.setLocale.mockReset();
   sharing.read.mockReset().mockResolvedValue(stored);
   sharing.set.mockReset();
   sharing.readGuitar.mockReset().mockResolvedValue(showGuitar);
@@ -304,5 +313,52 @@ describe("ShareDialog: Show the guitar", () => {
     expect(
       screen.getByText("Liez un modèle à cette fabrication pour montrer la guitare."),
     ).toBeTruthy();
+  });
+});
+
+describe("ShareDialog: Story language", () => {
+  const language = () => screen.getByRole("group", { name: "Story language" });
+
+  it("is offered before sharing is turned on, with the stored language", async () => {
+    const user = setup();
+    await openDialog(user);
+    expect(
+      screen.getByText(
+        "The language of the story's labels. Your notes are shown as you wrote them.",
+      ),
+    ).toBeTruthy();
+    expect(
+      (within(language()).getByRole("radio", { name: "Français" }) as HTMLInputElement).checked,
+    ).toBe(true);
+  });
+
+  it("saves the owner's choice", async () => {
+    const user = setup({ stored: { ok: true, token: TOKEN } });
+    await openDialog(user);
+    sharing.setLocale.mockResolvedValue(true);
+    await user.click(within(language()).getByRole("radio", { name: "English" }));
+    expect(sharing.setLocale).toHaveBeenCalledWith("build-1", "en");
+    await waitFor(() =>
+      expect(
+        (within(language()).getByRole("radio", { name: "English" }) as HTMLInputElement).checked,
+      ).toBe(true),
+    );
+  });
+
+  it("says so when saving fails, and keeps the language", async () => {
+    const user = setup({ storyLocale: "en" });
+    await openDialog(user);
+    sharing.setLocale.mockResolvedValue(false);
+    await user.click(within(language()).getByRole("radio", { name: "Français" }));
+    expect(await screen.findByText("Failed to update the story language")).toBeTruthy();
+    expect(
+      (within(language()).getByRole("radio", { name: "English" }) as HTMLInputElement).checked,
+    ).toBe(true);
+  });
+
+  it("speaks French", async () => {
+    const user = setup({ locale: "fr" });
+    await user.click(screen.getByRole("button", { name: "open share" }));
+    expect(await screen.findByRole("group", { name: "Langue de l’histoire" })).toBeTruthy();
   });
 });

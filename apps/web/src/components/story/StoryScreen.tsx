@@ -2,8 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { displayGraph } from "@/lib/sequence/variant";
 import type { StoryGuitar } from "@/lib/story/guitar";
+import { STORY_LOCALE_COOKIE } from "@/lib/story/locale";
 import { type Story, storyTimeline } from "@/lib/story/story";
 import { shouldNotify } from "@/lib/story/updates";
 import { registerStoryWorker } from "@/lib/story/worker";
@@ -74,7 +76,12 @@ export function StoryScreen({ token, initial, guitar = null }: StoryScreenProps)
   return (
     <StoryView
       story={story}
-      headerAction={<StoryUpdates token={token} onChange={setUpdatesOn} />}
+      headerAction={
+        <div className="flex flex-wrap items-center gap-2">
+          <LanguageSwitcher cookie={STORY_LOCALE_COOKIE} />
+          <StoryUpdates token={token} onChange={setUpdatesOn} />
+        </div>
+      }
       guitar={
         guitar && story ? (
           <StoryGuitarPhotos token={token} name={story.name} guitar={guitar} />

@@ -1,3 +1,5 @@
+"use client";
+
 import { TraceMark } from "@gb/ui";
 import { SearchX } from "lucide-react";
 import { useTranslations } from "next-intl";

@@ -189,6 +189,8 @@ export interface SeedBuild {
   share_token?: string;
   /** "Show the guitar" on its story (story-guitar). */
   share_design?: boolean;
+  /** The story's language, French unless given (story-language). */
+  share_locale?: "en" | "fr";
 }
 
 export interface StoredBuild {
