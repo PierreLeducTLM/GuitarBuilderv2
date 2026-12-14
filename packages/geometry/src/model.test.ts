@@ -328,8 +328,10 @@ describe("Construction of the Model", () => {
     const narrow = guitarModel(
       orchestra({
         headstockShape: "traced",
+        // Nut width at the nut, then narrow.
         headstockOutline: [
-          [0.3, 0.1],
+          [22.25 / 38, 0.005],
+          [0.3, 0.15],
           [0.3, 0.9],
           [0, 1],
         ],

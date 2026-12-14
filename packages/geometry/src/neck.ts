@@ -304,8 +304,17 @@ function headstockSide(design: HeadstockDesign): Point[] {
       ];
     }
     case "traced": {
+      // The trace's width at the nut is the photo's; it is fitted to the nut's, the
+      // difference fading out over the flare.
       const outline = design.headstockOutline as readonly Point[];
-      return [[-halfNut, 0], ...outline.map(([x, u]): Point => [0 - x * half, u * length])];
+      const fit = halfNut - (outline[0]?.[0] ?? 0) * half;
+      return [
+        [-halfNut, 0],
+        ...outline.map(([x, u]): Point => {
+          const along = u * length;
+          return [0 - (x * half + fit * Math.max(0, 1 - along / HEADSTOCK_FLARE)), along];
+        }),
+      ];
     }
     default:
       return [

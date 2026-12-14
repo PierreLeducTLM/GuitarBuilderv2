@@ -189,19 +189,45 @@ describe("Headstock Shapes", () => {
   it("follows a traced outline, scaled by the headstock width and length", () => {
     const d = orchestra({ headstockShape: "traced", headstockOutline: traced });
     const nut = nutPosition(d);
-    expect(headstock(d)).toEqual([
+    // The first point, 26.6 mm out, is fitted to the nut's 22.25: 4.35 mm in, fading to
+    // nothing 25 mm from the nut.
+    const first = 0.7 * 38 - 4.35 * (1 - 8.75 / 25);
+    const outline = headstock(d);
+    expect(outline[1]?.[0]).toBeCloseTo(-first, 10);
+    expect(outline[7]?.[0]).toBeCloseTo(first, 10);
+    expect([outline[0], outline.slice(2, 7), outline[8]]).toEqual([
       [-22.25, nut],
-      [-0.7 * 38, nut - 8.75],
-      [-38, nut - 35],
-      [-0.8 * 38, nut - 157.5],
-      [0, nut - 175],
-      [0.8 * 38, nut - 157.5],
-      [38, nut - 35],
-      [0.7 * 38, nut - 8.75],
+      [
+        [-38, nut - 35],
+        [-0.8 * 38, nut - 157.5],
+        [0, nut - 175],
+        [0.8 * 38, nut - 157.5],
+        [38, nut - 35],
+      ],
       [22.25, nut],
     ]);
     expect(headstockHalfWidth(d, 35)).toBeCloseTo(38, 10);
     expect(headstockHalfWidth(d, 166.25)).toBeCloseTo(0.4 * 38, 10);
+  });
+
+  it("fits a traced headstock's start to the nut width (Traced headstock at the nut)", () => {
+    // Traced from a photo whose neck is 52 mm wide at the nut, on a 44.5 mm nut.
+    const wide: readonly Point[] = [
+      [26 / 38, 0.005],
+      [1, 0.25],
+      [1, 1],
+      [0, 1],
+    ];
+    const d = orchestra({ headstockShape: "traced", headstockOutline: wide });
+    expect(headstockHalfWidth(d, 0)).toBe(22.25);
+    expect(headstockHalfWidth(d, 0.875)).toBeCloseTo(26 - 3.75 * (1 - 0.875 / 25), 10);
+    expect(headstockHalfWidth(d, 43.75)).toBeCloseTo(38, 10);
+    // Already at the nut width, nothing moves.
+    const exact = orchestra({
+      headstockShape: "traced",
+      headstockOutline: [[22.25 / 38, 0.005], ...wide.slice(1)],
+    });
+    expect(headstockHalfWidth(exact, 0.875)).toBeCloseTo(22.25, 10);
   });
 
   it("keeps both tip points of an outline that does not end on the centreline", () => {

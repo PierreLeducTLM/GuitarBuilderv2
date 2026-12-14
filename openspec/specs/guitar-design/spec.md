@@ -379,6 +379,11 @@ The system SHALL draw the bridge on a footprint centred on the centreline whose 
 - **WHEN** it is drawn with a headstock width of 76 and a length of 175
 - **THEN** that point is 19 mm from the centreline and 105 mm from the nut, on both sides, and the outline starts at the ends of the nut
 
+#### Scenario: Traced headstock at the nut
+- **GIVEN** a nut width of 44.5, a headstock width of 76 and a length of 175, and a traced headstock whose outline starts 26 mm from the centreline, 0.875 mm from the nut
+- **WHEN** it is drawn
+- **THEN** it starts at the ends of the nut, its first point is 22.38 mm from the centreline (3.75 mm in, less 3.5 % of it), and the outline is as traced from 25 mm from the nut
+
 ### Requirement: Derived Readouts
 The system SHALL show under "Numbers" the readouts listed in the scenarios, recomputed whenever an input changes. Lengths are in mm with 1 decimal and the area in cm² with 1 decimal.
 
