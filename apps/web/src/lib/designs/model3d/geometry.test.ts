@@ -236,23 +236,26 @@ describe("guitar meshes", () => {
   it("shapes the heel by its style (neck-details)", () => {
     const at = (neckDetails: Partial<NeckDetails>) =>
       buildGeometries(orchestra({ neckDetails: { ...NECK_DEFAULTS, ...neckDetails } }));
-    const model = guitarModel(orchestra());
-    const cap = model.neck[model.neck.length - 1];
-    if (!cap) throw new Error("no neck");
-    // At the cap, halfway down its side: Square is the widest, Pointed the narrowest.
-    const side = (style: NeckDetails["heelStyle"]) =>
-      Math.abs(neckPoint(style, cap, Math.PI / 4)[0]);
-    expect(side("square")).toBeGreaterThan(side("rounded"));
-    expect(side("rounded")).toBeGreaterThan(side("pointed"));
-    // Every style reaches the cap's depth at the centreline, and its edge stays at the top.
+    const width: Record<string, number> = {};
     for (const style of ["rounded", "pointed", "square"] as const) {
-      expect(neckPoint(style, cap, Math.PI / 2)[2]).toBeCloseTo(-cap.depth, 10);
-      expect(neckPoint(style, cap, 0)[2]).toBe(0);
       const g = at({ heelStyle: style });
-      const box = new Box3().setFromBufferAttribute(g.heelCap.getAttribute("position") as never);
-      expect(box.min.z).toBeCloseTo(-(92 - 2), 1);
+      const cap = new Box3().setFromBufferAttribute(g.heelCap.getAttribute("position") as never);
+      // The cap faces the back at the body's depth less the gap, and ends at the body.
+      expect(cap.min.z).toBeCloseTo(-(92 - 2), 3);
+      expect(cap.min.y).toBeCloseTo(0, 3);
+      const bottom = vertices(g.heelCap).filter((v) => v.z < -(92 - 2) + 1e-3);
+      width[style] = 2 * Math.max(...bottom.map((v) => Math.abs(v.x)));
+      // The heel's straight face is 36 mm before the body for an 80 mm heel.
+      const neck = new Box3().setFromBufferAttribute(g.neck.getAttribute("position") as never);
+      expect(neck.min.z).toBeCloseTo(-(92 - 2), 3);
+      const face = vertices(g.neck).filter((v) => v.z < -70 && Math.abs(v.x) < 1);
+      expect(face.length).toBeGreaterThan(0);
+      for (const v of face) expect(v.y).toBeCloseTo(36, 3);
       disposeGeometries(g);
     }
+    // Square flares at its foot, Pointed narrows the most.
+    expect(width.square).toBeGreaterThan(width.rounded ?? 0);
+    expect(width.rounded).toBeGreaterThan(width.pointed ?? 0);
     // A shorter heel and no gap: the cap is the body's depth at the neck.
     const short = at({ heelLength: 60, heelGap: 0 });
     const capBox = new Box3().setFromBufferAttribute(
@@ -260,6 +263,18 @@ describe("guitar meshes", () => {
     );
     expect(capBox.min.z).toBeCloseTo(-92, 1);
     disposeGeometries(short);
+  });
+
+  it("rounds the neck's section, flattening it where a volute meets the headstock", () => {
+    const model = guitarModel(orchestra());
+    const s = model.neck[model.neck.length - 1];
+    if (!s) throw new Error("no neck");
+    expect(neckPoint(s, Math.PI / 2)[2]).toBeCloseTo(-s.depth, 10);
+    expect(neckPoint(s, 0)[2]).toBe(0);
+    expect(neckPoint(s, 0)[0]).toBeCloseTo(s.halfWidth, 10);
+    // A flat-backed section is deeper halfway round its side than a rounded one.
+    const side = (flat: number) => neckPoint({ ...s, flat }, Math.PI / 6)[2];
+    expect(side(1)).toBeLessThan(side(0));
   });
 
   it("carves a volute behind the nut, under the headstock's face (neck-details)", () => {
@@ -282,6 +297,37 @@ describe("guitar meshes", () => {
           .map((v) => v.z),
       );
     expect(deepest(g.neck) - deepest(parts.neck)).toBeCloseTo(-5, 3);
+    disposeGeometries(g);
+  });
+
+  it("runs the back veneer over the volute up to its crest (neck-details)", () => {
+    const veneered = (volute: boolean) =>
+      buildGeometries(
+        orchestra({ neckDetails: { ...NECK_DEFAULTS, volute, backVeneer: "ebony" } }),
+      );
+    const plain = veneered(false);
+    const g = veneered(true);
+    const nutY = -model.nut.y;
+    // Near the nut, the paddle's back is 14.4 mm below the top's plane; the volute's deeper.
+    const near = (geometry: BufferGeometry) =>
+      vertices(geometry).filter((v) => v.y < nutY + 1 && v.z < -16);
+    // Without a volute, the veneer is the paddle's back alone.
+    expect(near(plain.headstockBack)).toEqual([]);
+    // With one, it also covers the volute's back, reaching the crest at the centre only.
+    const tab = near(g.headstockBack);
+    expect(tab.length).toBeGreaterThan(0);
+    expect(Math.min(...tab.map((v) => v.y))).toBeCloseTo(nutY, 3);
+    const crest = tab.filter((v) => v.y < nutY + 0.01);
+    expect(Math.max(...crest.map((v) => Math.abs(v.x)))).toBeLessThan(2);
+    // The tab lies just over the crest, 5 mm below the shaft, and leaves the sides uncovered.
+    expect(Math.min(...tab.map((v) => v.z))).toBeCloseTo(-(15 + 5 + 0.3), 1);
+    const half = model.nut.width / 2;
+    for (const v of tab)
+      expect(Math.abs(v.x)).toBeLessThan(half * Math.cos((25 * Math.PI) / 180) + 0.5);
+    expect(g.headstockBack.getAttribute("uv").count).toBe(
+      g.headstockBack.getAttribute("position").count,
+    );
+    disposeGeometries(plain);
     disposeGeometries(g);
   });
 

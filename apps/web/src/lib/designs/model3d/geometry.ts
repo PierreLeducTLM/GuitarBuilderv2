@@ -2,12 +2,12 @@ import {
   type Design,
   type GuitarModel,
   guitarModel,
-  type HeelStyle,
   MODEL,
   NECK_DEFAULTS,
   type NeckSection,
   type Point,
   PYRAMID_LENGTH,
+  sectionPower,
   type Trim,
   type Vec3,
 } from "@gb/geometry";
@@ -408,24 +408,132 @@ export function fretRods(model: GuitarModel): BufferGeometry[] {
 
 /**
  * A point of a neck section at `angle` (0 to π, treble edge to bass edge through the back),
- * in three.js's frame. The heel's style changes the section as the heel grows
- * (neck-details design: Heel styles): Rounded narrows a little towards the cap, Pointed
- * narrows to a ridge, Square keeps its width with flat sides.
+ * in three.js's frame: a rounded section from the section's top down to its depth.
  */
-export function neckPoint(style: HeelStyle, s: NeckSection, angle: number): Vec3 {
-  const h = s.heel;
+export function neckPoint(s: NeckSection, angle: number): Vec3 {
   const sin = Math.sin(angle);
-  const [narrow, power] =
-    style === "pointed"
-      ? [0.55 * h * sin * sin, 0.85 + 0.6 * h]
-      : style === "square"
-        ? [0.04 * h * sin, 0.85 - 0.6 * h]
-        : [0.18 * h * sin, 0.85];
-  const w = s.halfWidth * (1 - narrow);
-  return [w * Math.cos(angle), -s.y, s.top - (s.depth + s.top) * sin ** power];
+  return [
+    s.halfWidth * Math.cos(angle),
+    -s.y,
+    s.top - (s.depth + s.top) * sin ** sectionPower(s.flat),
+  ];
 }
 
-function neck(model: GuitarModel, style: HeelStyle) {
+/** A grid's UVs from its points' places, so the wood's grain keeps its scale. */
+function placedGrid(
+  rows: readonly (readonly Vec3[])[],
+  uv: (point: Vec3) => [number, number],
+): BufferGeometry {
+  return grid(rows, (i, j) => uv(rows[i]?.[j] ?? [0, 0, 0]));
+}
+
+/**
+ * The neck's back and the heel (neck-details): the shaft's sections, then the heel's swept
+ * along its profile, with its flat sides, its cap and its end against the body. With a
+ * back veneer over a volute, the rows behind the nut are the veneer's.
+ */
+function neckAndHeel(model: GuitarModel, veneerVolute: boolean) {
+  const K = MODEL.neckSegments;
+  const sections = model.neck.map((s) =>
+    Array.from({ length: K + 1 }, (_, k): Vec3 => {
+      const [x, , z] = neckPoint(s, (Math.PI * k) / K);
+      return [x, s.y, z];
+    }),
+  );
+  const rows = [...sections, ...model.heel.rows.slice(1)];
+  // Along the neck, v follows the length of the back's centreline.
+  const along: number[] = [0];
+  for (let i = 1; i < rows.length; i++) {
+    const [, y0, z0] = rows[i - 1]?.[K / 2] ?? [0, 0, 0];
+    const [, y1, z1] = rows[i]?.[K / 2] ?? [0, 0, 0];
+    along.push((along[i - 1] ?? 0) + Math.hypot(y1 - y0, z1 - z0));
+  }
+  const length = along[along.length - 1] || 1;
+  const back = grid(rows, (i, k) => [k / K, (along[i] ?? 0) / length]);
+  const panel = model.heel.side.map(([edge, body]) => [edge, body]);
+  const sideUv = ([, y, z]: Vec3): [number, number] => [z / 60, -y / length];
+  const treble = placedGrid(panel, sideUv);
+  const bass = placedGrid(
+    panel.map((row) => row.map(([x, y, z]): Vec3 => [-x, y, z])),
+    sideUv,
+  );
+
+  // The cap faces the back: built mirrored, then turned half a turn about the neck's axis.
+  const cap = new ShapeGeometry(new Shape(model.heel.cap.map(([x, y]) => new Vector2(-x, -y))), 1);
+  cap.rotateY(Math.PI);
+  cap.translate(0, 0, -model.heel.capDepth);
+  const end = new ShapeGeometry(new Shape(model.heel.end.map(([x, z]) => new Vector2(x, z))), 1);
+  end.rotateX(Math.PI / 2);
+  for (const g of [cap, end]) planarUv(g, 60, 60, 0.5, 0.5);
+
+  const volute = veneerVolute ? voluteVeneer(model) : null;
+  return { neck: merge([back, treble, bass]), heelCap: merge([cap, end]), volute };
+}
+
+/**
+ * The back veneer over a volute (neck-details design: The back veneer covers the volute): a
+ * tab laid just over the neck's back, from under the headstock to the crest at the nut. It
+ * leaves the volute's sides in the neck's wood and ends in a rounded tab.
+ */
+export const VOLUTE_TAB = {
+  /** The tab leaves this angle of the section uncovered at each edge. */
+  edge: (25 * Math.PI) / 180,
+  /** The radius of its corners, mm. */
+  corner: 7,
+  /** How much further its end reaches at the centre than at its sides, mm. */
+  bulge: 1.5,
+  /** How far it lies over the neck: the veneer's lip at the crest, mm. */
+  lift: 0.3,
+} as const;
+
+function voluteVeneer(model: GuitarModel): BufferGeometry {
+  const nutY = model.nut.y;
+  const under = model.neck.filter((s) => s.y <= nutY);
+  const first = under[0];
+  if (!first) return new BufferGeometry();
+  // The neck's section at y, between its rows.
+  const at = (y: number): NeckSection => {
+    const i = Math.max(
+      1,
+      under.findIndex((s) => s.y >= y),
+    );
+    const a = under[i - 1] ?? first;
+    const b = under[i] ?? a;
+    const k = b.y > a.y ? Math.min(1, Math.max(0, (y - a.y) / (b.y - a.y))) : 0;
+    const mix = (p: number, q: number) => p + (q - p) * k;
+    return {
+      ...a,
+      y,
+      halfWidth: mix(a.halfWidth, b.halfWidth),
+      depth: mix(a.depth, b.depth),
+      top: mix(a.top, b.top),
+    };
+  };
+  const { edge, corner, bulge, lift } = VOLUTE_TAB;
+  const columns = 24;
+  const steps = 16;
+  const reach = Math.cos(edge);
+  const rows = Array.from({ length: steps + 1 }, (_, i) =>
+    Array.from({ length: columns + 1 }, (_, j): Vec3 => {
+      const angle = edge + ((Math.PI - 2 * edge) * j) / columns;
+      const c = Math.cos(angle) / reach;
+      const width = at(nutY).halfWidth * reach;
+      const u = Math.abs(c) * width - (width - corner);
+      const rounded = u > 0 ? corner - Math.sqrt(Math.max(0, corner * corner - u * u)) : 0;
+      const end = nutY - bulge * c * c - rounded;
+      const y = first.y + ((end - first.y) * i) / steps;
+      const s = at(y);
+      const [x, , z] = neckPoint(
+        { ...s, halfWidth: s.halfWidth + lift, depth: s.depth + lift },
+        angle,
+      );
+      return [x, y, z];
+    }),
+  );
+  return placedGrid(rows, ([x, y]) => [x / 90 + 0.5, (nutY - y) / 200]);
+}
+
+function neck(model: GuitarModel, veneerVolute: boolean) {
   const [c0, c1, c2, c3] = model.fretboard.corners;
   const fretboard = planarUv(
     slab(new Shape([c0, c1, c2, c3].map(v2)), 0, MODEL.fretboardThickness, 0.6),
@@ -441,23 +549,11 @@ function neck(model: GuitarModel, style: HeelStyle) {
   );
   const nut = new BoxGeometry(model.nut.width, MODEL.nutDepth, MODEL.nutTop);
   nut.translate(0, -(model.nut.y - MODEL.nutDepth / 2), MODEL.nutTop / 2);
-
-  // The neck's back: a rounded section below the top's plane that grows into the heel.
-  const K = 24;
-  const rows = model.neck.map((s) =>
-    Array.from({ length: K + 1 }, (_, k): Vec3 => {
-      const [x, , z] = neckPoint(style, s, (Math.PI * k) / K);
-      return [x, s.y, z];
-    }),
-  );
-  const shaft = grid(rows, (i, k) => [k / K, i / (rows.length - 1)]);
-  const last = model.neck[model.neck.length - 1];
-  const capShape = new Shape((rows[rows.length - 1] ?? []).map(([x, , z]) => new Vector2(x, z)));
-  const heelCap = new ShapeGeometry(capShape, 1);
-  heelCap.rotateX(Math.PI / 2);
-  heelCap.translate(0, -(last?.y ?? 0), 0);
-
-  return { fretboard, frets: merge(fretRods(model)), dots, nut, neck: shaft, heelCap };
+  const { neck: back, heelCap, volute } = neckAndHeel(model, veneerVolute);
+  return {
+    parts: { fretboard, frets: merge(fretRods(model)), dots, nut, neck: back, heelCap },
+    volute,
+  };
 }
 
 function headstock(model: GuitarModel, backVeneer: boolean) {
@@ -625,12 +721,12 @@ function bridge(model: GuitarModel) {
 export function buildGeometries(design: Design, trim: Trim = {}): GuitarGeometries {
   const model = guitarModel(design, trim);
   const details = design.neckDetails ?? NECK_DEFAULTS;
-  return {
-    ...body(model),
-    ...neck(model, details.heelStyle),
-    ...headstock(model, details.backVeneer !== null),
-    ...bridge(model),
-  };
+  const veneer = details.backVeneer !== null;
+  const { parts, volute } = neck(model, veneer && details.volute);
+  const head = headstock(model, veneer);
+  // The back veneer runs over the volute up to its crest (Headstock Veneers on the Model).
+  if (volute) head.headstockBack = merge([head.headstockBack, volute]);
+  return { ...body(model), ...parts, ...head, ...bridge(model) };
 }
 
 export function disposeGeometries(geometries: GuitarGeometries): void {

@@ -1,3 +1,4 @@
+import { type HeelSurface, heelSurface } from "./heel.ts";
 import {
   PICKGUARD_HOME,
   type PickguardMotif,
@@ -20,13 +21,7 @@ import {
   nutPosition,
   saddleLine,
 } from "./neck.ts";
-import {
-  heelWeight,
-  NECK_DEFAULTS,
-  VOLUTE_DEPTH,
-  VOLUTE_TOWARDS_BODY,
-  voluteWeight,
-} from "./neck-details.ts";
+import { NECK_DEFAULTS, VOLUTE_DEPTH, VOLUTE_TOWARDS_BODY, voluteWeight } from "./neck-details.ts";
 import { outlineSpans, pointOnSpan } from "./outline.ts";
 import { HEADSTOCK_FLARE } from "./shapes.ts";
 import type { BridgeShape, CubicSpan, Design, Point } from "./types.ts";
@@ -59,6 +54,8 @@ export const MODEL = {
   heelLength: 80,
   /** The neck's sides sit this far inside the fretboard's edges. */
   neckInset: 0.2,
+  /** Points across a section of the neck and the heel, less one. */
+  neckSegments: 24,
   /** How far before the nut the neck reaches under the headstock. */
   neckBehindNut: 10,
   headstockTilt: 14,
@@ -116,12 +113,15 @@ export type RosetteMaterial = "purfling" | "binding" | "abalone";
 export interface NeckSection {
   readonly y: number;
   readonly halfWidth: number;
-  /** Thickness of the neck with the fretboard, without the heel: 21 at the nut to 24 at the body. */
+  /** Thickness of the neck with the fretboard: 21 at the nut to 24 at the body. */
   readonly thickness: number;
-  /** 0 along the shaft, rising smoothly to 1 where the heel meets the body. */
-  readonly heel: number;
-  /** 1 at the nut with a volute, falling to 0 on either side (neck-details). */
+  /** 1 at the volute's crest, the nut, falling to 0 on either side (neck-details). */
   readonly volute: number;
+  /**
+   * How flat the section's back is, from 0 (the neck's rounded section) to 1: a volute's
+   * back flattens from its crest into the headstock's flat back.
+   */
+  readonly flat: number;
   /**
    * Where the section's top is, below the top's plane (0 or less): behind the nut it
    * follows the headstock's tilted face down, so the neck stays under it.
@@ -176,7 +176,10 @@ export interface GuitarModel {
   readonly dots: readonly Point[];
   /** The nut: its face towards the fretboard at y, its width across. */
   readonly nut: { readonly y: number; readonly width: number };
+  /** The neck's sections, from under the headstock to where the heel starts. */
   readonly neck: readonly NeckSection[];
+  /** The heel, from the neck's shaft to its cap (neck-details). */
+  readonly heel: HeelSurface;
   readonly headstock: {
     /** The headstock's outline on its face: x across and u, the distance from the nut along the face. */
     readonly outline: readonly Point[];
@@ -337,16 +340,17 @@ export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
   // Along the neck; the sort is stable, so the double dot stays bass side first.
   dots.sort((a, b) => a[1] - b[1]);
 
-  // Neck: below the top's plane, from under the headstock to the body, growing into the heel
-  // and, with a volute, deeper about the nut (neck-details).
+  // Neck: below the top's plane, from under the headstock to the heel's start and, with a
+  // volute, deeper about the nut (neck-details). Then the heel, from the shaft to its cap.
   const details = design.neckDetails ?? NECK_DEFAULTS;
+  const tilt = (MODEL.headstockTilt * Math.PI) / 180;
   const behindVolute = details.volute
     ? details.voluteLength * (1 - VOLUTE_TOWARDS_BODY) + MODEL.neckBehindNut / 5
     : 0;
   const neck: NeckSection[] = [];
   const from = nutY - Math.max(MODEL.neckBehindNut, behindVolute);
   // A row at the nut itself and at the heel's start; rows about 2.5 mm apart behind the
-  // nut, 4 mm along the shaft and 1.5 mm through the heel, where the section changes most.
+  // nut, 4 mm along the shaft.
   const heelStart = Math.max(nutY, -details.heelLength);
   const span = (a: number, b: number, step: number) => {
     const count = Math.max(1, Math.ceil((b - a) / step));
@@ -355,28 +359,48 @@ export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
   const ys = [
     ...(from < nutY ? span(from, nutY, 2.5) : []),
     ...(heelStart > nutY ? span(nutY, heelStart, 4) : []),
-    ...span(heelStart, 0, 1.5),
-    0,
+    heelStart,
   ];
+  const thicknessAt = (y: number) =>
+    MODEL.neckAtNut + (MODEL.neckAtBody - MODEL.neckAtNut) * clamp01((y - nutY) / -nutY);
+  const halfWidth = (y: number) =>
+    fretboardWidthAt(design, Math.max(0, y - nutY)) / 2 - MODEL.neckInset;
+  // The headstock's back below the top's plane at y, behind the nut.
+  const headstockBack = (y: number) => {
+    const u = (nutY + MODEL.headstockThickness * Math.sin(tilt) - y) / Math.cos(tilt);
+    return u * Math.sin(tilt) + MODEL.headstockThickness * Math.cos(tilt);
+  };
+  const crest = thicknessAt(nutY) - MODEL.fretboardThickness + VOLUTE_DEPTH;
   for (const y of ys) {
-    const along = clamp01((y - nutY) / -nutY);
-    const thickness = MODEL.neckAtNut + (MODEL.neckAtBody - MODEL.neckAtNut) * along;
+    const thickness = thicknessAt(y);
     const shaft = thickness - MODEL.fretboardThickness;
-    const heel = heelWeight(details, y);
     const volute = voluteWeight(details, y, nutY);
+    // Behind the nut, a volute blends from its crest into the headstock's back, just inside it.
+    const depth =
+      details.volute && y < nutY
+        ? crest * volute + (headstockBack(y) - 0.3) * (1 - volute)
+        : shaft + VOLUTE_DEPTH * volute;
+    const flat = !details.volute ? 0 : y < nutY ? 1 - volute / 2 : volute / 2;
     neck.push({
       y,
-      halfWidth: fretboardWidthAt(design, Math.max(0, y - nutY)) / 2 - MODEL.neckInset,
+      halfWidth: halfWidth(y),
       thickness,
-      heel,
       volute,
-      top: y < nutY ? -(nutY - y) * Math.tan((MODEL.headstockTilt * Math.PI) / 180) : 0,
-      depth: shaft + VOLUTE_DEPTH * volute + (depthAt(0) - details.heelGap - shaft) * heel,
+      flat,
+      top: y < nutY ? -(nutY - y) * Math.tan(tilt) : 0,
+      depth,
     });
   }
+  const heel = heelSurface({
+    style: details.heelStyle,
+    length: -heelStart,
+    shaftDepth: thicknessAt(heelStart) - MODEL.fretboardThickness,
+    capDepth: depthAt(0) - details.heelGap,
+    halfWidth,
+    segments: MODEL.neckSegments,
+  });
 
   // Headstock: the plan's headstock laid on a face tilted back about the nut.
-  const tilt = (MODEL.headstockTilt * Math.PI) / 180;
   const pivot: Vec3 = [0, nutY, 0];
   const headstockPoint = (x: number, u: number, w: number): Vec3 => [
     x,
@@ -451,6 +475,7 @@ export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
     dots,
     nut: { y: nutY, width: design.nutWidth },
     neck,
+    heel,
     headstock: { outline: paddle, pivot, tuners },
     bridge: {
       shape: bridgeShapeOf(design),

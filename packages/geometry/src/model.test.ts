@@ -8,7 +8,7 @@ import {
   outlinePolyline,
   type Vec3,
 } from "./model.ts";
-import { fretboard, fretboardWidthAt, fretDistance } from "./neck.ts";
+import { fretboardWidthAt, fretDistance } from "./neck.ts";
 import { outlineSpans, pointOnSpan } from "./outline.ts";
 import { roundHalfAway } from "./readouts.ts";
 import { HEADSTOCK_FLARE } from "./shapes.ts";
@@ -245,7 +245,7 @@ describe("Construction of the Model", () => {
     expect([11, 12, 14, 15, 16, 17].map(count)).toEqual([4, 6, 6, 7, 7, 8]);
   });
 
-  it("makes the neck 21 mm thick at the nut and 24 at the body, growing into a heel", () => {
+  it("makes the neck 21 mm thick at the nut, thickening towards the body, up to the heel", () => {
     const first = m.neck[0];
     const last = m.neck[m.neck.length - 1];
     expect(first?.y).toBeCloseTo(m.nut.y - MODEL.neckBehindNut, 10);
@@ -253,26 +253,23 @@ describe("Construction of the Model", () => {
     expect(first?.depth).toBe(15);
     expect(first?.halfWidth).toBeCloseTo(44.5 / 2 - 0.2, 10);
     expect(m.neck.find((s) => s.y >= m.nut.y)?.thickness).toBeCloseTo(21, 0);
-    expect(last?.y).toBe(0);
-    expect(last?.thickness).toBe(24);
-    expect(last?.heel).toBe(1);
-    expect(last?.depth).toBe(92 - 2);
-    expect(last?.halfWidth).toBeCloseTo(fretboard(d).widthAtNeckEnd / 2 - 0.2, 10);
+    // The shaft's rows end where the heel starts; the heel reaches the body's depth less 2 mm.
+    expect(last?.y).toBe(-MODEL.heelLength);
+    expect(last?.thickness).toBeCloseTo(24 - (3 * MODEL.heelLength) / -m.nut.y, 10);
+    expect(m.heel.start).toBe(-MODEL.heelLength);
+    expect(m.heel.capDepth).toBe(92 - 2);
     for (const s of m.neck) {
-      const k = Math.min(1, Math.max(0, (s.y + 80) / 80));
-      expect(s.heel).toBeCloseTo(3 * k * k - 2 * k * k * k, 10);
       const nutDistance = Math.max(0, s.y - m.nut.y);
       expect(s.halfWidth).toBeCloseTo(fretboardWidthAt(d, nutDistance) / 2 - 0.2, 10);
       expect(s.thickness).toBeCloseTo(21 + (3 * nutDistance) / -m.nut.y, 10);
+      expect(s.depth).toBe(s.thickness - 6);
+      expect(s.flat).toBe(0);
     }
-    const shaft = m.neck.filter((s) => s.y <= -MODEL.heelLength);
-    expect(shaft.every((s) => s.heel === 0 && s.depth === s.thickness - 6)).toBe(true);
     for (let i = 1; i < m.neck.length; i++) {
       const a = m.neck[i - 1];
       const b = m.neck[i];
       expect(b?.y).toBeGreaterThan(a?.y ?? 0);
       expect(b?.thickness).toBeGreaterThanOrEqual(a?.thickness ?? 0);
-      expect(b?.heel).toBeGreaterThanOrEqual(a?.heel ?? 0);
       expect(b?.halfWidth).toBeGreaterThanOrEqual(a?.halfWidth ?? 0);
     }
     const mid = m.neck.find((s) => s.y >= m.nut.y / 2);

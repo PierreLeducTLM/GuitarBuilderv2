@@ -68,23 +68,17 @@ const smooth = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /**
- * The heel's weight at `y` (mm from the body's neck end, negative towards the nut): 0
- * along the shaft, 1 at the body. A square heel drops more abruptly near the body.
- */
-export function heelWeight(details: NeckDetails, y: number): number {
-  const k = clamp01((y + details.heelLength) / details.heelLength);
-  return details.heelStyle === "square" ? k * k : smooth(k);
-}
-
-/**
- * The volute's weight at `y`, with the nut at `nutY`: 1 at the nut, falling smoothly to 0
- * at 65 % of its length towards the body and 35 % towards the headstock; 0 without one.
+ * The volute's weight at `y`, with the nut at `nutY` (Volute on the Model): 1 at its crest,
+ * the nut. Towards the body it falls as (1 − k)² over 65 % of its length, a concave rise
+ * from the shaft that is steepest at the crest; behind the nut it falls smoothly to 0 over
+ * the rest, where the neck's back has blended into the headstock's. 0 without a volute.
  */
 export function voluteWeight(details: NeckDetails, y: number, nutY: number): number {
   if (!details.volute) return 0;
-  const reach =
-    y >= nutY
-      ? details.voluteLength * VOLUTE_TOWARDS_BODY
-      : details.voluteLength * (1 - VOLUTE_TOWARDS_BODY);
-  return 1 - smooth(clamp01(Math.abs(y - nutY) / reach));
+  if (y >= nutY) {
+    const k = clamp01((y - nutY) / (details.voluteLength * VOLUTE_TOWARDS_BODY));
+    return (1 - k) ** 2;
+  }
+  const k = clamp01((nutY - y) / (details.voluteLength * (1 - VOLUTE_TOWARDS_BODY)));
+  return 1 - smooth(k);
 }

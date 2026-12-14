@@ -6,6 +6,20 @@
 
 export { type BodyAcoustics, bodyAcoustics } from "./acoustics.ts";
 export {
+  FLAT_SECTION_POWER,
+  faceSetBack,
+  HEEL_FACE,
+  HEEL_FILLET_SHARE,
+  HEEL_FLARE_HEIGHT,
+  type HeelInput,
+  type HeelSurface,
+  heelFillet,
+  heelSurface,
+  NECK_SECTION_POWER,
+  sectionPower,
+  shaftSetBack,
+} from "./heel.ts";
+export {
   BODY_JOIN_FRETS,
   CURVE_LIMIT,
   curveIsValid,
@@ -93,7 +107,6 @@ export {
   HEEL_LENGTH,
   HEEL_STYLES,
   type HeelStyle,
-  heelWeight,
   isHeelStyle,
   isVeneerSpecies,
   NECK_DEFAULTS,

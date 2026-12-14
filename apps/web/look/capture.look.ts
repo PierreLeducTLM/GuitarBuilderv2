@@ -319,6 +319,14 @@ const NECK_SETS = [
     headstock_face_veneer: "maple",
     headstock_back_veneer: "walnut",
   },
+  // The owner's guitar: a 50 mm square heel and a volute under an ebony back veneer.
+  {
+    file: "neck-owner",
+    heel_style: "square",
+    heel_length_mm: 50,
+    volute: true,
+    headstock_back_veneer: "ebony",
+  },
 ] as const;
 
 for (const { file, ...neck } of NECK_SETS) {

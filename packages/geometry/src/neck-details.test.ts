@@ -4,7 +4,6 @@ import {
   HEEL_GAP,
   HEEL_LENGTH,
   HEEL_STYLES,
-  heelWeight,
   isHeelStyle,
   isVeneerSpecies,
   NECK_DEFAULTS,
@@ -53,27 +52,41 @@ describe("neck details (spec: neck-details)", () => {
 
   it("keeps the shaft's depth until the heel's length before the body (Heel length)", () => {
     const m = model({ heelLength: 60 });
-    for (const s of m.neck.filter((r) => r.y >= m.nut.y)) {
-      const shaft = s.thickness - MODEL.fretboardThickness;
-      if (s.y <= -60) expect(s.depth).toBeCloseTo(shaft, 10);
-      else expect(s.depth).toBeGreaterThan(shaft);
+    for (const s of m.neck) {
+      expect(s.y).toBeLessThanOrEqual(-60);
+      if (s.y >= m.nut.y) expect(s.depth).toBeCloseTo(s.thickness - MODEL.fretboardThickness, 10);
+    }
+    expect(m.neck.at(-1)?.y).toBe(-60);
+    expect(m.heel.start).toBe(-60);
+    // The heel's centreline only gets deeper from there.
+    const centre = m.heel.rows.map((row) => row[MODEL.neckSegments / 2] as readonly number[]);
+    const shaft = (m.neck.at(-1)?.thickness ?? 0) - MODEL.fretboardThickness;
+    expect(centre[0]?.[2]).toBeCloseTo(-shaft, 10);
+    for (let i = 1; i < centre.length; i++) {
+      expect(centre[i]?.[2]).toBeLessThan(centre[i - 1]?.[2] ?? 0);
+      expect(centre[i]?.[1]).toBeGreaterThanOrEqual((centre[i - 1]?.[1] ?? 0) - 1e-9);
     }
   });
 
   it("ends the heel at the body's depth less the gap (Heel gap)", () => {
-    const m = model({ heelGap: 0 });
-    expect(m.neck[m.neck.length - 1]?.depth).toBe(92);
-    expect(model({ heelGap: 30 }).neck.at(-1)?.depth).toBe(62);
+    for (const [gap, depth] of [
+      [0, 92],
+      [30, 62],
+    ] as const) {
+      const m = model({ heelGap: gap });
+      expect(m.heel.capDepth).toBe(depth);
+      for (const [, , z] of m.heel.rows.at(-1) ?? []) expect(z).toBeCloseTo(-depth, 10);
+    }
   });
 
-  it("drops a square heel more abruptly than a rounded one", () => {
-    const rounded = details({});
-    const square = details({ heelStyle: "square" });
-    expect(heelWeight(rounded, -40)).toBeCloseTo(0.5, 10);
-    expect(heelWeight(square, -40)).toBeCloseTo(0.25, 10);
-    expect(heelWeight(square, 0)).toBe(1);
-    expect(heelWeight(square, -80)).toBe(0);
-    expect(heelWeight(details({ heelStyle: "pointed" }), -40)).toBeCloseTo(0.5, 10);
+  it("curves 27.5 mm into a straight face 22.5 mm before the body (Heel profile)", () => {
+    const m = model({ heelLength: 50, heelGap: 2 });
+    expect(m.heel.radius).toBeCloseTo(27.5, 10);
+    expect(m.heel.foot).toBeCloseTo(22.5, 10);
+    const centre = m.heel.rows.map((row) => row[MODEL.neckSegments / 2] as readonly number[]);
+    const face = centre.filter(([, y]) => Math.abs((y ?? 0) + 22.5) < 1e-9);
+    expect(face.length).toBeGreaterThan(5);
+    expect(Math.min(...face.map(([, , z]) => z ?? 0))).toBeCloseTo(-90, 10);
   });
 
   it("deepens the neck 5 mm at the nut, back to the shaft 26 mm from it (Volute)", () => {
@@ -89,7 +102,7 @@ describe("neck details (spec: neck-details)", () => {
     expect(nut.depth - (nut.thickness - MODEL.fretboardThickness)).toBeCloseTo(5, 10);
     for (const s of m.neck) {
       const shaft = s.thickness - MODEL.fretboardThickness;
-      if (s.y >= m.nut.y + 26 && s.heel === 0) expect(s.depth).toBeCloseTo(shaft, 10);
+      if (s.y >= m.nut.y + 26) expect(s.depth).toBeCloseTo(shaft, 10);
       if (s.y > m.nut.y - 14 && s.y < m.nut.y + 26) expect(s.depth).toBeGreaterThan(shaft);
     }
     // The rows reach behind the volute's end, under the headstock.
@@ -97,7 +110,44 @@ describe("neck details (spec: neck-details)", () => {
     expect(voluteWeight(details({ volute: true, voluteLength: 40 }), m.nut.y - 14, m.nut.y)).toBe(
       0,
     );
-    expect(plain.neck.every((s) => s.volute === 0)).toBe(true);
+    expect(plain.neck.every((s) => s.volute === 0 && s.flat === 0)).toBe(true);
+  });
+
+  it("rises in a concave curve to a crest at the nut (Concave rise)", () => {
+    const d = details({ volute: true, voluteLength: 40 });
+    const nutY = -300;
+    expect(voluteWeight(d, nutY + 13, nutY)).toBeCloseTo(0.25, 10);
+    // Concave: below the straight line from the crest to the shaft, steepest at the crest.
+    for (const k of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      expect(voluteWeight(d, nutY + 26 * k, nutY)).toBeLessThan(1 - k);
+    }
+    const m = model({ volute: true, voluteLength: 40 });
+    for (const row of m.neck.filter((s) => s.y > m.nut.y && s.y < m.nut.y + 26)) {
+      expect(row.depth - (row.thickness - MODEL.fretboardThickness)).toBeCloseTo(
+        5 * (1 - (row.y - m.nut.y) / 26) ** 2,
+        10,
+      );
+    }
+  });
+
+  it("blends the volute from its crest into the headstock's back, flattening", () => {
+    const m = model({ volute: true, voluteLength: 40 });
+    const tilt = (MODEL.headstockTilt * Math.PI) / 180;
+    const t = MODEL.headstockThickness;
+    const headstockBack = (y: number) =>
+      ((m.nut.y + t * Math.sin(tilt) - y) / Math.cos(tilt)) * Math.sin(tilt) + t * Math.cos(tilt);
+    const behind = m.neck.filter((s) => s.y < m.nut.y);
+    // Past the volute's reach the back lies just inside the headstock's, flat.
+    const end = behind[0];
+    if (!end) throw new Error("no rows behind the nut");
+    expect(end.depth).toBeCloseTo(headstockBack(end.y) - 0.3, 10);
+    expect(end.flat).toBe(1);
+    const crest = m.neck.find((s) => s.y === m.nut.y);
+    expect(crest?.flat).toBe(0.5);
+    for (const s of behind) {
+      expect(s.depth).toBeLessThanOrEqual((crest?.depth ?? 0) + 1e-9);
+      expect(s.flat).toBeGreaterThanOrEqual(0.5);
+    }
   });
 
   it("keeps the neck's top under the headstock's tilted face behind the nut", () => {
