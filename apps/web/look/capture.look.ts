@@ -324,6 +324,7 @@ const NECK_SETS = [
     file: "neck-owner",
     heel_style: "square",
     heel_length_mm: 50,
+    heel_cap: "ebony",
     volute: true,
     headstock_back_veneer: "ebony",
   },

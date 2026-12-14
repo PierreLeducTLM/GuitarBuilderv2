@@ -16,7 +16,11 @@ const d = en.designs;
 const n = d.neck;
 
 const inputs = (page: Page) => page.getByRole("region", { name: d.detail.inputs });
-const select = (page: Page, key: "heelStyle" | "faceVeneer" | "backVeneer", names = d) =>
+const select = (
+  page: Page,
+  key: "heelStyle" | "faceVeneer" | "backVeneer" | "heelCap",
+  names = d,
+) =>
   page
     .getByRole("region", { name: names.detail.inputs })
     .getByRole("combobox", { name: names.neck[key], exact: true });
@@ -85,6 +89,7 @@ test.describe("neck details", () => {
     await expect(size(page, "voluteLength")).toHaveCount(0);
     await expect(select(page, "faceVeneer").locator("option:checked")).toHaveText(n.veneerDefault);
     await expect(select(page, "backVeneer").locator("option:checked")).toHaveText(n.veneerNone);
+    await expect(select(page, "heelCap").locator("option:checked")).toHaveText(n.veneerNone);
 
     await select(page, "heelStyle").selectOption("pointed");
     await expect(unsaved(page)).toBeVisible();
@@ -95,6 +100,7 @@ test.describe("neck details", () => {
     await size(page, "voluteLength").fill("40");
     await select(page, "faceVeneer").selectOption({ label: en.parts.species.ebony });
     await select(page, "backVeneer").selectOption({ label: en.parts.species.walnut });
+    await select(page, "heelCap").selectOption({ label: en.parts.species.ebony });
     await saveButton(page).click();
     await expect(toasts(page)).toContainText(d.detail.saved);
     expect(await storedDesign(design.id)).toMatchObject({
@@ -105,6 +111,7 @@ test.describe("neck details", () => {
       volute_length_mm: 40,
       headstock_face_veneer: "ebony",
       headstock_back_veneer: "walnut",
+      heel_cap: "ebony",
     });
     await expect(unsaved(page)).toHaveCount(0);
 
@@ -116,6 +123,7 @@ test.describe("neck details", () => {
     await expect(size(page, "voluteLength")).toHaveValue("40");
     await expect(select(page, "faceVeneer")).toHaveValue("ebony");
     await expect(select(page, "backVeneer")).toHaveValue("walnut");
+    await expect(select(page, "heelCap")).toHaveValue("ebony");
   });
 
   test("refuses a size out of range until it is fixed", async ({ page }) => {
@@ -172,6 +180,11 @@ test.describe("neck details", () => {
     await expect
       .poll(async () => changed(side, await model(page).screenshot()), { timeout: 30_000 })
       .toBeGreaterThan(0.0005);
+    const square = await model(page).screenshot();
+    await select(page, "heelCap").selectOption({ label: en.parts.species.ebony });
+    await expect
+      .poll(async () => changed(square, await model(page).screenshot()), { timeout: 30_000 })
+      .toBeGreaterThan(0.0002);
   });
 
   test("shows the saved choices read-only to an administrator", async ({ page }) => {
@@ -217,6 +230,8 @@ test.describe("neck details", () => {
     await expect(select(page, "backVeneer", fr.designs).locator("option:checked")).toHaveText(
       fr.designs.neck.veneerNone,
     );
+    await expect(select(page, "heelCap", fr.designs)).toBeVisible();
+    expect(fr.designs.neck.heelCap).toBe("Calotte du talon");
     await expect(
       page.getByRole("switch", { name: fr.designs.neck.volute, exact: true }),
     ).toBeVisible();
@@ -232,6 +247,7 @@ test.describe("neck details", () => {
       { volute_length_mm: 100 },
       { headstock_face_veneer: "oak" },
       { headstock_back_veneer: "plastic" },
+      { heel_cap: "oak" },
     ]) {
       const refused = await fakeSupabase.rest(LUTHIER, "PATCH", path, payload);
       expect(refused.status, JSON.stringify(payload)).toBeGreaterThanOrEqual(400);

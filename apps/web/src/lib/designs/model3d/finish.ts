@@ -64,6 +64,8 @@ export const PART_MATERIAL: Readonly<Record<PartName, MaterialKey>> = {
   nut: "bone",
   neck: "mahogany",
   heelCap: "mahogany",
+  // Shown only with a heel cap, in its species (neck-details: Heel Cap).
+  heelCapVeneer: "mahogany",
   headstock: "mahogany",
   headstockFace: "rosewoodFace",
   // Shown only with a back veneer, in the veneer's species (neck-details).

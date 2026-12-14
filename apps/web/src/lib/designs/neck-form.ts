@@ -29,6 +29,7 @@ export interface NeckInputs {
   readonly voluteLength: string;
   readonly faceVeneer: VeneerSpecies | null;
   readonly backVeneer: VeneerSpecies | null;
+  readonly heelCap: VeneerSpecies | null;
 }
 
 /** The inputs showing stored neck details. */
@@ -69,5 +70,6 @@ export function neckOf(inputs: NeckInputs, last: NeckDetails): NeckDetails {
     voluteLength: size("voluteLength"),
     faceVeneer: inputs.faceVeneer,
     backVeneer: inputs.backVeneer,
+    heelCap: inputs.heelCap,
   };
 }

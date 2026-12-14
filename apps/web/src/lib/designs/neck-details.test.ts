@@ -42,6 +42,16 @@ describe("neck details (spec: neck-details)", () => {
     expect(defaultOf("volute_length_mm")).toBe(String(NECK_DEFAULTS.voluteLength));
   });
 
+  it("have the veneers' species for the heel cap in the migration (Heel Cap)", () => {
+    const capSql = readFileSync(
+      join(__dirname, "../../../../../supabase/migrations/20261226120000_heel_cap.sql"),
+      "utf8",
+    );
+    const m = capSql.match(/check \(heel_cap in\s*\(([^)]*)\)/);
+    expect(m?.[1]?.split(",").map((s) => s.trim().replace(/'/g, ""))).toEqual([...VENEER_SPECIES]);
+    expect(NECK_DEFAULTS.heelCap).toBeNull();
+  });
+
   it("read a row's values, and a value the server would refuse as its default", () => {
     const saved = {
       heel_style: "pointed",
@@ -51,6 +61,7 @@ describe("neck details (spec: neck-details)", () => {
       volute_length_mm: 40,
       headstock_face_veneer: "ebony",
       headstock_back_veneer: "walnut",
+      heel_cap: "ebony",
     };
     const neck = rowNeckDetails(saved);
     expect(neck).toEqual({
@@ -61,6 +72,7 @@ describe("neck details (spec: neck-details)", () => {
       voluteLength: 40,
       faceVeneer: "ebony",
       backVeneer: "walnut",
+      heelCap: "ebony",
     });
     expect(neckColumns(neck)).toEqual(saved);
     expect(
@@ -70,6 +82,7 @@ describe("neck details (spec: neck-details)", () => {
         heel_gap_mm: Number.NaN,
         volute_length_mm: 10,
         headstock_face_veneer: "oak",
+        heel_cap: "oak",
       }),
     ).toEqual(NECK_DEFAULTS);
     expect(rowNeckDetails({})).toEqual(NECK_DEFAULTS);
@@ -79,6 +92,7 @@ describe("neck details (spec: neck-details)", () => {
     expect(sameNeckDetails(NECK_DEFAULTS, { ...NECK_DEFAULTS })).toBe(true);
     expect(sameNeckDetails(NECK_DEFAULTS, { ...NECK_DEFAULTS, heelStyle: "square" })).toBe(false);
     expect(sameNeckDetails(NECK_DEFAULTS, { ...NECK_DEFAULTS, backVeneer: "maple" })).toBe(false);
+    expect(sameNeckDetails(NECK_DEFAULTS, { ...NECK_DEFAULTS, heelCap: "ebony" })).toBe(false);
   });
 
   it("go into a copy's insert", () => {

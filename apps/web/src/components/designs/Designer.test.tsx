@@ -844,6 +844,11 @@ describe("Neck details", () => {
     expect(screen.queryByRole("spinbutton", { name: "Volute length" })).toBeNull();
     expect(select("Face veneer").selectedOptions[0]?.textContent).toBe("Default");
     expect(select("Back veneer").selectedOptions[0]?.textContent).toBe("None");
+    expect(select("Heel cap").selectedOptions[0]?.textContent).toBe("None");
+    expect([...select("Heel cap").options].map((o) => o.value)).toEqual([
+      "",
+      ...[...select("Back veneer").options].slice(1).map((o) => o.value),
+    ]);
     expect([...select("Back veneer").options].map((o) => o.textContent)).toEqual([
       "None",
       "Spruce",
@@ -870,6 +875,7 @@ describe("Neck details", () => {
     await user.type(size("Volute length"), "40");
     await user.selectOptions(select("Back veneer"), "walnut");
     await user.selectOptions(select("Face veneer"), "ebony");
+    await user.selectOptions(select("Heel cap"), "ebony");
     expect(neckShown()).toEqual({
       ...NECK_DEFAULTS,
       heelStyle: "pointed",
@@ -877,6 +883,7 @@ describe("Neck details", () => {
       voluteLength: 40,
       faceVeneer: "ebony",
       backVeneer: "walnut",
+      heelCap: "ebony",
     });
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Design saved")).toBeTruthy();
@@ -889,6 +896,7 @@ describe("Neck details", () => {
         volute_length_mm: 40,
         headstock_face_veneer: "ebony",
         headstock_back_veneer: "walnut",
+        heel_cap: "ebony",
       }),
     ]);
     expect(screen.queryByTestId("unsaved")).toBeNull();
@@ -926,6 +934,7 @@ describe("Neck details", () => {
     expect(screen.getByRole("switch", { name: "Volute" })).toHaveProperty("disabled", true);
     expect(select("Face veneer").disabled).toBe(true);
     expect(select("Back veneer").disabled).toBe(true);
+    expect(select("Heel cap").disabled).toBe(true);
   });
 });
 

@@ -21,6 +21,7 @@ import {
   fretRods,
   neckPoint,
   PART_NAMES,
+  type PartName,
   photoRing,
   tracedPickguard,
 } from "./geometry";
@@ -49,10 +50,11 @@ describe("guitar meshes", () => {
 
   it("builds every part, free of NaN, with normals and UVs", () => {
     expect(Object.keys(parts).sort()).toEqual([...PART_NAMES].sort());
-    // Without a rosette from a photo, its ring is empty; without a back veneer, so is it.
-    expect(parts.rosettePhoto.getAttribute("position")).toBeUndefined();
-    expect(parts.headstockBack.getAttribute("position")).toBeUndefined();
-    for (const name of PART_NAMES.filter((p) => p !== "rosettePhoto" && p !== "headstockBack")) {
+    // Without a rosette from a photo, its ring is empty; without a back veneer or a heel cap,
+    // so are they.
+    const empty: readonly PartName[] = ["rosettePhoto", "headstockBack", "heelCapVeneer"];
+    for (const name of empty) expect(parts[name].getAttribute("position"), name).toBeUndefined();
+    for (const name of PART_NAMES.filter((p) => !empty.includes(p))) {
       const g = parts[name];
       const p = g.getAttribute("position");
       expect(p.count, name).toBeGreaterThan(0);
@@ -329,6 +331,32 @@ describe("guitar meshes", () => {
     );
     disposeGeometries(plain);
     disposeGeometries(g);
+  });
+
+  it("makes the heel's bottom 5 mm a cap of its own, with one chosen (Heel Cap)", () => {
+    const capped = buildGeometries(
+      orchestra({ neckDetails: { ...NECK_DEFAULTS, heelStyle: "square", heelCap: "ebony" } }),
+    );
+    const bottom = -(92 - 2);
+    const cap = vertices(capped.heelCapVeneer);
+    expect(cap.length).toBeGreaterThan(0);
+    // The cap is the band from 5 mm above the bottom down to it, with the bottom face.
+    for (const v of cap) {
+      expect(v.z).toBeLessThanOrEqual(bottom + 5 + 1e-3);
+      expect(v.z).toBeGreaterThanOrEqual(bottom - 1e-3);
+    }
+    expect(cap.filter((v) => Math.abs(v.z - bottom) < 1e-3).length).toBeGreaterThan(0);
+    // Its sides are straight, at the flared width.
+    const width = (z: number) =>
+      Math.max(...cap.filter((v) => Math.abs(v.z - z) < 1e-3).map((v) => Math.abs(v.x)));
+    expect(width(bottom)).toBeCloseTo(width(bottom + 5), 3);
+    // The neck's wood stops at the cap's top, and the heel's end stays the neck's.
+    for (const v of vertices(capped.neck)) expect(v.z).toBeGreaterThanOrEqual(bottom + 5 - 1e-3);
+    expect(vertices(capped.heelCap).every((v) => Math.abs(v.y) < 1e-3)).toBe(true);
+    for (const attribute of ["normal", "uv"]) {
+      expect(capped.heelCapVeneer.getAttribute(attribute)).toBeDefined();
+    }
+    disposeGeometries(capped);
   });
 
   it("lays a back veneer on the headstock's back, facing away (neck-details)", () => {

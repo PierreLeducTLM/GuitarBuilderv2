@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   faceSetBack,
+  HEEL_CAP_THICKNESS,
   HEEL_FACE,
   HEEL_FLARE_HEIGHT,
   heelFillet,
+  heelFlare,
   heelSurface,
   NECK_SECTION_POWER,
   sectionPower,
@@ -93,14 +95,38 @@ describe("the heel's shape (spec: neck-details, Heel on the Model)", () => {
   it("narrows a pointed heel and flares a square heel's foot at the cap", () => {
     const capWidth = (style: HeelStyle) =>
       Math.max(...(surface(style).rows.at(-1) ?? []).map(([x]) => x));
-    expect(capWidth("square")).toBeCloseTo(27 + HEEL_FACE.square.flare, 10);
+    expect(capWidth("square")).toBeCloseTo(27 + 3.5, 10);
     expect(capWidth("rounded")).toBeCloseTo(27 * (1 - HEEL_FACE.rounded.narrow), 10);
     expect(capWidth("pointed")).toBeCloseTo(27 * (1 - HEEL_FACE.pointed.narrow), 10);
-    // The square heel keeps its width above the flare.
-    const square = surface("square");
-    for (const row of square.rows) {
+  });
+
+  it("keeps a square heel's sides straight, flaring just above a straight cap (Square heel's foot)", () => {
+    expect(HEEL_CAP_THICKNESS).toBe(5);
+    expect(HEEL_FLARE_HEIGHT).toBe(10);
+    expect(HEEL_FACE.square.flare).toBe(3.5);
+    expect(heelFlare("square", 15)).toBe(0);
+    expect(heelFlare("square", 10)).toBeCloseTo(3.5 / 4, 10);
+    expect(heelFlare("square", 5)).toBe(3.5);
+    expect(heelFlare("square", 0)).toBe(3.5);
+    expect(heelFlare("rounded", 0)).toBe(0);
+    for (const row of surface("square").rows) {
       const [x, , z] = row[0] ?? [0, 0, 0];
-      if (z > -90 + HEEL_FLARE_HEIGHT) expect(x).toBeCloseTo(27, 10);
+      const above = z + 90;
+      if (above >= 15) expect(x).toBeCloseTo(27, 10);
+      else if (above <= 5) expect(x).toBeCloseTo(30.5, 10);
+      else expect(x).toBeGreaterThan(27);
+    }
+  });
+
+  it("starts the cap's band 5 mm above the heel's bottom", () => {
+    for (const style of ["rounded", "pointed", "square"] as const) {
+      const h = surface(style);
+      const centre = h.rows.map((row) => row[12]?.[2] ?? 0);
+      expect(centre[h.capRow]).toBeCloseTo(-85, 10);
+      centre.forEach((z, i) => {
+        if (i < h.capRow) expect(z).toBeGreaterThan(-85);
+        else expect(z).toBeLessThanOrEqual(-85 + 1e-9);
+      });
     }
   });
 });

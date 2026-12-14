@@ -35,6 +35,7 @@ describe("neck details (spec: neck-details)", () => {
       voluteLength: 45,
       faceVeneer: null,
       backVeneer: null,
+      heelCap: null,
     });
     expect(isHeelStyle("pointed")).toBe(true);
     expect(isHeelStyle("carved")).toBe(false);

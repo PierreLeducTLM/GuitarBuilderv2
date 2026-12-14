@@ -16,6 +16,33 @@ export interface NeckDetailsFieldsProps {
   onChange: (patch: Partial<NeckInputs>) => void;
 }
 
+/** A select of None or one of the veneer species (neck-details). */
+function useSpeciesSelect({ inputs, readOnly, onChange }: NeckDetailsFieldsProps) {
+  const t = useTranslations("designs");
+  const tSpecies = useTranslations("parts.species");
+  return (key: "faceVeneer" | "backVeneer" | "heelCap", none: string, className?: string) => (
+    <SelectField
+      key={key}
+      label={t(`neck.${key}`)}
+      value={inputs[key] ?? NO_VENEER}
+      disabled={readOnly}
+      fieldClassName={className}
+      onChange={(event) =>
+        onChange({
+          [key]: event.target.value === NO_VENEER ? null : (event.target.value as VeneerSpecies),
+        })
+      }
+    >
+      <option value={NO_VENEER}>{none}</option>
+      {VENEER_SPECIES.map((species) => (
+        <option key={species} value={species}>
+          {tSpecies(species)}
+        </option>
+      ))}
+    </SelectField>
+  );
+}
+
 function useSizeField({ inputs, invalid, readOnly, onChange }: NeckDetailsFieldsProps) {
   const t = useTranslations("designs");
   const format = useFormatter();
@@ -49,11 +76,12 @@ function useSizeField({ inputs, invalid, readOnly, onChange }: NeckDetailsFields
   };
 }
 
-/** The heel's style and sizes and the volute, in the Neck group (neck-details). */
+/** The heel's style, sizes and cap and the volute, in the Neck group (neck-details). */
 export function HeelFields(props: NeckDetailsFieldsProps) {
   const { inputs, readOnly, onChange } = props;
   const t = useTranslations("designs");
   const size = useSizeField(props);
+  const species = useSpeciesSelect(props);
   return (
     <>
       <SelectField
@@ -71,6 +99,7 @@ export function HeelFields(props: NeckDetailsFieldsProps) {
       </SelectField>
       {size("heelLength")}
       {size("heelGap")}
+      {species("heelCap", t("neck.veneerNone"), WIDE)}
       <Switch
         label={t("neck.volute")}
         description={t("neck.voluteHint")}
@@ -85,32 +114,13 @@ export function HeelFields(props: NeckDetailsFieldsProps) {
 }
 
 /** The headstock's face and back veneers, in the Headstock group (neck-details). */
-export function VeneerFields({ inputs, readOnly, onChange }: NeckDetailsFieldsProps) {
+export function VeneerFields(props: NeckDetailsFieldsProps) {
   const t = useTranslations("designs");
-  const tSpecies = useTranslations("parts.species");
-  const select = (key: "faceVeneer" | "backVeneer", none: string) => (
-    <SelectField
-      label={t(`neck.${key}`)}
-      value={inputs[key] ?? NO_VENEER}
-      disabled={readOnly}
-      onChange={(event) =>
-        onChange({
-          [key]: event.target.value === NO_VENEER ? null : (event.target.value as VeneerSpecies),
-        })
-      }
-    >
-      <option value={NO_VENEER}>{none}</option>
-      {VENEER_SPECIES.map((species) => (
-        <option key={species} value={species}>
-          {tSpecies(species)}
-        </option>
-      ))}
-    </SelectField>
-  );
+  const species = useSpeciesSelect(props);
   return (
     <>
-      {select("faceVeneer", t("neck.veneerDefault"))}
-      {select("backVeneer", t("neck.veneerNone"))}
+      {species("faceVeneer", t("neck.veneerDefault"))}
+      {species("backVeneer", t("neck.veneerNone"))}
     </>
   );
 }

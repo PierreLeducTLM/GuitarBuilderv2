@@ -31,11 +31,23 @@ export const HEEL_FACE: Readonly<
 > = {
   rounded: { depth: 12, narrow: 0.12, flare: 0 },
   pointed: { depth: 14, narrow: 0.35, flare: 0 },
-  square: { depth: 9, narrow: 0, flare: 6 },
+  square: { depth: 9, narrow: 0, flare: 3.5 },
 };
 
-/** A square heel's foot flares over this height above the cap (mm). */
-export const HEEL_FLARE_HEIGHT = 18;
+/** A square heel's foot flares over this height above the cap's top (mm). */
+export const HEEL_FLARE_HEIGHT = 10;
+
+/** The heel cap's thickness: the heel's bottom band, in its own species if chosen (mm). */
+export const HEEL_CAP_THICKNESS = 5;
+
+/**
+ * How far a style's foot flares out on each side at `above` mm above the heel's bottom:
+ * fully through the cap, then falling as (1 − h/10)² over the 10 mm above it.
+ */
+export function heelFlare(style: HeelStyle, above: number): number {
+  const h = Math.max(0, above - HEEL_CAP_THICKNESS);
+  return HEEL_FACE[style].flare * Math.max(0, 1 - h / HEEL_FLARE_HEIGHT) ** 2;
+}
 
 const smooth = (k: number) => k * k * (3 - 2 * k);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -98,6 +110,11 @@ export interface HeelSurface {
    * neck end. The bass side's is the same with x negated.
    */
   readonly side: readonly (readonly [Vec3, Vec3])[];
+  /**
+   * The first section of the cap's band, HEEL_CAP_THICKNESS above the bottom: it and the
+   * sections after it are the heel cap.
+   */
+  readonly capRow: number;
   /** The cap's outline in plan (x, y), at z = −capDepth. */
   readonly cap: readonly Point[];
   /** The heel's end against the body (x, z), at y = 0. */
@@ -127,14 +144,20 @@ export function heelSurface(input: HeelInput): HeelSurface {
       q: (arcLength * k) / total,
     });
   }
-  const faceSteps = Math.ceil(faceLength / 3);
-  for (let j = 1; j <= faceSteps; j++) {
-    const k = j / faceSteps;
+  // Down the face in steps of about 3 mm to the cap's top, then 2.5 mm through the cap.
+  const capTop = Math.max(0, faceLength - HEEL_CAP_THICKNESS);
+  const down: number[] = [];
+  const upper = Math.ceil(capTop / 3);
+  for (let j = 1; j <= upper; j++) down.push((capTop * j) / upper);
+  const band = faceLength - capTop;
+  for (let j = 1; j <= Math.ceil(band / 2.5); j++)
+    down.push(capTop + (band * j) / Math.ceil(band / 2.5));
+  for (const d of down) {
     profile.push({
-      p: [-foot, -(d0 + R) - faceLength * k],
+      p: [-foot, -(d0 + R) - d],
       n: [1, 0],
       t: 1,
-      q: (arcLength + faceLength * k) / total,
+      q: (arcLength + d) / total,
     });
   }
 
@@ -142,9 +165,7 @@ export function heelSurface(input: HeelInput): HeelSurface {
   const side: [Vec3, Vec3][] = [];
   const widths: number[] = [];
   for (const { p, n, t, q } of profile) {
-    const above = p[1] + capDepth;
-    const flare = face.flare * Math.max(0, 1 - above / HEEL_FLARE_HEIGHT) ** 2;
-    const w = input.halfWidth(p[0]) * (1 - face.narrow * q) + flare;
+    const w = input.halfWidth(p[0]) * (1 - face.narrow * q) + heelFlare(style, p[1] + capDepth);
     widths.push(w);
     const row = Array.from({ length: K + 1 }, (_, k): Vec3 => {
       const c = Math.cos((Math.PI * k) / K);
@@ -161,5 +182,9 @@ export function heelSurface(input: HeelInput): HeelSurface {
   const cap: Point[] = [...last.map(([x, y]): Point => [x, y]), [-lastWidth, 0], [lastWidth, 0]];
   const treble = side.map(([, [x, , z]]): Point => [x, z]);
   const end: Point[] = [...treble, ...treble.map(([x, z]): Point => [-x, z]).reverse()];
-  return { start: -length, radius: R, foot, capDepth, rows, side, cap, end };
+  const capRow = Math.max(
+    1,
+    rows.findIndex((row) => (row[K / 2]?.[2] ?? 0) <= -(capDepth - HEEL_CAP_THICKNESS) + 1e-9),
+  );
+  return { start: -length, radius: R, foot, capDepth, rows, capRow, side, cap, end };
 }

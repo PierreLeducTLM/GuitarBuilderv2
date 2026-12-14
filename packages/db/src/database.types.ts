@@ -215,6 +215,7 @@ export type Database = {
           volute_length_mm: number;
           headstock_face_veneer: string | null;
           headstock_back_veneer: string | null;
+          heel_cap: string | null;
           pickguard_offset_x_mm: number;
           pickguard_offset_y_mm: number;
           pickguard_part_id: string | null;
@@ -272,6 +273,7 @@ export type Database = {
           volute_length_mm?: number;
           headstock_face_veneer?: string | null;
           headstock_back_veneer?: string | null;
+          heel_cap?: string | null;
           pickguard_offset_x_mm?: number;
           pickguard_offset_y_mm?: number;
           pickguard_part_id?: string | null;
@@ -328,6 +330,7 @@ export type Database = {
           volute_length_mm?: number;
           headstock_face_veneer?: string | null;
           headstock_back_veneer?: string | null;
+          heel_cap?: string | null;
           pickguard_offset_x_mm?: number;
           pickguard_offset_y_mm?: number;
           pickguard_part_id?: string | null;

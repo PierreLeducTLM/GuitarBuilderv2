@@ -45,6 +45,8 @@ export interface NeckDetails {
   readonly faceVeneer: VeneerSpecies | null;
   /** Null for no back veneer. */
   readonly backVeneer: VeneerSpecies | null;
+  /** The heel cap's species (Heel Cap); null for none. */
+  readonly heelCap: VeneerSpecies | null;
 }
 
 /** The look the model always had. */
@@ -56,6 +58,7 @@ export const NECK_DEFAULTS: NeckDetails = {
   voluteLength: 45,
   faceVeneer: null,
   backVeneer: null,
+  heelCap: null,
 };
 
 export const isHeelStyle = (value: unknown): value is HeelStyle =>

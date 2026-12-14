@@ -861,6 +861,7 @@ const NECK_DEFAULT_COLUMNS = {
   volute_length_mm: 45,
   headstock_face_veneer: null,
   headstock_back_veneer: null,
+  heel_cap: null,
 } as const;
 const NECK_RANGES = {
   heel_length_mm: HEEL_LENGTH,
@@ -880,7 +881,7 @@ function neckRefusal(row: Record<string, unknown>): string | null {
     if (typeof v !== "number" || !(v >= limit.min && v <= limit.max)) return column;
   }
   if (typeof value("volute") !== "boolean") return "volute";
-  for (const column of ["headstock_face_veneer", "headstock_back_veneer"] as const) {
+  for (const column of ["headstock_face_veneer", "headstock_back_veneer", "heel_cap"] as const) {
     const v = value(column);
     if (v !== null && !(VENEER_SPECIES as readonly unknown[]).includes(v)) return column;
   }

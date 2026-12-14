@@ -240,13 +240,15 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     if (reflection && BODY_PARTS.includes(name)) return options.finish.mirror;
     if (name === "rosettePhoto" && trimShown.rosette) return trimShown.rosette;
     if (name === "pickguard" && trimShown.pickguard) return trimShown.pickguard;
-    // A headstock veneer shows its species, whatever the Neck part's (neck-details).
+    // A headstock veneer or a heel cap shows its species, whatever the Neck part's (neck-details).
     const veneer =
       name === "headstockFace"
         ? design?.neckDetails?.faceVeneer
         : name === "headstockBack"
           ? design?.neckDetails?.backVeneer
-          : null;
+          : name === "heelCapVeneer"
+            ? design?.neckDetails?.heelCap
+            : null;
     if (veneer && options.woods) return options.woods.veneer(veneer);
     const slot = slotOf(name);
     // Only a two-piece back has a centre strip, unless the design has none (Back Centre Strip).

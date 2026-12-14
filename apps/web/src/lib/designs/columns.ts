@@ -164,7 +164,7 @@ export function sameTrim(a: DesignTrim, b: DesignTrim): boolean {
   return JSON.stringify(trimColumns(a)) === JSON.stringify(trimColumns(b));
 }
 
-/** The columns of the heel, the volute and the headstock veneers (neck-details). */
+/** The columns of the heel, its cap, the volute and the headstock veneers (neck-details). */
 export const NECK_COLUMNS = [
   "heel_style",
   "heel_length_mm",
@@ -173,6 +173,7 @@ export const NECK_COLUMNS = [
   "volute_length_mm",
   "headstock_face_veneer",
   "headstock_back_veneer",
+  "heel_cap",
 ] as const satisfies readonly (keyof DesignRow)[];
 
 type NeckColumn = (typeof NECK_COLUMNS)[number];
@@ -190,6 +191,7 @@ export function rowNeckDetails(row: Partial<Pick<DesignRow, NeckColumn>>): NeckD
       : d.voluteLength,
     faceVeneer: isVeneerSpecies(row.headstock_face_veneer) ? row.headstock_face_veneer : null,
     backVeneer: isVeneerSpecies(row.headstock_back_veneer) ? row.headstock_back_veneer : null,
+    heelCap: isVeneerSpecies(row.heel_cap) ? row.heel_cap : null,
   };
 }
 
@@ -203,6 +205,7 @@ export function neckColumns(neck: NeckDetails): Pick<DesignRow, NeckColumn> {
     volute_length_mm: neck.voluteLength,
     headstock_face_veneer: neck.faceVeneer,
     headstock_back_veneer: neck.backVeneer,
+    heel_cap: neck.heelCap,
   };
 }
 
