@@ -24,30 +24,18 @@ export const sectionPower = (flat: number) =>
 
 /**
  * Each style's face, in plan at the cap: how far its edges sit back from the centre (mm),
- * how much narrower it is at the cap, and how far its foot flares out on each side (mm).
+ * and how much narrower it is at the cap. No style flares: the sides run straight down.
  */
 export const HEEL_FACE: Readonly<
-  Record<HeelStyle, { readonly depth: number; readonly narrow: number; readonly flare: number }>
+  Record<HeelStyle, { readonly depth: number; readonly narrow: number }>
 > = {
-  rounded: { depth: 12, narrow: 0.12, flare: 0 },
-  pointed: { depth: 14, narrow: 0.35, flare: 0 },
-  square: { depth: 9, narrow: 0, flare: 3.5 },
+  rounded: { depth: 12, narrow: 0.12 },
+  pointed: { depth: 14, narrow: 0.35 },
+  square: { depth: 9, narrow: 0 },
 };
-
-/** A square heel's foot flares over this height above the cap's top (mm). */
-export const HEEL_FLARE_HEIGHT = 10;
 
 /** The heel cap's thickness: the heel's bottom band, in its own species if chosen (mm). */
 export const HEEL_CAP_THICKNESS = 5;
-
-/**
- * How far a style's foot flares out on each side at `above` mm above the heel's bottom:
- * fully through the cap, then falling as (1 − h/10)² over the 10 mm above it.
- */
-export function heelFlare(style: HeelStyle, above: number): number {
-  const h = Math.max(0, above - HEEL_CAP_THICKNESS);
-  return HEEL_FACE[style].flare * Math.max(0, 1 - h / HEEL_FLARE_HEIGHT) ** 2;
-}
 
 const smooth = (k: number) => k * k * (3 - 2 * k);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -165,7 +153,7 @@ export function heelSurface(input: HeelInput): HeelSurface {
   const side: [Vec3, Vec3][] = [];
   const widths: number[] = [];
   for (const { p, n, t, q } of profile) {
-    const w = input.halfWidth(p[0]) * (1 - face.narrow * q) + heelFlare(style, p[1] + capDepth);
+    const w = input.halfWidth(p[0]) * (1 - face.narrow * q);
     widths.push(w);
     const row = Array.from({ length: K + 1 }, (_, k): Vec3 => {
       const c = Math.cos((Math.PI * k) / K);

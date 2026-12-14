@@ -25,7 +25,7 @@ The system SHALL show in the Neck group "Heel style" (Rounded, Pointed or Square
 - **THEN** the inputs show the saved values and cannot be changed
 
 ### Requirement: Heel on the Model
-The system SHALL shape the 3D model's heel from its style and sizes. Over the heel length, ending at the body's neck end, the heel leaves the neck's back in a concave curve and drops straight to its flat cap, at the body's depth at the neck less the gap. Rounded has a rounded face narrowing slightly towards its cap. Pointed narrows to a point at its cap. Square has a flat face and flat sides that flare out 3.5 mm just above its cap.
+The system SHALL shape the 3D model's heel from its style and sizes. Over the heel length, ending at the body's neck end, the heel leaves the neck's back in a concave curve and drops straight to its flat cap, at the body's depth at the neck less the gap. Rounded has a rounded face narrowing slightly towards its cap. Pointed narrows to a point at its cap. Square has a flat face and flat sides that run straight down to its cap, without flaring.
 
 #### Scenario: Heel length
 - **GIVEN** a heel length of 60 mm
@@ -45,7 +45,7 @@ The system SHALL shape the 3D model's heel from its style and sizes. Over the he
 #### Scenario: Square heel's foot
 - **GIVEN** a Square heel
 - **WHEN** the model is shown from the nut's side
-- **THEN** the heel's sides are straight down to 15 mm above its bottom, then flare out 3.5 mm on each side, straight again over the bottom 5 mm
+- **THEN** the heel's sides are straight from the fillet down to its bottom, as wide there as the neck at the body
 
 ### Requirement: Volute on the Model
 The system SHALL show, when the volute is on, a ridge on the back of the neck behind the nut, up to 5 mm deep. From the neck's shaft it rises in a concave curve over 65 % of its length to a crest at the nut, and from the crest it blends into the headstock's back over the rest.

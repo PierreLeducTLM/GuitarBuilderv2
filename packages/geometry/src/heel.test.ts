@@ -3,9 +3,7 @@ import {
   faceSetBack,
   HEEL_CAP_THICKNESS,
   HEEL_FACE,
-  HEEL_FLARE_HEIGHT,
   heelFillet,
-  heelFlare,
   heelSurface,
   NECK_SECTION_POWER,
   sectionPower,
@@ -92,30 +90,19 @@ describe("the heel's shape (spec: neck-details, Heel on the Model)", () => {
     expect(h.end.length).toBe(2 * h.side.length);
   });
 
-  it("narrows a pointed heel and flares a square heel's foot at the cap", () => {
+  it("narrows a pointed heel and keeps a square heel's width at the cap", () => {
     const capWidth = (style: HeelStyle) =>
       Math.max(...(surface(style).rows.at(-1) ?? []).map(([x]) => x));
-    expect(capWidth("square")).toBeCloseTo(27 + 3.5, 10);
+    expect(capWidth("square")).toBeCloseTo(27, 10);
     expect(capWidth("rounded")).toBeCloseTo(27 * (1 - HEEL_FACE.rounded.narrow), 10);
     expect(capWidth("pointed")).toBeCloseTo(27 * (1 - HEEL_FACE.pointed.narrow), 10);
   });
 
-  it("keeps a square heel's sides straight, flaring just above a straight cap (Square heel's foot)", () => {
+  it("keeps a square heel's sides straight down to its bottom, without flaring (Square heel's foot)", () => {
     expect(HEEL_CAP_THICKNESS).toBe(5);
-    expect(HEEL_FLARE_HEIGHT).toBe(10);
-    expect(HEEL_FACE.square.flare).toBe(3.5);
-    expect(heelFlare("square", 15)).toBe(0);
-    expect(heelFlare("square", 10)).toBeCloseTo(3.5 / 4, 10);
-    expect(heelFlare("square", 5)).toBe(3.5);
-    expect(heelFlare("square", 0)).toBe(3.5);
-    expect(heelFlare("rounded", 0)).toBe(0);
-    for (const row of surface("square").rows) {
-      const [x, , z] = row[0] ?? [0, 0, 0];
-      const above = z + 90;
-      if (above >= 15) expect(x).toBeCloseTo(27, 10);
-      else if (above <= 5) expect(x).toBeCloseTo(30.5, 10);
-      else expect(x).toBeGreaterThan(27);
-    }
+    expect(HEEL_FACE.square.narrow).toBe(0);
+    expect(Object.keys(HEEL_FACE.square)).not.toContain("flare");
+    for (const row of surface("square").rows) expect(row[0]?.[0]).toBeCloseTo(27, 10);
   });
 
   it("starts the cap's band 5 mm above the heel's bottom", () => {

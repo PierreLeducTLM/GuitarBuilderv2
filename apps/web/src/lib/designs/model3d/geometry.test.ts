@@ -255,7 +255,7 @@ describe("guitar meshes", () => {
       for (const v of face) expect(v.y).toBeCloseTo(36, 3);
       disposeGeometries(g);
     }
-    // Square flares at its foot, Pointed narrows the most.
+    // Square keeps its width down to the cap, Pointed narrows the most.
     expect(width.square).toBeGreaterThan(width.rounded ?? 0);
     expect(width.rounded).toBeGreaterThan(width.pointed ?? 0);
     // A shorter heel and no gap: the cap is the body's depth at the neck.
@@ -346,7 +346,7 @@ describe("guitar meshes", () => {
       expect(v.z).toBeGreaterThanOrEqual(bottom - 1e-3);
     }
     expect(cap.filter((v) => Math.abs(v.z - bottom) < 1e-3).length).toBeGreaterThan(0);
-    // Its sides are straight, at the flared width.
+    // Its sides are straight.
     const width = (z: number) =>
       Math.max(...cap.filter((v) => Math.abs(v.z - z) < 1e-3).map((v) => Math.abs(v.x)));
     expect(width(bottom)).toBeCloseTo(width(bottom + 5), 3);
