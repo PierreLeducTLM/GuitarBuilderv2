@@ -21,7 +21,13 @@ import {
   nutPosition,
   saddleLine,
 } from "./neck.ts";
-import { NECK_DEFAULTS, VOLUTE_DEPTH, VOLUTE_TOWARDS_BODY, voluteWeight } from "./neck-details.ts";
+import {
+  NECK_DEFAULTS,
+  VOLUTE_CREST_FLAT,
+  VOLUTE_DEPTH,
+  VOLUTE_TOWARDS_BODY,
+  voluteWeight,
+} from "./neck-details.ts";
 import { outlineSpans, pointOnSpan } from "./outline.ts";
 import { HEADSTOCK_FLARE } from "./shapes.ts";
 import type { BridgeShape, CubicSpan, Design, Point } from "./types.ts";
@@ -129,6 +135,11 @@ export interface NeckSection {
   readonly top: number;
   /** Depth of the neck's back below the top's plane at the centreline, heel included. */
   readonly depth: number;
+  /**
+   * The depth the back tends to at the section's sides, `depth` but behind the nut with a
+   * volute, whose centre meets the headstock's back sooner than its sides: a smile.
+   */
+  readonly sideDepth: number;
 }
 
 export interface Tuner {
@@ -375,12 +386,16 @@ export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
     const thickness = thicknessAt(y);
     const shaft = thickness - MODEL.fretboardThickness;
     const volute = voluteWeight(details, y, nutY);
-    // Behind the nut, a volute blends from its crest into the headstock's back, just inside it.
-    const depth =
-      details.volute && y < nutY
-        ? crest * volute + (headstockBack(y) - 0.3) * (1 - volute)
-        : shaft + VOLUTE_DEPTH * volute;
-    const flat = !details.volute ? 0 : y < nutY ? 1 - volute / 2 : volute / 2;
+    // Behind the nut, a volute blends from its crest into the headstock's back, just inside
+    // it: sooner at its centre than at its sides.
+    const behind = details.volute && y < nutY;
+    const blend = (w: number) => crest * w + (headstockBack(y) - 0.3) * (1 - w);
+    const depth = behind ? blend(voluteWeight(details, y, nutY, 0)) : shaft + VOLUTE_DEPTH * volute;
+    const flat = !details.volute
+      ? 0
+      : y < nutY
+        ? 1 - (1 - VOLUTE_CREST_FLAT) * volute
+        : VOLUTE_CREST_FLAT * volute;
     neck.push({
       y,
       halfWidth: halfWidth(y),
@@ -389,6 +404,7 @@ export function guitarModel(design: Design, trim: Trim = {}): GuitarModel {
       flat,
       top: y < nutY ? -(nutY - y) * Math.tan(tilt) : 0,
       depth,
+      sideDepth: behind ? blend(volute) : depth,
     });
   }
   const heel = heelSurface({

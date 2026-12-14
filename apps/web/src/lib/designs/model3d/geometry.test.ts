@@ -277,6 +277,10 @@ describe("guitar meshes", () => {
     // A flat-backed section is deeper halfway round its side than a rounded one.
     const side = (flat: number) => neckPoint({ ...s, flat }, Math.PI / 6)[2];
     expect(side(1)).toBeLessThan(side(0));
+    // Behind a volute the back is deeper towards its sides, the same at its centre.
+    const smile = { ...s, sideDepth: s.depth + 3 };
+    expect(neckPoint(smile, Math.PI / 6)[2]).toBeLessThan(neckPoint(s, Math.PI / 6)[2]);
+    expect(neckPoint(smile, Math.PI / 2)[2]).toBeCloseTo(neckPoint(s, Math.PI / 2)[2], 10);
   });
 
   it("carves a volute behind the nut, under the headstock's face (neck-details)", () => {
@@ -321,11 +325,14 @@ describe("guitar meshes", () => {
     expect(Math.min(...tab.map((v) => v.y))).toBeCloseTo(nutY, 3);
     const crest = tab.filter((v) => v.y < nutY + 0.01);
     expect(Math.max(...crest.map((v) => Math.abs(v.x)))).toBeLessThan(2);
-    // The tab lies just over the crest, 5 mm below the shaft, and leaves the sides uncovered.
+    // The tab lies just over the crest, 5 mm below the shaft, nearly to the neck's edges.
     expect(Math.min(...tab.map((v) => v.z))).toBeCloseTo(-(15 + 5 + 0.3), 1);
     const half = model.nut.width / 2;
     for (const v of tab)
-      expect(Math.abs(v.x)).toBeLessThan(half * Math.cos((25 * Math.PI) / 180) + 0.5);
+      expect(Math.abs(v.x)).toBeLessThan(half * Math.cos((9 * Math.PI) / 180) + 0.5);
+    // Its end is a smile, 8 mm further behind the crest at its sides than at its centre:
+    // within 1 mm of the crest, it covers only the middle 40 %.
+    expect(Math.max(...tab.map((v) => Math.abs(v.x)))).toBeLessThan(0.4 * half);
     expect(g.headstockBack.getAttribute("uv").count).toBe(
       g.headstockBack.getAttribute("position").count,
     );

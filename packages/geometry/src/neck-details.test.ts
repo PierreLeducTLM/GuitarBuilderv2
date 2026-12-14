@@ -9,7 +9,9 @@ import {
   NECK_DEFAULTS,
   type NeckDetails,
   VENEER_SPECIES,
+  VOLUTE_CREST_FLAT,
   VOLUTE_LENGTH,
+  VOLUTE_SMILE,
   voluteWeight,
 } from "./neck-details.ts";
 import { orchestra } from "./test-support/designs.ts";
@@ -143,12 +145,34 @@ describe("neck details (spec: neck-details)", () => {
     if (!end) throw new Error("no rows behind the nut");
     expect(end.depth).toBeCloseTo(headstockBack(end.y) - 0.3, 10);
     expect(end.flat).toBe(1);
+    expect(end.sideDepth).toBeCloseTo(end.depth, 10);
     const crest = m.neck.find((s) => s.y === m.nut.y);
-    expect(crest?.flat).toBe(0.5);
+    expect(VOLUTE_CREST_FLAT).toBe(0.85);
+    expect(crest?.flat).toBe(0.85);
+    expect(crest?.sideDepth).toBe(crest?.depth);
     for (const s of behind) {
       expect(s.depth).toBeLessThanOrEqual((crest?.depth ?? 0) + 1e-9);
-      expect(s.flat).toBeGreaterThanOrEqual(0.5);
+      expect(s.flat).toBeGreaterThanOrEqual(0.85);
     }
+  });
+
+  it("ends the volute in a smile behind the nut: its centre meets the headstock first (Volute seen from the back)", () => {
+    expect(VOLUTE_SMILE).toBe(0.4);
+    const d = details({ volute: true, voluteLength: 40 });
+    const nutY = -600;
+    // 14 mm behind the nut: the sides blend over all 14 mm, the centre over 40 % of them.
+    expect(voluteWeight(d, nutY - 14, nutY)).toBe(0);
+    expect(voluteWeight(d, nutY - 14 * 0.4, nutY, 0)).toBe(0);
+    expect(voluteWeight(d, nutY - 7, nutY)).toBeCloseTo(0.5, 10);
+    expect(voluteWeight(d, nutY - 2.8, nutY, 0)).toBeCloseTo(0.5, 10);
+    // Towards the body the weight is the same across.
+    expect(voluteWeight(d, nutY + 10, nutY, 0)).toBe(voluteWeight(d, nutY + 10, nutY));
+    // So behind the nut the back is deeper at its sides than at its centre.
+    const m = model({ volute: true, voluteLength: 40 });
+    const behind = m.neck.filter((s) => s.y < m.nut.y && s.y > m.nut.y - 14);
+    expect(behind.length).toBeGreaterThan(0);
+    for (const s of behind) expect(s.sideDepth).toBeGreaterThan(s.depth);
+    for (const s of m.neck.filter((s) => s.y >= m.nut.y)) expect(s.sideDepth).toBe(s.depth);
   });
 
   it("keeps the neck's top under the headstock's tilted face behind the nut", () => {

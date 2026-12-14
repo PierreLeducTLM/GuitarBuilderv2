@@ -413,11 +413,10 @@ export function fretRods(model: GuitarModel): BufferGeometry[] {
  */
 export function neckPoint(s: NeckSection, angle: number): Vec3 {
   const sin = Math.sin(angle);
-  return [
-    s.halfWidth * Math.cos(angle),
-    -s.y,
-    s.top - (s.depth + s.top) * sin ** sectionPower(s.flat),
-  ];
+  const cos = Math.cos(angle);
+  // Deeper towards the sides behind a volute, so its end is a smile seen from the back.
+  const depth = s.depth + (s.sideDepth - s.depth) * cos * cos;
+  return [s.halfWidth * cos, -s.y, s.top - (depth + s.top) * sin ** sectionPower(s.flat)];
 }
 
 /** A grid's UVs from its points' places, so the wood's grain keeps its scale. */
@@ -510,11 +509,11 @@ function neckAndHeel(model: GuitarModel, veneerVolute: boolean, heelCap: boolean
  */
 export const VOLUTE_TAB = {
   /** The tab leaves this angle of the section uncovered at each edge. */
-  edge: (25 * Math.PI) / 180,
+  edge: (9 * Math.PI) / 180,
   /** The radius of its corners, mm. */
-  corner: 7,
-  /** How much further its end reaches at the centre than at its sides, mm. */
-  bulge: 1.5,
+  corner: 4,
+  /** How much further its end reaches at the centre than at its sides, mm: a smile. */
+  bulge: 8,
   /** How far it lies over the neck: the veneer's lip at the crest, mm. */
   lift: 0.3,
 } as const;
@@ -539,6 +538,7 @@ function voluteVeneer(model: GuitarModel): BufferGeometry {
       y,
       halfWidth: mix(a.halfWidth, b.halfWidth),
       depth: mix(a.depth, b.depth),
+      sideDepth: mix(a.sideDepth, b.sideDepth),
       top: mix(a.top, b.top),
     };
   };
@@ -557,7 +557,12 @@ function voluteVeneer(model: GuitarModel): BufferGeometry {
       const y = first.y + ((end - first.y) * i) / steps;
       const s = at(y);
       const [x, , z] = neckPoint(
-        { ...s, halfWidth: s.halfWidth + lift, depth: s.depth + lift },
+        {
+          ...s,
+          halfWidth: s.halfWidth + lift,
+          depth: s.depth + lift,
+          sideDepth: s.sideDepth + lift,
+        },
         angle,
       );
       return [x, y, z];

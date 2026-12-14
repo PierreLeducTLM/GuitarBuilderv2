@@ -71,17 +71,33 @@ const smooth = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /**
+ * How flat the neck's back is at the volute's crest, from 0 (rounded) to 1: nearly flat, so
+ * the ridge spans the neck's back. It rounds again towards the body and flattens fully into
+ * the headstock's back behind the nut.
+ */
+export const VOLUTE_CREST_FLAT = 0.85;
+
+/**
+ * Behind the nut, the share of the volute's blend into the headstock's back that its centre
+ * takes: the centre meets the headstock's back sooner than its sides, so that seen from the
+ * back the volute's end is a smile.
+ */
+export const VOLUTE_SMILE = 0.4;
+
+/**
  * The volute's weight at `y`, with the nut at `nutY` (Volute on the Model): 1 at its crest,
  * the nut. Towards the body it falls as (1 − k)² over 65 % of its length, a concave rise
  * from the shaft that is steepest at the crest; behind the nut it falls smoothly to 0 over
- * the rest, where the neck's back has blended into the headstock's. 0 without a volute.
+ * the rest at the section's sides (`across` 1), and over VOLUTE_SMILE of it at its centre
+ * (`across` 0), where the neck's back has blended into the headstock's. 0 without a volute.
  */
-export function voluteWeight(details: NeckDetails, y: number, nutY: number): number {
+export function voluteWeight(details: NeckDetails, y: number, nutY: number, across = 1): number {
   if (!details.volute) return 0;
   if (y >= nutY) {
     const k = clamp01((y - nutY) / (details.voluteLength * VOLUTE_TOWARDS_BODY));
     return (1 - k) ** 2;
   }
-  const k = clamp01((nutY - y) / (details.voluteLength * (1 - VOLUTE_TOWARDS_BODY)));
+  const share = VOLUTE_SMILE + (1 - VOLUTE_SMILE) * across * across;
+  const k = clamp01((nutY - y) / (details.voluteLength * (1 - VOLUTE_TOWARDS_BODY) * share));
   return 1 - smooth(k);
 }

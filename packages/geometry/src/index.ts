@@ -113,8 +113,10 @@ export {
   type NeckDetails,
   VENEER_SPECIES,
   type VeneerSpecies,
+  VOLUTE_CREST_FLAT,
   VOLUTE_DEPTH,
   VOLUTE_LENGTH,
+  VOLUTE_SMILE,
   VOLUTE_TOWARDS_BODY,
   voluteWeight,
 } from "./neck-details.ts";
