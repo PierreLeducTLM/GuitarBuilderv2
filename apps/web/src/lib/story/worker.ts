@@ -15,6 +15,22 @@ export function notificationsSupported(host: NotificationHost): boolean {
   return host.Notification !== undefined && host.navigator.serviceWorker !== undefined;
 }
 
+/** The parts of a browser that tell a story in a Safari tab from one on the Home Screen. */
+export interface AppleHost {
+  navigator: { userAgent: string; maxTouchPoints: number; standalone?: boolean };
+}
+
+/**
+ * Whether notifications need the story on the Home Screen first (build-story-sharing:
+ * Story on the Home Screen). An iPad says it is a Mac, but no Mac has a touch screen.
+ */
+export function needsHomeScreen({ navigator }: AppleHost): boolean {
+  const { userAgent, maxTouchPoints, standalone } = navigator;
+  const apple =
+    /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+  return apple && standalone !== true;
+}
+
 export interface WorkerContainer<Registration> {
   register(url: string, options: { scope: string }): Promise<unknown>;
   ready: Promise<Registration>;

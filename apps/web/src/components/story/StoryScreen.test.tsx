@@ -43,11 +43,17 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 const realtime = vi.hoisted(() => ({
   answers: [] as unknown[],
   rpcCalls: 0,
+  subscribed: true,
+  subscriptions: [] as { name: string; args: unknown }[],
   channels: [] as { topic: string; options: unknown; listener?: () => void; removed: boolean }[],
 }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
-    rpc: () => {
+    rpc: (name: string, args: unknown) => {
+      if (name !== "get_build_story") {
+        realtime.subscriptions.push({ name, args });
+        return Promise.resolve({ data: realtime.subscribed, error: null });
+      }
       realtime.rpcCalls += 1;
       return Promise.resolve({ data: realtime.answers.shift() ?? null, error: null });
     },
@@ -76,6 +82,7 @@ function updatesOn({
   remembered = true,
   permission = "granted" as NotificationPermission,
   registers = true,
+  pushManager = undefined as unknown,
 } = {}) {
   vi.stubGlobal("Notification", { permission, requestPermission: vi.fn() });
   if (remembered) localStorage.setItem(`gb-story-updates:${STORY_TOKEN}`, "on");
@@ -88,7 +95,7 @@ function updatesOn({
     configurable: true,
     value: {
       register,
-      ready: Promise.resolve({ showNotification }),
+      ready: Promise.resolve({ showNotification, pushManager }),
       addEventListener: (type: string, listener: (event: { data: unknown }) => void) =>
         listeners.add({ type, listener }),
       removeEventListener: (type: string, listener: (event: { data: unknown }) => void) => {
@@ -110,10 +117,25 @@ function updatesOn({
   };
 }
 
-function renderScreen(documented = 4) {
+/** A browser that gives a push address once subscribed. */
+function pushBrowser() {
+  let subscription: unknown = null;
+  return {
+    subscribe: vi.fn(async () => {
+      subscription = {
+        endpoint: "https://web.push.apple.com/me",
+        toJSON: () => ({ keys: { p256dh: "key", auth: "secret" } }),
+      };
+      return subscription;
+    }),
+    getSubscription: vi.fn(async () => subscription),
+  };
+}
+
+function renderScreen(documented = 4, pushKey: string | null = null) {
   return renderWithIntl(
     <AppProviders>
-      <StoryScreen token={STORY_TOKEN} initial={initialStory(documented)} />
+      <StoryScreen token={STORY_TOKEN} initial={initialStory(documented)} pushKey={pushKey} />
     </AppProviders>,
   );
 }
@@ -136,6 +158,8 @@ afterEach(() => {
   localStorage.clear();
   realtime.answers = [];
   realtime.rpcCalls = 0;
+  realtime.subscribed = true;
+  realtime.subscriptions = [];
   realtime.channels = [];
   refresh.mockClear();
   for (const name of ["gb-story-locale", "gb-locale"]) {
@@ -231,6 +255,7 @@ describe("StoryScreen live updates", () => {
 
   it("scrolls to the last step when the visitor clicks a notification", async () => {
     const worker = updatesOn();
+    realtime.answers = [storedStory(5)];
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     renderScreen(4);
@@ -242,7 +267,8 @@ describe("StoryScreen live updates", () => {
     await act(async () => worker.click());
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ behavior: "smooth" });
     const scrolled = scrollIntoView.mock.contexts[0] as Element;
-    expect(scrolled.textContent).toContain("Step 4");
+    // The story is refreshed first: the page may have been suspended.
+    expect(scrolled.textContent).toContain("Step 5");
   });
 
   it("works in a browser without service workers or notifications", () => {
@@ -255,6 +281,7 @@ describe("StoryScreen live updates", () => {
 
   it("ignores a notification click while the timeline is empty", async () => {
     const worker = updatesOn();
+    realtime.answers = [storedStory(0)];
     renderScreen(0);
     await act(async () => worker.click());
     expect(screen.getByRole("heading", { name: "Build Just Started" })).toBeTruthy();
@@ -270,6 +297,82 @@ describe("StoryScreen live updates", () => {
     await wait(1000);
     expect(screen.getByText("Step 5")).toBeTruthy();
     expect(worker.showNotification).not.toHaveBeenCalled();
+  });
+
+  it("catches up without notifying when the visitor comes back", async () => {
+    const worker = updatesOn();
+    realtime.answers = [storedStory(5)];
+    renderScreen(4);
+    await act(async () => {});
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.getByText("Step 5")).toBeTruthy();
+    expect(worker.showNotification).not.toHaveBeenCalled();
+  });
+
+  it("subscribes to pushes and then leaves the notifications to them", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    const pushManager = pushBrowser();
+    const worker = updatesOn({ pushManager });
+    realtime.answers = [storedStory(5)];
+    renderScreen(4, "public-key");
+    await wait(0);
+    expect(pushManager.subscribe).toHaveBeenCalledExactlyOnceWith({
+      userVisibleOnly: true,
+      applicationServerKey: "public-key",
+    });
+    expect(realtime.subscriptions).toEqual([
+      {
+        name: "subscribe_to_story",
+        args: {
+          p_token: STORY_TOKEN,
+          p_endpoint: "https://web.push.apple.com/me",
+          p_p256dh: "key",
+          p_auth: "secret",
+          p_locale: "en",
+        },
+      },
+    ]);
+    await signal();
+    await wait(1000);
+    expect(screen.getByText("Step 5")).toBeTruthy();
+    expect(worker.showNotification).not.toHaveBeenCalled();
+  });
+
+  it("shows the notifications itself when the subscription is refused", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    const worker = updatesOn({ pushManager: pushBrowser() });
+    realtime.subscribed = false;
+    realtime.answers = [storedStory(5)];
+    renderScreen(4, "public-key");
+    await wait(0);
+    await signal();
+    await wait(1000);
+    expect(worker.showNotification).toHaveBeenCalledOnce();
+    // Said only to a visitor who has just turned updates on.
+    expect(screen.queryByText(/only while this page stays open/)).toBeNull();
+  });
+
+  it("tells a visitor turning updates on that the page must stay open without push", async () => {
+    updatesOn({ remembered: false });
+    vi.mocked(Notification.requestPermission).mockResolvedValue("granted");
+    renderScreen();
+    await userEvent.click(screen.getByRole("switch"));
+    expect(await screen.findByText(/only while this page stays open/)).toBeTruthy();
+  });
+
+  it("ends the subscription when the visitor turns updates off", async () => {
+    updatesOn({ pushManager: pushBrowser() });
+    renderScreen(4, "public-key");
+    await act(async () => {});
+    await userEvent.click(screen.getByRole("switch", { name: "Updates On" }));
+    await vi.waitFor(() =>
+      expect(realtime.subscriptions.at(-1)).toEqual({
+        name: "unsubscribe_from_story",
+        args: { p_token: STORY_TOKEN, p_endpoint: "https://web.push.apple.com/me" },
+      }),
+    );
   });
 
   it("shows Story Not Found once the link stops working", async () => {

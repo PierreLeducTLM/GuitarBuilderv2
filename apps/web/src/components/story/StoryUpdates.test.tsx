@@ -58,6 +58,7 @@ async function waitForPrompt(ms = 2000) {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   localStorage.clear();
   onChange.mockReset();
 });
@@ -90,7 +91,7 @@ describe("StoryUpdates prompt", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(updatesSwitch().getAttribute("aria-checked")).toBe("true");
     expect(localStorage.getItem(STORED_KEY)).toBe("on");
-    expect(onChange).toHaveBeenLastCalledWith(true);
+    expect(onChange).toHaveBeenLastCalledWith(true, true);
   });
 
   it("keeps updates off and remembers it when the browser permission is denied", async () => {
@@ -161,7 +162,7 @@ describe("StoryUpdates switch", () => {
     await user.click(updatesSwitch());
     await vi.waitFor(() => expect(localStorage.getItem(STORED_KEY)).toBe("off"));
     expect(screen.getByRole("switch", { name: "Get Updates" })).toBeTruthy();
-    expect(onChange).not.toHaveBeenCalledWith(true);
+    expect(onChange).not.toHaveBeenCalledWith(true, true);
   });
 
   it("says so in a browser without notifications", async () => {
@@ -169,6 +170,21 @@ describe("StoryUpdates switch", () => {
     const { user } = renderUpdates();
     await user.click(updatesSwitch());
     expect(await screen.findByText("This browser does not support notifications.")).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Get Updates" })).toBeTruthy();
+  });
+
+  it("explains the Home Screen in an iPhone's Safari tab", async () => {
+    browserNotifications({ supported: false });
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS)");
+    const { user } = renderUpdates();
+    await user.click(updatesSwitch());
+    expect(
+      await screen.findByRole("dialog", { name: "Add the Story to Your Home Screen" }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByText("This browser does not support notifications.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Got it" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("switch", { name: "Get Updates" })).toBeTruthy();
   });
 
@@ -180,7 +196,7 @@ describe("StoryUpdates switch", () => {
     await user.click(updatesSwitch());
     expect(screen.getByRole("switch", { name: "Get Updates" })).toBeTruthy();
     expect(localStorage.getItem(STORED_KEY)).toBe("off");
-    expect(onChange).toHaveBeenLastCalledWith(false);
+    expect(onChange).toHaveBeenLastCalledWith(false, true);
     unmount();
     renderUpdates();
     expect(screen.getByRole("switch", { name: "Get Updates" })).toBeTruthy();
@@ -195,7 +211,7 @@ describe("StoryUpdates switch", () => {
     browserNotifications({ permission: "granted" });
     renderUpdates();
     expect(await screen.findByRole("switch", { name: "Updates On" })).toBeTruthy();
-    expect(onChange).toHaveBeenLastCalledWith(true);
+    expect(onChange).toHaveBeenLastCalledWith(true, false);
   });
 
   it("is in French", async () => {

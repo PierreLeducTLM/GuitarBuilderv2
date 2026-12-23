@@ -10,6 +10,15 @@ import { StepStore } from "@/lib/sequence/store";
 import type { StepKey } from "@/lib/sequence/template";
 import { createClient } from "@/lib/supabase/client";
 
+/**
+ * Has the server notify the visitors following the build's story, if the change just saved
+ * added a step to it (build-story-sharing: Story Update Notifications). The database
+ * decides that; a lost request is made up for by the next one.
+ */
+function announceStory(buildId: string) {
+  fetch(`/builds/${buildId}/announce`, { method: "POST", keepalive: true }).catch(() => {});
+}
+
 /** Sends one step change through update_build_step; rejects when it was not saved. */
 async function saveStepChange(buildId: string, key: StepKey, change: StepChange) {
   const { data, error } = await createClient().rpc("update_build_step", {
@@ -18,7 +27,9 @@ async function saveStepChange(buildId: string, key: StepKey, change: StepChange)
     p_change: change as unknown as Json,
   });
   if (error || !data) throw error ?? new Error("Step change not saved");
-  return data as unknown as StepEntry;
+  const entry = data as unknown as StepEntry;
+  if (entry.completed) announceStory(buildId);
+  return entry;
 }
 
 /**

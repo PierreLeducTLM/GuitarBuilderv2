@@ -132,6 +132,7 @@ describe("classifyPath", () => {
     ["/builds/7f3c-example/map/truss-rod", "section"],
     ["/builds/7f3c-example/overview", "section"],
     ["/builds/7f3c-example/steps/TopPanel", "section"],
+    ["/builds/7f3c-example/announce", "section"],
     ["/builds/7f3c-example/steps/CLGlueBOBO1/", "section"],
     ["/tools", "section"],
     ["/tools//", "section"],

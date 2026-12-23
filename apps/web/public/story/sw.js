@@ -1,7 +1,18 @@
 // The story page's service worker (build-story-sharing: Story Update Notifications).
-// Story pages show their notifications through it, since Android Chrome offers no
-// notifications to a page itself, and it brings the story forward when one is clicked.
+// It shows the notifications the server pushes, with the story open or closed, and brings
+// the story forward when one is clicked. Without push, story pages show their notifications
+// through it, since Android Chrome offers no notifications to a page itself.
 // It has no fetch handler and no cache, so it never touches how pages load.
+
+// A visitor's older worker may not handle pushes: replace it at once.
+self.addEventListener("install", () => self.skipWaiting());
+
+self.addEventListener("push", (event) => {
+  const { title, body, tag, path } = event.data.json();
+  const url = new URL(path, self.location.origin).href;
+  event.waitUntil(self.registration.showNotification(title, { body, tag, data: { url } }));
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = event.notification.data?.url;

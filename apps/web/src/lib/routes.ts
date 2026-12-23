@@ -84,6 +84,8 @@ export function classifyPath(pathname: string): RouteKind {
   if (path === "/auth/confirm") return "authCallback";
   if (path === "/references" || path === "/admin") return "adminSection";
   if (BUILD_PATH.test(path)) return "section";
+  // Called by the owner's app, never opened (build-story-sharing: Story Update Notifications).
+  if (/^\/builds\/[^/]+\/announce$/.test(path)) return "section";
   if (DESIGN_PATH.test(path)) return "section";
   if (PART_PATH.test(path)) return "section";
   if (TOP_LEVEL_SECTIONS.has(path)) return "section";

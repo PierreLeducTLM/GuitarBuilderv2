@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import {
+  needsHomeScreen,
   notificationsSupported,
   registerStoryWorker,
   STORY_WORKER_SCOPE,
@@ -22,6 +23,20 @@ describe("notificationsSupported", () => {
     );
     expect(notificationsSupported({ navigator: { serviceWorker: {} } })).toBe(false);
     expect(notificationsSupported({ ...pageNotifications, navigator: {} })).toBe(false);
+  });
+});
+
+describe("needsHomeScreen", () => {
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) Version/18.5 Safari/604.1";
+  const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.5 Safari/605.1.15";
+  it.each([
+    ["an iPhone's Safari tab", { userAgent: IPHONE, maxTouchPoints: 5, standalone: false }, true],
+    ["an iPad, which says it is a Mac", { userAgent: MAC, maxTouchPoints: 5 }, true],
+    ["the Home Screen", { userAgent: IPHONE, maxTouchPoints: 5, standalone: true }, false],
+    ["a Mac", { userAgent: MAC, maxTouchPoints: 0 }, false],
+    ["Android", { userAgent: "Mozilla/5.0 (Linux; Android 16)", maxTouchPoints: 5 }, false],
+  ])("for %s", (_, navigator, needed) => {
+    expect(needsHomeScreen({ navigator })).toBe(needed);
   });
 });
 
@@ -49,6 +64,8 @@ type Listener = (event: unknown) => void;
 function loadWorker(windows: { url: string }[]) {
   const listeners = new Map<string, Listener>();
   const openWindow = vi.fn(() => Promise.resolve(null));
+  const showNotification = vi.fn(() => Promise.resolve());
+  const skipWaiting = vi.fn();
   const clients = { matchAll: vi.fn(() => Promise.resolve(windows)), openWindow };
   const source = readFileSync(
     join(dirname(fileURLToPath(import.meta.url)), "../../../public/story/sw.js"),
@@ -58,10 +75,13 @@ function loadWorker(windows: { url: string }[]) {
     URL,
     self: {
       clients,
+      skipWaiting,
+      registration: { showNotification },
+      location: { origin: "https://guitar.example" },
       addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
     },
   });
-  return { listeners, clients, openWindow };
+  return { listeners, clients, openWindow, showNotification, skipWaiting };
 }
 
 function click(listener: Listener | undefined, url: string | undefined) {
@@ -81,8 +101,29 @@ function storyWindow(url: string) {
 }
 
 describe("the story service worker", () => {
-  it("handles notification clicks and nothing else: no fetch handler, no cache", () => {
-    expect([...loadWorker([]).listeners.keys()]).toEqual(["notificationclick"]);
+  it("handles pushes and notification clicks only: no fetch handler, no cache", () => {
+    const { listeners } = loadWorker([]);
+    expect([...listeners.keys()]).toEqual(["install", "push", "notificationclick"]);
+  });
+
+  it("replaces a visitor's older worker at once", () => {
+    const worker = loadWorker([]);
+    worker.listeners.get("install")?.({});
+    expect(worker.skipWaiting).toHaveBeenCalledOnce();
+  });
+
+  it("shows a pushed notification that opens its story", async () => {
+    const worker = loadWorker([]);
+    const waitUntil = vi.fn();
+    const path = new URL(STORY_URL).pathname;
+    const message = { title: "Update: OM #3", body: "New progress", tag: "story-x", path };
+    worker.listeners.get("push")?.({ data: { json: () => message }, waitUntil });
+    expect(waitUntil).toHaveBeenCalledOnce();
+    expect(worker.showNotification).toHaveBeenCalledExactlyOnceWith("Update: OM #3", {
+      body: "New progress",
+      tag: "story-x",
+      data: { url: STORY_URL },
+    });
   });
 
   it("brings the open story forward and asks it to show the latest step", async () => {

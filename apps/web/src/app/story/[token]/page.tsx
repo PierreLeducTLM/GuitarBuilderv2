@@ -1,10 +1,18 @@
+import type { Metadata } from "next";
 import { StoryIntl } from "@/components/story/StoryIntl";
 import { StoryNotFound } from "@/components/story/StoryNotFound";
 import { StoryScreen } from "@/components/story/StoryScreen";
 import { loadStoryGuitar } from "@/lib/story/guitarServer";
 import { requestStory } from "@/lib/story/load";
 import { requestStoryLocale } from "@/lib/story/locale";
+import { storyPushKeys } from "@/lib/story/push";
 import { createClient } from "@/lib/supabase/server";
+
+// build-story-sharing: Story on the Home Screen.
+export async function generateMetadata({ params }: PageProps<"/story/[token]">): Promise<Metadata> {
+  const { token } = await params;
+  return { manifest: `/story/${encodeURIComponent(token)}/manifest.webmanifest` };
+}
 
 // build-story-sharing: Public Story Route. Served to anyone, signed in or not, without the
 // shell; the token alone opens the story.
@@ -22,7 +30,12 @@ export default async function StoryPage({ params }: PageProps<"/story/[token]">)
   return (
     <StoryIntl build={locale}>
       {load.kind === "story" ? (
-        <StoryScreen token={token} initial={load.story} guitar={guitar} />
+        <StoryScreen
+          token={token}
+          initial={load.story}
+          guitar={guitar}
+          pushKey={storyPushKeys()?.publicKey ?? null}
+        />
       ) : (
         <StoryNotFound reason={load.kind} />
       )}
