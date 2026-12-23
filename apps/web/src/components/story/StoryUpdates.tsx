@@ -9,14 +9,14 @@ import {
   shouldPrompt,
   writeUpdatesPreference,
 } from "@/lib/story/updates";
-import { notificationsSupported } from "@/lib/story/worker";
+import { needsHomeScreen, notificationsSupported } from "@/lib/story/worker";
 
 const PROMPT_DELAY_MS = 2000;
 
 export interface StoryUpdatesProps {
   token: string;
-  /** Called whenever updates turn on or off. */
-  onChange: (on: boolean) => void;
+  /** Called whenever updates turn on or off; `chosen` when the visitor did it just now. */
+  onChange: (on: boolean, chosen: boolean) => void;
 }
 
 const storage = () => window.localStorage;
@@ -31,6 +31,7 @@ export function StoryUpdates({ token, onChange }: StoryUpdatesProps) {
   const toast = useToast();
   const [on, setOn] = useState(false);
   const [prompting, setPrompting] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const report = useRef(onChange);
   report.current = onChange;
 
@@ -40,7 +41,7 @@ export function StoryUpdates({ token, onChange }: StoryUpdatesProps) {
     const stored = readUpdatesPreference(storage, token);
     if (restoresUpdates({ stored, permission })) {
       setOn(true);
-      report.current(true);
+      report.current(true, false);
     }
     if (!shouldPrompt({ supported, permission, stored })) return;
     const timer = setTimeout(() => setPrompting(true), PROMPT_DELAY_MS);
@@ -50,11 +51,15 @@ export function StoryUpdates({ token, onChange }: StoryUpdatesProps) {
   function turn(next: boolean) {
     writeUpdatesPreference(storage, token, next ? "on" : "off");
     setOn(next);
-    report.current(next);
+    report.current(next, true);
   }
 
   async function turnOn() {
     if (!notificationsSupported(window)) {
+      if (needsHomeScreen(window)) {
+        setExplaining(true);
+        return;
+      }
       toast.show({ type: "info", message: t("unsupported") });
       return;
     }
@@ -99,6 +104,20 @@ export function StoryUpdates({ token, onChange }: StoryUpdatesProps) {
           </>
         }
       />
+      <DialogFrame
+        open={explaining}
+        onOpenChange={setExplaining}
+        title={t("homeScreen.title")}
+        description={t("homeScreen.message")}
+        closeLabel={tDialog("close")}
+        footer={<Button onClick={() => setExplaining(false)}>{t("homeScreen.done")}</Button>}
+      >
+        <ol className="list-decimal space-y-2 pl-5 text-fg">
+          <li>{t("homeScreen.share")}</li>
+          <li>{t("homeScreen.add")}</li>
+          <li>{t("homeScreen.open")}</li>
+        </ol>
+      </DialogFrame>
     </>
   );
 }

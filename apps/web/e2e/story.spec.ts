@@ -181,6 +181,41 @@ test.describe("story links", () => {
     expect(await response.text()).toContain("notificationclick");
   });
 
+  test("gives a story a Home Screen app of its own, to anyone with the link", async ({
+    page,
+    browser,
+  }) => {
+    const build = await seedStoryBuild();
+    await signIn(page, LUTHIER);
+    await openShareDialog(page, build.id);
+    const link = await setPublicAccess(page, true);
+    const visitor = await anonymousPage(browser);
+    await visitor.goto(link ?? "");
+    const href = await visitor.locator('link[rel="manifest"]').getAttribute("href");
+    const path = new URL(link ?? "").pathname;
+    expect(href).toBe(`${path}/manifest.webmanifest`);
+    const manifest = await visitor.request.get(href ?? "", { maxRedirects: 0 });
+    expect(manifest.status()).toBe(200);
+    expect(await manifest.json()).toMatchObject({
+      name: "OM #3",
+      start_url: path,
+      display: "standalone",
+    });
+    const unknown = "/story/99999999-0000-4000-8000-000000000009/manifest.webmanifest";
+    expect((await visitor.request.get(unknown)).status()).toBe(404);
+  });
+
+  test("asks for the announcement of a completed step once it is saved", async ({ page }) => {
+    const build = await seedStoryBuild();
+    await signIn(page, LUTHIER);
+    await page.goto(`/builds/${build.id}/steps/TrussRod`);
+    const announced = page.waitForResponse((response) =>
+      response.url().endsWith(`/builds/${build.id}/announce`),
+    );
+    await page.getByRole("textbox").first().fill("Rod bent and glued.");
+    expect((await announced).status()).toBe(204);
+  });
+
   test("shows a story in French by default, whatever the app language", async ({
     page,
     browser,

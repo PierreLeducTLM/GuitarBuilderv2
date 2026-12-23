@@ -146,6 +146,15 @@
       "off": "Get Updates",
       "on": "Updates On",
       "unsupported": "This browser does not support notifications.",
+      "pageOnly": "Notifications will arrive only while this page stays open.",
+      "homeScreen": {
+        "title": "Add the Story to Your Home Screen",
+        "message": "On an iPhone or iPad, notifications work once the story is on the Home Screen.",
+        "share": "In Safari, tap the Share button.",
+        "add": "Choose “Add to Home Screen”.",
+        "open": "Open the story from the Home Screen, then turn on “Get Updates”.",
+        "done": "Got it"
+      },
       "prompt": {
         "title": "Get Build Updates?",
         "message": "Would you like to be notified when new photos or notes are added to this build?",

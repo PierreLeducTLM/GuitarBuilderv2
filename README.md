@@ -195,7 +195,17 @@ A build can point to one of its owner's designs (`guitar-builds`: Build Design).
 
 While a build is shared, its share dialog offers "Show the guitar" (`builds.share_design`, migration `supabase/migrations/20261223120000_story_guitar.sql`). It is off by default, needs a linked design, and only the owner can change it. With it on and a steel-string design, the public story shows "The Guitar" between the progress and the timeline: five views (Three-quarter, Front, Back, Headstock, and Playing position in landscape) rendered in the visitor's browser by `shootGuitar` (`apps/web/src/lib/designs/model3d/shoot.ts`) with the design's woods, part photos, rosette and pickguard. "Open the 3D viewer" opens `/story/<token>/guitar`, the designer's 3D viewer on a page of its own, without the app's navigation.
 
-`get_story_guitar(token)` gives the guitar to anyone with the token: the design without its id, owner, name, dates or part ids, and for each part the model shows only its species, pieces, marks and the one photo it uses. The story's server signs those photos for one hour with `SUPABASE_SECRET_KEY` (or the legacy `SUPABASE_SERVICE_ROLE_KEY`), a server-only variable used for nothing else (`apps/web/src/lib/story/guitarServer.ts`). Without it, the guitar shows its wood species instead of the part photos.
+`get_story_guitar(token)` gives the guitar to anyone with the token: the design without its id, owner, name, dates or part ids, and for each part the model shows only its species, pieces, marks and the one photo it uses. The story's server signs those photos for one hour with `SUPABASE_SECRET_KEY` (or the legacy `SUPABASE_SERVICE_ROLE_KEY`), a server-only variable (`apps/web/src/lib/story/guitarServer.ts`). Without it, the guitar shows its wood species instead of the part photos.
+
+### Story notifications
+
+A visitor who turns on "Get Updates" is notified when the timeline gains a step, with the story open or closed (`build-story-sharing`: Story Update Notifications). It works like this (migration `supabase/migrations/20261227120000_story_push.sql`):
+1. the story page subscribes the browser and stores its address with `subscribe_to_story(token, ...)`. Nobody can read these addresses through the API; turning sharing off deletes them;
+2. when a change adds a step to a shared build's timeline, a trigger leaves an announcement due;
+3. after saving a completed step, the owner's app calls `POST /builds/<id>/announce`, which checks the owner's session, takes the announcement and sends it through the browsers' push services (`apps/web/src/lib/story/push.ts`);
+4. the story's service worker (`apps/web/public/story/sw.js`) shows it.
+
+It needs `SUPABASE_SECRET_KEY` and a key pair, created once with `pnpm --filter @gb/web exec web-push generate-vapid-keys` and set as `STORY_PUSH_PUBLIC_KEY` and `STORY_PUSH_PRIVATE_KEY`. Without them, notifications arrive only while the story page is open. iPhones and iPads (iOS 16.4 or later) notify only from a story added to the Home Screen; "Get Updates" explains how.
 
 ### A story's language
 
@@ -301,6 +311,6 @@ The same command runs between any two local stacks with `LEGACY_DATABASE_URL`, `
 
 ## Deployment
 
-- **Web app:** a Vercel project imported from this repository with **Root Directory** `apps/web` and the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Production and Preview (Supabase's Vercel integration creates both). The server-only `SUPABASE_SECRET_KEY` signs the part photos of a guitar shown on a story; without it the story shows the wood species. Every pull request gets a preview deployment.
+- **Web app:** a Vercel project imported from this repository with **Root Directory** `apps/web` and the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Production and Preview (Supabase's Vercel integration creates both). The server-only `SUPABASE_SECRET_KEY` signs the part photos of a guitar shown on a story; without it the story shows the wood species. `STORY_PUSH_PUBLIC_KEY` and `STORY_PUSH_PRIVATE_KEY`, also server-only, turn on push notifications (see "Story notifications"). Every pull request gets a preview deployment.
 - **Database:** `.github/workflows/deploy-db.yml` applies new migrations to the hosted Supabase project when they reach `main`. It needs the repository secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` and `SUPABASE_DB_PASSWORD`, and skips itself until they are set. It can also be run by hand from the Actions tab.
 - **Auth redirects:** in Supabase, Authentication → URL Configuration, set the Site URL to the production address and allow `http://localhost:3000/**` and the Vercel preview addresses.

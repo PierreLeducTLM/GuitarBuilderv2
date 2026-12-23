@@ -146,6 +146,15 @@
       "off": "Recevoir les mises à jour",
       "on": "Mises à jour activées",
       "unsupported": "Ce navigateur ne prend pas en charge les notifications.",
+      "pageOnly": "Les notifications n’arriveront que si cette page reste ouverte.",
+      "homeScreen": {
+        "title": "Ajouter l’histoire à l’écran d’accueil",
+        "message": "Sur un iPhone ou un iPad, les notifications fonctionnent une fois l’histoire sur l’écran d’accueil.",
+        "share": "Dans Safari, touchez le bouton Partager.",
+        "add": "Choisissez « Sur l’écran d’accueil ».",
+        "open": "Ouvrez l’histoire depuis l’écran d’accueil, puis activez « Recevoir les mises à jour ».",
+        "done": "Compris"
+      },
       "prompt": {
         "title": "Recevoir les mises à jour de la fabrication ?",
         "message": "Voulez-vous être averti quand de nouvelles photos ou notes sont ajoutées à cette fabrication ?",

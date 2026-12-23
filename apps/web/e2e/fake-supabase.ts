@@ -12,7 +12,8 @@
  *          POST /rest/v1/rpc/set_build_sharing, POST /rest/v1/rpc/build_share_token,
  *          POST /rest/v1/rpc/get_build_story (without the variant filter, which the
  *          story page applies too), POST /rest/v1/rpc/get_story_locale,
- *          POST /rest/v1/rpc/get_story_guitar
+ *          POST /rest/v1/rpc/get_story_guitar, POST /rest/v1/rpc/subscribe_to_story (always
+ *          refused: push services cannot be reached), POST /rest/v1/rpc/unsubscribe_from_story
  *          GET|POST|PATCH|DELETE /rest/v1/wood_panels, GET /rest/v1/default_wood_panels,
  *          POST /rest/v1/rpc/load_default_wood_panels
  *          GET|POST|PATCH|DELETE /rest/v1/guitar_designs, GET|POST|PATCH|DELETE /rest/v1/parts
@@ -1917,6 +1918,12 @@ const server = createServer(async (request, response) => {
         );
         return send(response, 200, build ? build.share_locale : null);
       }
+
+      case "POST /rest/v1/rpc/subscribe_to_story":
+        return send(response, 200, false);
+
+      case "POST /rest/v1/rpc/unsubscribe_from_story":
+        return send(response, 200, null);
 
       case "POST /rest/v1/rpc/get_story_guitar": {
         const input = await body(request);

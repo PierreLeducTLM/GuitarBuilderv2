@@ -124,6 +124,67 @@ export type Database = {
         };
         Relationships: [];
       };
+      story_announcements: {
+        Row: {
+          build_id: string;
+          created_at: string;
+        };
+        Insert: {
+          build_id: string;
+          created_at?: string;
+        };
+        Update: {
+          build_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "story_announcements_build_id_fkey";
+            columns: ["build_id"];
+            isOneToOne: true;
+            referencedRelation: "builds";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      story_subscriptions: {
+        Row: {
+          auth: string;
+          build_id: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          locale: string;
+          p256dh: string;
+        };
+        Insert: {
+          auth: string;
+          build_id: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          locale: string;
+          p256dh: string;
+        };
+        Update: {
+          auth?: string;
+          build_id?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: string;
+          locale?: string;
+          p256dh?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "story_subscriptions_build_id_fkey";
+            columns: ["build_id"];
+            isOneToOne: false;
+            referencedRelation: "builds";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       wood_panels: {
         Row: {
           created_at: string;
@@ -493,6 +554,17 @@ export type Database = {
       build_photo_paths: { Args: { p_build_id: string }; Returns: string[] };
       build_share_token: { Args: { p_build_id: string }; Returns: string };
       can_follow_story: { Args: { p_topic: string }; Returns: boolean };
+      claim_story_announcement: {
+        Args: { p_build_id: string };
+        Returns: {
+          auth: string;
+          build_name: string;
+          endpoint: string;
+          id: string;
+          locale: string;
+          p256dh: string;
+        }[];
+      };
       design_curve_is_valid: { Args: { p_curve: Json }; Returns: boolean };
       headstock_outline_is_valid: { Args: { p_outline: Json }; Returns: boolean };
       get_build_story: { Args: { p_token: string }; Returns: Json };
@@ -522,6 +594,20 @@ export type Database = {
       step_applies: {
         Args: { p_bobo: boolean; p_guitar_type: string; p_key: string };
         Returns: boolean;
+      };
+      subscribe_to_story: {
+        Args: {
+          p_auth: string;
+          p_endpoint: string;
+          p_locale: string;
+          p_p256dh: string;
+          p_token: string;
+        };
+        Returns: boolean;
+      };
+      unsubscribe_from_story: {
+        Args: { p_endpoint: string; p_token: string };
+        Returns: undefined;
       };
       update_build_step: {
         Args: { p_build_id: string; p_change: Json; p_step_key: string };
