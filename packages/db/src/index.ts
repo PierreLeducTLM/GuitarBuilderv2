@@ -20,9 +20,18 @@ export {
   type StepEntry,
   type StepMeasurement,
   type StepPhoto,
+  type StepRecord,
+  type StepRecordOther,
   stepPhotoPath,
   toGuitarType,
 } from "./steps.ts";
+export {
+  SUMMARY_LIMITS,
+  type SummaryCards,
+  type SummaryDrawing,
+  type SummaryFigureCard,
+  type SummaryValue,
+} from "./summary.ts";
 export {
   WOOD_SPECTRUM_KEYS,
   type WoodPanelSpectra,

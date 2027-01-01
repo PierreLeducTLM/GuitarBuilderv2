@@ -8,6 +8,8 @@ import type {
   StepEntry,
   StepMeasurement,
   StepPhoto,
+  StepRecord,
+  StepRecordOther,
 } from "@gb/db";
 import { isStepKey, type StepKey } from "./template";
 import type { DisplayGraph } from "./variant";
@@ -120,12 +122,55 @@ function compact<T>(list: (T | null)[]): T[] {
   return list.filter((item): item is T => item !== null);
 }
 
+export const EMPTY_RECORD: StepRecord = Object.freeze({
+  values: {},
+  others: [],
+  remarks: "",
+}) as StepRecord;
+
+/** The record, or undefined when nothing is recorded: an empty one is not kept. */
+export function compactRecord(record: StepRecord): StepRecord | undefined {
+  const empty =
+    Object.keys(record.values).length === 0 && record.others.length === 0 && record.remarks === "";
+  return empty ? undefined : record;
+}
+
+function toOther(value: unknown): StepRecordOther | null {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.name !== "string" ||
+    typeof value.value !== "string"
+  ) {
+    return null;
+  }
+  const unit = typeof value.unit === "string" ? value.unit : "";
+  return { id: value.id, name: value.name, value: value.value, unit };
+}
+
+/** A stored technical record read leniently (Technical Record Storage). */
+function toRecord(value: unknown): StepRecord | undefined {
+  if (!isRecord(value)) return undefined;
+  const values = isRecord(value.values) ? Object.entries(value.values) : [];
+  return compactRecord({
+    values: Object.fromEntries(
+      values.filter(
+        (entry): entry is [string, number | string] =>
+          typeof entry[1] === "number" || typeof entry[1] === "string",
+      ),
+    ),
+    others: Array.isArray(value.others) ? compact(value.others.map(toOther)) : [],
+    remarks: typeof value.remarks === "string" ? value.remarks : "",
+  });
+}
+
 /**
  * One stored entry read leniently: a missing or malformed field is empty, and
  * malformed photos or measurements are skipped.
  */
 export function toStepState(value: unknown): StepState {
   if (!isRecord(value)) return EMPTY_STEP_STATE;
+  const record = toRecord(value.record);
   return {
     completed: value.completed === true,
     notes: typeof value.notes === "string" ? value.notes : "",
@@ -133,6 +178,7 @@ export function toStepState(value: unknown): StepState {
     measurements: Array.isArray(value.measurements)
       ? compact(value.measurements.map(toMeasurement))
       : [],
+    ...(record ? { record } : {}),
   };
 }
 

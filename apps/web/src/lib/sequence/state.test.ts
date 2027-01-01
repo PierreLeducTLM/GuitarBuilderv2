@@ -72,6 +72,47 @@ describe("step state loading", () => {
   });
 });
 
+describe("technical record loading", () => {
+  const loaded = (record: unknown) =>
+    stepState(mergeStepState([{ key: "Neck", completed: true, record }]), "Neck");
+
+  it("reads a stored record", () => {
+    const record = {
+      values: { weight: 182, glue: "Hide glue" },
+      others: [{ id: "o1", name: "Plane angle", value: "50", unit: "°" }],
+      remarks: "Tear-out.",
+    };
+    expect(loaded(record).record).toEqual(record);
+  });
+
+  it("leaves the record out when there is none, or nothing readable in it", () => {
+    const empty = { values: {}, others: [], remarks: "" };
+    for (const record of [
+      undefined,
+      null,
+      "x",
+      [],
+      empty,
+      { values: [1], others: 2, remarks: 3 },
+    ]) {
+      expect(loaded(record)).toEqual({ ...EMPTY_STEP_STATE, completed: true });
+      expect(loaded(record)).not.toHaveProperty("record");
+    }
+  });
+
+  it("skips malformed parts and keeps the others", () => {
+    const record = {
+      values: { weight: 182, glue: ["Hide"], width: null },
+      others: [{ id: "o1", name: "Blade", value: "A2" }, { id: "o2", name: "No value" }, "x"],
+    };
+    expect(loaded(record).record).toEqual({
+      values: { weight: 182 },
+      others: [{ id: "o1", name: "Blade", value: "A2", unit: "" }],
+      remarks: "",
+    });
+  });
+});
+
 describe("ready steps", () => {
   it("shows exactly the starting steps as ready on a new build", () => {
     const ready = steelBobo.steps.filter((step) => stepStatus(steelBobo, {}, step.key) === "ready");

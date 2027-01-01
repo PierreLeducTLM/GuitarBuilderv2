@@ -9,6 +9,8 @@ export interface SessionUpdate {
   response: NextResponse;
   /** The signed-in user's id, or null without a valid session. */
   userId: string | null;
+  /** The signed-in user's email address, as their session states it. */
+  email: string | null;
 }
 
 /**
@@ -42,10 +44,11 @@ export async function updateSession(
   // Must run before any response is produced: it may refresh the tokens.
   const { data } = await supabase.auth.getClaims();
   const userId = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
-  if (userId || !signInAs) return { response, userId };
+  const email = typeof data?.claims?.email === "string" ? data.claims.email : null;
+  if (userId || !signInAs) return { response, userId, email };
 
   const { data: signedIn } = await supabase.auth.signInWithPassword(signInAs);
-  return { response, userId: signedIn.user?.id ?? null };
+  return { response, userId: signedIn.user?.id ?? null, email: signInAs.email };
 }
 
 /**

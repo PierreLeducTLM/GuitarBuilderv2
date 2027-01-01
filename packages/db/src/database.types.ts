@@ -3,6 +3,67 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      ai_requests: {
+        Row: {
+          account_id: string;
+          count: number;
+          day: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          count: number;
+          day: string;
+        };
+        Update: {
+          account_id?: string;
+          count?: number;
+          day?: string;
+        };
+        Relationships: [];
+      };
+      build_summaries: {
+        Row: {
+          build_id: string;
+          cards: NonNullable<Json>;
+          locale: string;
+          owner_id: string;
+          post: string;
+          updated_at: string;
+          workshop: string;
+          written_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          build_id: string;
+          cards: NonNullable<Json>;
+          locale: string;
+          owner_id?: string;
+          post: string;
+          updated_at?: string;
+          workshop?: string;
+          written_at?: string;
+        };
+        Update: {
+          build_id?: string;
+          cards?: NonNullable<Json>;
+          locale?: string;
+          owner_id?: string;
+          post?: string;
+          updated_at?: string;
+          workshop?: string;
+          written_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "build_summaries_build_id_fkey";
+            columns: ["build_id"];
+            isOneToOne: true;
+            referencedRelation: "builds";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       builds: {
         Row: {
           bobo_neck: boolean;
@@ -488,6 +549,22 @@ export type Database = {
         };
         Relationships: [];
       };
+      pin_attempts: {
+        Row: {
+          count: number;
+          hour: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          count: number;
+          hour: string;
+        };
+        Update: {
+          count?: number;
+          hour?: string;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -554,6 +631,8 @@ export type Database = {
       build_photo_paths: { Args: { p_build_id: string }; Returns: string[] };
       build_share_token: { Args: { p_build_id: string }; Returns: string };
       can_follow_story: { Args: { p_topic: string }; Returns: boolean };
+      claim_ai_request: { Args: { p_build_id: string }; Returns: boolean };
+      claim_pin_attempt: { Args: never; Returns: boolean };
       claim_story_announcement: {
         Args: { p_build_id: string };
         Returns: {

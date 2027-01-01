@@ -86,6 +86,35 @@ describe("applyStepChange", () => {
     expect(state.notes).toBe("a\nb");
     expect(state.photos.map((p) => p.name)).toEqual(["1_a.jpg", "3_c.jpg"]);
   });
+
+  it("changes the technical record part by part, and drops it once empty", () => {
+    const blade = { id: "o2", name: "Blade", value: "A2", unit: "" };
+    const angle = { id: "o1", name: "Plane angle", value: "50", unit: "°" };
+    const changes: StepChange[] = [
+      { op: "set_record_value", field: "weight", value: 182 },
+      { op: "set_record_value", field: "glue", value: " Hide glue " },
+      { op: "put_record_other", other: angle },
+      { op: "put_record_other", other: blade },
+      { op: "put_record_other", other: { ...angle, value: "55" } },
+      { op: "set_record_remarks", remarks: "Tear-out." },
+    ];
+    let state = changes.reduce(applyStepChange, EMPTY_STEP_STATE);
+    expect(state.record).toEqual({
+      values: { weight: 182, glue: "Hide glue" },
+      others: [{ ...angle, value: "55" }, blade],
+      remarks: "Tear-out.",
+    });
+    const removals: StepChange[] = [
+      { op: "set_record_value", field: "weight", value: null },
+      { op: "set_record_value", field: "glue", value: null },
+      { op: "remove_record_other", id: "o1" },
+      { op: "remove_record_other", id: "o2" },
+      { op: "set_record_remarks", remarks: "" },
+    ];
+    state = removals.reduce(applyStepChange, state);
+    expect(state).toEqual(EMPTY_STEP_STATE);
+    expect("record" in state).toBe(false);
+  });
 });
 
 describe("StepStore", () => {
@@ -177,7 +206,7 @@ describe("StepStore", () => {
     });
     store.setNotes("Neck", "a");
     store.setNotes("Crown", "b");
-    store.flushNotes();
+    store.flushDrafts();
     await settle();
     expect(server.calls.map((call) => call.key).sort()).toEqual(["Crown", "Neck"]);
     expect(store.busy).toBe(false);
@@ -264,5 +293,72 @@ describe("StepStore", () => {
     listener.mockClear();
     await store.change("Neck", { op: "set_completed", completed: false });
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  describe("with several fields", () => {
+    const weight = (value: number | null) =>
+      ({ op: "set_record_value", field: "weight", value }) as const;
+    const remarks = (text: string) => ({ op: "set_record_remarks", remarks: text }) as const;
+    function setUp() {
+      const server = fakeServer();
+      const timers = manualTimers();
+      const onSaveFailed = vi.fn();
+      const store = new StepStore({ initial: {}, save: server.save, onSaveFailed, ...timers });
+      return { server, timers, onSaveFailed, store };
+    }
+
+    it("saves each field typed quickly, then the completion", async () => {
+      const { server, store } = setUp();
+      store.type("Neck", weight(18));
+      store.type("Neck", weight(182));
+      store.type("Neck", { op: "set_record_value", field: "thickness", value: 21 });
+      store.type("Neck", remarks("Light."));
+      store.setNotes("Neck", "Mahogany");
+      expect(store.getSnapshot().Neck?.record?.values).toEqual({ weight: 182, thickness: 21 });
+      await store.change("Neck", { op: "set_completed", completed: true });
+      expect(server.calls).toHaveLength(5);
+      expect(server.stored.get("Neck")).toMatchObject({
+        completed: true,
+        notes: "Mahogany",
+        record: { values: { weight: 182, thickness: 21 }, remarks: "Light." },
+      });
+      expect(store.busy).toBe(false);
+    });
+
+    it("flushes only the step being left", async () => {
+      const { server, timers, store } = setUp();
+      store.type("Neck", weight(182));
+      store.type("Crown", remarks("Flat."));
+      store.flushDrafts("Neck");
+      await settle();
+      expect(server.calls.map((call) => call.key)).toEqual(["Neck"]);
+      expect(timers.count).toBe(1);
+    });
+
+    it("keeps text that failed to save in its field and sends it with the next edit", async () => {
+      const { server, timers, onSaveFailed, store } = setUp();
+      server.failNext();
+      store.type("Neck", remarks("Scorched"));
+      timers.fireAll();
+      await settle();
+      expect(onSaveFailed).toHaveBeenCalledTimes(1);
+      expect(store.getSnapshot().Neck?.record?.remarks).toBe("Scorched");
+      store.type("Neck", remarks("Scorched side"));
+      timers.fireAll();
+      await settle();
+      expect(server.stored.get("Neck")?.record?.remarks).toBe("Scorched side");
+    });
+
+    it("forgets a discarded value and keeps the stored one", async () => {
+      const { server, timers, store } = setUp();
+      store.type("Neck", weight(182));
+      timers.fireAll();
+      await settle();
+      store.type("Neck", weight(null));
+      store.discardValue("Neck", "weight");
+      expect(timers.count).toBe(0);
+      expect(store.getSnapshot().Neck?.record?.values).toEqual({ weight: 182 });
+      expect(server.calls).toHaveLength(1);
+    });
   });
 });

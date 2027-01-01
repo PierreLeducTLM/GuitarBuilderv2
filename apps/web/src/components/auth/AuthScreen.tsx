@@ -2,15 +2,25 @@
 
 import { Panel, TraceMark } from "@gb/ui";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeSelector } from "@/components/ThemeSelector";
 import { AuthForm, type AuthFormProps } from "./AuthForm";
 
-/** user-auth: Sign-In Screen, with the theme and language controls reachable. */
+/** user-auth: Sign-In Screen. */
 export function AuthScreen(props: AuthFormProps) {
-  const t = useTranslations();
+  const t = useTranslations("auth");
   const [signUp, setSignUp] = useState(false);
+  return (
+    <AuthFrame subtitle={signUp ? t("subtitleSignUp") : t("subtitleSignIn")}>
+      <AuthForm {...props} onModeChange={(mode) => setSignUp(mode === "signUp")} />
+    </AuthFrame>
+  );
+}
+
+/** The sign-in screens' frame, with the theme and language controls reachable. */
+export function AuthFrame({ subtitle, children }: { subtitle: string; children: ReactNode }) {
+  const t = useTranslations();
   return (
     <div className="flex min-h-dvh flex-col bg-ground">
       <div className="flex flex-wrap items-center justify-end gap-2 p-4">
@@ -24,12 +34,12 @@ export function AuthScreen(props: AuthFormProps) {
             <div className="flex flex-col gap-0.5">
               <h1 className="text-3xl font-semibold tracking-tight text-fg">{t("app.title")}</h1>
               <p className="text-[0.9375rem] text-fg-dim" data-testid="auth-subtitle">
-                {signUp ? t("auth.subtitleSignUp") : t("auth.subtitleSignIn")}
+                {subtitle}
               </p>
             </div>
           </header>
           <Panel padding="lg" className="shadow-panel">
-            <AuthForm {...props} onModeChange={(mode) => setSignUp(mode === "signUp")} />
+            {children}
           </Panel>
           <p className="text-center text-sm text-fg-faint">{t("auth.note")}</p>
         </div>

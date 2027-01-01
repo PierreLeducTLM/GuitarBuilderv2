@@ -1,7 +1,7 @@
 import { cx } from "@gb/ui";
 import type { Route } from "next";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { GuardedLink as Link } from "@/components/shell/NavigationGuard";
 import { isActive } from "@/lib/routes";
 
 const VIEWS = [
@@ -15,7 +15,9 @@ type ViewId = (typeof VIEWS)[number]["id"];
 /** The view a build URL shows; step screens belong to the Steps view. */
 function currentView(base: string, pathname: string): ViewId {
   if (isActive(pathname, `${base}/map`)) return "map";
-  if (isActive(pathname, `${base}/overview`)) return "overview";
+  // The technical summary opens from the Overview and belongs to it.
+  if (isActive(pathname, `${base}/overview`) || isActive(pathname, `${base}/summary`))
+    return "overview";
   return "steps";
 }
 

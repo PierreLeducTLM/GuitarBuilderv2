@@ -136,6 +136,28 @@ describe("StepScreen", () => {
     expect(screen.getByRole("navigation", { name: "Step navigation" })).toBeTruthy();
   });
 
+  it("has the Technical record between Notes and Photos", () => {
+    renderStep("TrussRod");
+    const sections = [...document.querySelectorAll("article section[aria-label]")];
+    expect(sections.map((section) => section.getAttribute("aria-label"))).toEqual([
+      "Technical record",
+      "Photos",
+      "Sound Analysis",
+    ]);
+    const notes = screen.getByLabelText("Notes");
+    const after = notes.compareDocumentPosition(sections[0] as Element);
+    expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("saves a record still being typed when the screen is left", async () => {
+    const { saved, unmount } = renderStep("AssembleParts");
+    await userEvent.type(screen.getByLabelText("Weight"), "182");
+    unmount();
+    expect(saved).toEqual([
+      { key: "AssembleParts", change: { op: "set_record_value", field: "weight", value: 182 } },
+    ]);
+  });
+
   it("saves notes still being typed when the screen is left", async () => {
     const { saved, unmount } = renderStep("TrussRod");
     await userEvent.type(screen.getByLabelText("Notes"), "PTFE");

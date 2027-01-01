@@ -16,6 +16,9 @@
  *          refused: push services cannot be reached), POST /rest/v1/rpc/unsubscribe_from_story
  *          GET|POST|PATCH|DELETE /rest/v1/wood_panels, GET /rest/v1/default_wood_panels,
  *          POST /rest/v1/rpc/load_default_wood_panels
+ *          GET|POST|PATCH /rest/v1/build_summaries, POST /rest/v1/rpc/claim_ai_request,
+ *          POST /rest/v1/rpc/claim_pin_attempt,
+ *          POST /gemini/v1/interactions (the AI service, GOOGLE_GEMINI_BASE_URL)
  *          GET|POST|PATCH|DELETE /rest/v1/guitar_designs, GET|POST|PATCH|DELETE /rest/v1/parts
  * Storage: POST /storage/v1/object/step-photos/<path> (upload),
  *          DELETE /storage/v1/object/step-photos (remove),
@@ -29,6 +32,7 @@
  *          POST /__test/wood_panels, POST /__test/wood_panels/remove, GET /__test/wood_panels, POST /__test/default_wood_panels
  *          POST /__test/guitar_designs, POST /__test/guitar_designs/remove, GET /__test/guitar_designs
  *          POST /__test/parts, GET /__test/parts, POST /__test/part_objects, GET /__test/part_objects
+ *          GET /__test/ai_requests (what the AI service received since the reset)
  *          GET /__test/rest_log (the method and path of every REST request since the reset)
  *
  * Builds, steps and photos follow the same rules as the database (owner writes,
@@ -40,6 +44,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { StepRecord, StepRecordOther } from "@gb/db";
 import { woodProperties } from "@gb/dsp";
 import {
   type BodyShapeId,
@@ -171,6 +176,12 @@ interface Config {
   failPartDelete: boolean;
   /** Refuse "Show the guitar" changes (story-guitar: Show the Guitar Switch). */
   failShareDesign: boolean;
+  /** Refuse summary saves (build-summary-cards: Editing a Summary). */
+  failSummaryUpdate: boolean;
+  /** How the AI service answers: well, with a number of its own, or with an error. */
+  ai: "good" | "number" | "error";
+  /** Delay before the AI service answers, to observe "Writing…". */
+  aiDelayMs: number;
 }
 
 const users = new Map<string, User>();
@@ -185,6 +196,13 @@ const parts = new Map<string, Part>();
 const partObjects = new Map<string, StoredObject>();
 /** Signed-link tokens of part photos: token -> path. */
 const signedTokens = new Map<string, string>();
+const summaries = new Map<string, Summary>();
+/** AI requests counted per account, as claim_ai_request does for one day. */
+const aiClaims = new Map<string, number>();
+/** The body of every request the AI service received since the last reset. */
+const aiRequests: unknown[] = [];
+/** PINs tried, as claim_pin_attempt counts them for one hour. */
+let pinAttempts = 0;
 const defaults: Config = {
   failLogout: false,
   failBuildList: false,
@@ -218,6 +236,9 @@ const defaults: Config = {
   partUpdateDelayMs: 0,
   failPartDelete: false,
   failShareDesign: false,
+  failSummaryUpdate: false,
+  ai: "good",
+  aiDelayMs: 0,
 };
 let config: Config = { ...defaults };
 /** "<METHOD> <table>" of every REST request since the last reset. */
@@ -225,6 +246,10 @@ const restLog: string[] = [];
 
 function reset() {
   restLog.length = 0;
+  summaries.clear();
+  aiClaims.clear();
+  aiRequests.length = 0;
+  pinAttempts = 0;
   users.clear();
   builds.clear();
   objects.clear();
@@ -441,15 +466,39 @@ function applyStepChange(build: Build, key: string, change: Record<string, unkno
     notes: typeof stored.notes === "string" ? stored.notes : "",
     photos: Array.isArray(stored.photos) ? [...stored.photos] : [],
     measurements: Array.isArray(stored.measurements) ? [...stored.measurements] : [],
+    ...(stored.record ? { record: structuredClone(stored.record) } : {}),
   } as {
     key: string;
     completed: boolean;
     notes: string;
     photos: unknown[];
     measurements: Record<string, unknown>[];
+    record?: StepRecord;
+  };
+  // The limits of a technical record are left to the database's own tests.
+  const record = () => {
+    entry.record ??= { values: {}, others: [], remarks: "" };
+    return entry.record;
   };
 
   switch (change.op) {
+    case "set_record_value":
+      if (change.value === null) delete record().values[String(change.field)];
+      else record().values[String(change.field)] = change.value as number | string;
+      break;
+    case "put_record_other": {
+      const other = change.other as StepRecordOther;
+      const at = record().others.findIndex((o) => o.id === other.id);
+      if (at >= 0) record().others[at] = other;
+      else record().others.push(other);
+      break;
+    }
+    case "remove_record_other":
+      record().others = record().others.filter((o) => o.id !== change.id);
+      break;
+    case "set_record_remarks":
+      record().remarks = String(change.remarks);
+      break;
     case "set_completed":
       if (typeof change.completed !== "boolean") throw new Error("completed must be a boolean");
       entry.completed = change.completed;
@@ -1459,7 +1508,10 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
       const rows = viewer
         ? filterRows(readableBuilds(viewer), params).filter((b) => b.owner_id === viewer.id)
         : [];
-      for (const row of rows) builds.delete(row.id);
+      for (const row of rows) {
+        builds.delete(row.id);
+        summaries.delete(row.id);
+      }
       return sendRows(
         request,
         response,
@@ -1469,6 +1521,106 @@ async function handleBuilds(request: IncomingMessage, response: ServerResponse, 
     default:
       return restError(response, 405, "PGRST000", "method not allowed");
   }
+}
+
+// ---------------------------------------------------------------------------
+// Technical summaries (mirrors supabase/migrations/20270102120000_build_summaries.sql)
+// and the AI service that writes them (the Gemini Interactions API).
+// ---------------------------------------------------------------------------
+
+interface Summary {
+  build_id: string;
+  owner_id: string;
+  locale: string;
+  workshop: string;
+  post: string;
+  cards: Record<string, unknown>;
+  written_at: string;
+  updated_at: string;
+}
+const SUMMARY_WRITABLE = ["build_id", "locale", "workshop", "post", "cards", "written_at"];
+const AI_DAILY_LIMIT = 20;
+
+async function handleSummaries(request: IncomingMessage, response: ServerResponse, url: URL) {
+  const viewer = bearerUser(request);
+  const params = url.searchParams;
+  const denied = () =>
+    restError(response, 401, "42501", "permission denied for table build_summaries");
+  if (!viewer) return denied();
+  const readable = [...summaries.values()].filter(
+    (summary) => summary.owner_id === viewer.id || viewer.role === "admin",
+  );
+  const sendSummaries = (rows: Summary[], status = 200) =>
+    sendRows(
+      request,
+      response,
+      rows.map((row) => projectColumns(row, params)),
+      status,
+    );
+  if (request.method === "GET") {
+    const limit = Number(params.get("limit") ?? Number.POSITIVE_INFINITY);
+    return sendSummaries(orderRows(eqFilter(readable, params), params).slice(0, limit));
+  }
+  const input = await body(request);
+  if (Object.keys(input).some((column) => !SUMMARY_WRITABLE.includes(column))) return denied();
+  const now = new Date().toISOString();
+  if (request.method === "POST") {
+    const build = builds.get(String(input.build_id));
+    if (build?.owner_id !== viewer.id) return denied();
+    const row: Summary = {
+      workshop: "",
+      written_at: now,
+      ...summaries.get(build.id),
+      ...(input as Pick<Summary, "locale" | "post" | "cards">),
+      build_id: build.id,
+      owner_id: viewer.id,
+      updated_at: now,
+    };
+    summaries.set(build.id, row);
+    return sendSummaries([row], 201);
+  }
+  if (request.method === "PATCH") {
+    if (config.failSummaryUpdate) {
+      return restError(response, 500, "XX000", "fake-supabase: summary update failure");
+    }
+    const rows = eqFilter(readable, params)
+      .filter((row) => row.owner_id === viewer.id)
+      .map((row) => ({ ...row, ...input, updated_at: now }));
+    for (const row of rows) summaries.set(row.build_id, row);
+    return sendSummaries(rows);
+  }
+  return restError(response, 405, "PGRST000", "method not allowed");
+}
+
+/** Writes about the first five possible cards, naming each card's first figure. */
+async function handleAi(request: IncomingMessage, response: ServerResponse) {
+  const question = await body(request);
+  aiRequests.push(question);
+  if (config.aiDelayMs > 0) await delay(config.aiDelayMs);
+  if (config.ai === "error") {
+    return send(response, 503, { error: { message: "fake-supabase: the AI is overloaded" } });
+  }
+  const { possibleCards } = JSON.parse(String(question.input)) as {
+    possibleCards: { id: string; figures: Record<string, unknown> }[];
+  };
+  const named = (card: (typeof possibleCards)[number]) => `{${Object.keys(card.figures)[0]}}`;
+  const answer = {
+    cover: { title: "An OM, as measured", text: "What the wood told me while I built it." },
+    cards: possibleCards.slice(0, 5).map((card, index) => ({
+      id: card.id,
+      title: `What this tells ${"you ".repeat(index + 1).trim()}`,
+      text: `I measured ${named(card)} on this guitar. It says how the wood answers when you play.`,
+      box: config.ai === "number" ? "Most guitars sit near 178 Hz." : `Here: ${named(card)}.`,
+    })),
+    closing: { title: "Ready to play", text: "Now it needs a player." },
+    post: "My new guitar, as measured.",
+  };
+  return send(response, 200, {
+    id: "interaction",
+    status: "completed",
+    model: question.model,
+    steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify(answer) }] }],
+  });
 }
 
 const PART_BUCKET = "part-photos";
@@ -1690,6 +1842,9 @@ const server = createServer(async (request, response) => {
       return await handleWoodPanels(request, response, url);
     if (url.pathname === "/rest/v1/guitar_designs")
       return await handleDesigns(request, response, url);
+    if (url.pathname === "/rest/v1/build_summaries")
+      return await handleSummaries(request, response, url);
+    if (url.pathname === "/gemini/v1/interactions") return await handleAi(request, response);
     if (url.pathname === "/rest/v1/parts") return await handleParts(request, response, url);
     if (url.pathname.startsWith("/storage/v1/")) return await handleStorage(request, response, url);
 
@@ -1884,6 +2039,24 @@ const server = createServer(async (request, response) => {
         return send(response, 200, build.share_token);
       }
 
+      case "POST /rest/v1/rpc/claim_ai_request": {
+        const viewer = bearerUser(request);
+        const build = builds.get(String((await body(request)).p_build_id));
+        if (!viewer || build?.owner_id !== viewer.id) {
+          return restError(response, 403, "42501", "Not allowed");
+        }
+        const claimed = aiClaims.get(viewer.id) ?? 0;
+        if (claimed < AI_DAILY_LIMIT) aiClaims.set(viewer.id, claimed + 1);
+        return send(response, 200, claimed < AI_DAILY_LIMIT);
+      }
+
+      case "POST /rest/v1/rpc/claim_pin_attempt":
+        pinAttempts += 1;
+        return send(response, 200, pinAttempts <= 10);
+
+      case "GET /__test/ai_requests":
+        return send(response, 200, aiRequests);
+
       case "POST /rest/v1/rpc/build_share_token": {
         const viewer = bearerUser(request);
         const input = await body(request);
@@ -1906,7 +2079,9 @@ const server = createServer(async (request, response) => {
           boboNeck: build.bobo_neck,
           createdAt: build.created_at,
           steps: build.sequence_state.map((entry) =>
-            entry.completed === true ? entry : { key: entry.key, completed: false },
+            entry.completed === true
+              ? { ...entry, record: undefined }
+              : { key: entry.key, completed: false },
           ),
         });
       }
