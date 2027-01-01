@@ -9,9 +9,22 @@ import { defineConfig, devices } from "@playwright/test";
  * Set PW_CHROMIUM_EXECUTABLE (e.g. /opt/pw-browsers/chromium) to use another binary.
  */
 const APP_PORT = 3100;
+const PIN_APP_PORT = 3101;
 const FAKE_SUPABASE_PORT = 54339;
 const appUrl = `http://127.0.0.1:${APP_PORT}`;
 const executablePath = process.env.PW_CHROMIUM_EXECUTABLE || undefined;
+
+const appEnv = {
+  NEXT_DIST_DIR: ".next-e2e",
+  NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${FAKE_SUPABASE_PORT}`,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e-anon-key",
+  // Server-only: signs a shared guitar's part photos (story-guitar), as the fake server expects.
+  SUPABASE_SECRET_KEY: "e2e-secret-key",
+  // Server-only: the AI that writes summaries, answered by the fake server.
+  GEMINI_API_KEY: "e2e-gemini-key",
+  GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${FAKE_SUPABASE_PORT}/gemini`,
+  NEXT_TELEMETRY_DISABLED: "1",
+};
 
 export default defineConfig({
   testDir: "./e2e",
@@ -56,16 +69,18 @@ export default defineConfig({
       url: `${appUrl}/sign-in`,
       reuseExistingServer: false,
       timeout: 300_000,
+      env: appEnv,
+    },
+    {
+      // The same build with a shared account behind a PIN (pin-sign-in.spec.ts).
+      command: `next start --hostname 127.0.0.1 --port ${PIN_APP_PORT}`,
+      url: `http://127.0.0.1:${PIN_APP_PORT}/sign-in`,
+      reuseExistingServer: false,
       env: {
-        NEXT_DIST_DIR: ".next-e2e",
-        NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${FAKE_SUPABASE_PORT}`,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e-anon-key",
-        // Server-only: signs a shared guitar's part photos (story-guitar), as the fake server expects.
-        SUPABASE_SECRET_KEY: "e2e-secret-key",
-        // Server-only: the AI that writes summaries, answered by the fake server.
-        GEMINI_API_KEY: "e2e-gemini-key",
-        GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${FAKE_SUPABASE_PORT}/gemini`,
-        NEXT_TELEMETRY_DISABLED: "1",
+        ...appEnv,
+        SHARED_ACCOUNT_EMAIL: "bench@example.com",
+        SHARED_ACCOUNT_PASSWORD: "bench-password",
+        SHARED_ACCOUNT_PIN: "2468",
       },
     },
   ],

@@ -17,6 +17,7 @@
  *          GET|POST|PATCH|DELETE /rest/v1/wood_panels, GET /rest/v1/default_wood_panels,
  *          POST /rest/v1/rpc/load_default_wood_panels
  *          GET|POST|PATCH /rest/v1/build_summaries, POST /rest/v1/rpc/claim_ai_request,
+ *          POST /rest/v1/rpc/claim_pin_attempt,
  *          POST /gemini/v1/interactions (the AI service, GOOGLE_GEMINI_BASE_URL)
  *          GET|POST|PATCH|DELETE /rest/v1/guitar_designs, GET|POST|PATCH|DELETE /rest/v1/parts
  * Storage: POST /storage/v1/object/step-photos/<path> (upload),
@@ -200,6 +201,8 @@ const summaries = new Map<string, Summary>();
 const aiClaims = new Map<string, number>();
 /** The body of every request the AI service received since the last reset. */
 const aiRequests: unknown[] = [];
+/** PINs tried, as claim_pin_attempt counts them for one hour. */
+let pinAttempts = 0;
 const defaults: Config = {
   failLogout: false,
   failBuildList: false,
@@ -246,6 +249,7 @@ function reset() {
   summaries.clear();
   aiClaims.clear();
   aiRequests.length = 0;
+  pinAttempts = 0;
   users.clear();
   builds.clear();
   objects.clear();
@@ -2045,6 +2049,10 @@ const server = createServer(async (request, response) => {
         if (claimed < AI_DAILY_LIMIT) aiClaims.set(viewer.id, claimed + 1);
         return send(response, 200, claimed < AI_DAILY_LIMIT);
       }
+
+      case "POST /rest/v1/rpc/claim_pin_attempt":
+        pinAttempts += 1;
+        return send(response, 200, pinAttempts <= 10);
 
       case "GET /__test/ai_requests":
         return send(response, 200, aiRequests);

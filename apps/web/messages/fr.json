@@ -94,6 +94,12 @@
         "over_email_send_rate_limit": "Trop d'e-mails envoyés, réessayez plus tard",
         "over_request_rate_limit": "Trop de tentatives, réessayez plus tard"
       }
+    },
+    "pin": {
+      "subtitle": "Saisissez votre NIP",
+      "label": "NIP",
+      "wrong": "NIP incorrect",
+      "limit": "Trop de tentatives. Réessayez dans une heure."
     }
   },
   "dialog": {

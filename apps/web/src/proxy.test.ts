@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PIN_COOKIE, pinProof } from "./lib/sharedPin";
 import { proxy } from "./proxy";
 
 const SESSION_COOKIE = "sb-test-auth-token";
@@ -22,7 +23,17 @@ vi.mock("@supabase/ssr", () => ({
     auth: {
       async getClaims() {
         const session = cookies.getAll().find((cookie) => cookie.name === SESSION_COOKIE);
-        return { data: session ? { claims: { sub: session.value } } : null, error: null };
+        return {
+          data: session
+            ? {
+                claims: {
+                  sub: session.value,
+                  email: session.value === ACCOUNT.id ? ACCOUNT.email : "other@example.com",
+                },
+              }
+            : null,
+          error: null,
+        };
       },
       async signInWithPassword({ email, password }: { email: string; password: string }) {
         if (email !== ACCOUNT.email || password !== ACCOUNT.password) {
@@ -35,9 +46,10 @@ vi.mock("@supabase/ssr", () => ({
   }),
 }));
 
-function visit(path: string, { session }: { session?: string } = {}) {
+function visit(path: string, { session, proof }: { session?: string; proof?: string } = {}) {
   const request = new NextRequest(new URL(path, "https://guitar.example"));
   if (session) request.cookies.set(SESSION_COOKIE, session);
+  if (proof) request.cookies.set(PIN_COOKIE, proof);
   return proxy(request);
 }
 
@@ -54,6 +66,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable");
   vi.stubEnv("SHARED_ACCOUNT_EMAIL", "");
   vi.stubEnv("SHARED_ACCOUNT_PASSWORD", "");
+  vi.stubEnv("SHARED_ACCOUNT_PIN", "");
 });
 
 afterEach(() => {
@@ -116,5 +129,41 @@ describe("access gate with a shared account", () => {
     configureSharedAccount("wrong-password");
     expect(location(await visit("/builds"))).toBe("/sign-in?next=%2Fbuilds");
     expect(location(await visit("/sign-in"))).toBeNull();
+  });
+});
+
+describe("access gate with a shared account and a PIN", () => {
+  const proof = (pin: string) => pinProof({ account: ACCOUNT, pin });
+  beforeEach(() => {
+    configureSharedAccount();
+    vi.stubEnv("SHARED_ACCOUNT_PIN", "2468");
+  });
+
+  it("asks a visitor without a session for the PIN and signs nobody in", async () => {
+    const response = await visit("/builds/x/map");
+    expect(location(response)).toBe("/sign-in?next=%2Fbuilds%2Fx%2Fmap");
+    expect(sessionCookie(response)).toBeUndefined();
+    expect(location(await visit("/sign-in"))).toBeNull();
+  });
+  it("asks again after signing out, when only the proof is left", async () => {
+    expect(location(await visit("/builds", { proof: proof("2468") }))).toContain("/sign-in");
+  });
+  it("lets in a device that entered the PIN", async () => {
+    const device = { session: ACCOUNT.id, proof: proof("2468") };
+    expect(location(await visit("/builds", device))).toBeNull();
+    expect(location(await visit("/sign-in?next=%2Fchat", device))).toBe("/chat");
+  });
+  it.each([
+    ["never entered it", undefined],
+    ["entered an older PIN", proof("1357")],
+    ["made up a proof", "2468"],
+  ])("asks a device already signed in that %s", async (_, given) => {
+    const device = { session: ACCOUNT.id, ...(given ? { proof: given } : {}) };
+    expect(location(await visit("/builds", device))).toBe("/sign-in?next=%2Fbuilds");
+    expect(location(await visit("/sign-in", device))).toBeNull();
+  });
+  it("leaves other accounts and the public story alone", async () => {
+    expect(location(await visit("/builds", { session: "someone-else" }))).toBeNull();
+    expect(location(await visit("/story/abc123"))).toBeNull();
   });
 });

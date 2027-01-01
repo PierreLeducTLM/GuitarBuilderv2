@@ -549,6 +549,22 @@ export type Database = {
         };
         Relationships: [];
       };
+      pin_attempts: {
+        Row: {
+          count: number;
+          hour: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          count: number;
+          hour: string;
+        };
+        Update: {
+          count?: number;
+          hour?: string;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -616,6 +632,7 @@ export type Database = {
       build_share_token: { Args: { p_build_id: string }; Returns: string };
       can_follow_story: { Args: { p_topic: string }; Returns: boolean };
       claim_ai_request: { Args: { p_build_id: string }; Returns: boolean };
+      claim_pin_attempt: { Args: never; Returns: boolean };
       claim_story_announcement: {
         Args: { p_build_id: string };
         Returns: {

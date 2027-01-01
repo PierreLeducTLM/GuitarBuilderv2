@@ -94,6 +94,12 @@
         "over_email_send_rate_limit": "Email rate limit exceeded",
         "over_request_rate_limit": "Request rate limit reached"
       }
+    },
+    "pin": {
+      "subtitle": "Enter your PIN",
+      "label": "PIN",
+      "wrong": "Wrong PIN",
+      "limit": "Too many attempts. Try again in an hour."
     }
   },
   "dialog": {
