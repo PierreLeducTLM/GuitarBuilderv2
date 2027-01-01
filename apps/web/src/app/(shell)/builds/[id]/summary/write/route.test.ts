@@ -34,6 +34,7 @@ vi.mock("@/lib/supabase/server", () => ({
     }),
   }),
 }));
+const { AiBusyError } = await import("@/lib/ai/gemini");
 const { POST } = await import("./route");
 
 const post = (body: unknown = { locale: "en" }) =>
@@ -109,6 +110,14 @@ describe("POST /builds/[id]/summary/write", () => {
     expect(await (await post()).json()).toEqual({ error: "tooLittle" });
     expect(mocks.rpc).not.toHaveBeenCalled();
     nothingWritten();
+  });
+
+  it("says when the AI service stays overloaded, and stores nothing", async () => {
+    mocks.ask.mockRejectedValue(new AiBusyError("high demand"));
+    const response = await post();
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "busy" });
+    expect(mocks.upsert).not.toHaveBeenCalled();
   });
 
   it("refuses over the daily limit without calling the AI service", async () => {

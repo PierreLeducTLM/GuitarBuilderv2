@@ -194,9 +194,11 @@ test("keeps the summary when writing or saving fails", async ({ page }) => {
   await expect(problem).toHaveText(s.errors.failed);
   expect(await fakeSupabase.aiRequests()).toHaveLength(2);
 
-  await fakeSupabase.configure({ ai: "good" });
+  // An overloaded model is asked again.
+  await fakeSupabase.configure({ ai: "busyOnce" });
   await write(page).click();
   await expect(pictures(page)).toHaveCount(7);
+  expect(await fakeSupabase.aiRequests()).toHaveLength(4);
 
   await fakeSupabase.configure({ ai: "error" });
   await page.getByRole("button", { name: s.page.writeAgain }).click();

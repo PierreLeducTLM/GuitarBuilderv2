@@ -2,7 +2,7 @@ import type { Json } from "@gb/db";
 import type { NextRequest } from "next/server";
 import { isAppLocale } from "@/i18n/config";
 import { loadMessages } from "@/i18n/messages";
-import { askGemini, geminiConfig } from "@/lib/ai/gemini";
+import { AiBusyError, askGemini, geminiConfig } from "@/lib/ai/gemini";
 import { getBuild } from "@/lib/builds/queries";
 import { getShellSession } from "@/lib/session";
 import { MIN_CARDS, possibleCards } from "@/lib/summary/figures";
@@ -20,6 +20,7 @@ const STATUS: Record<WriteError, number> = {
   notConfigured: 503,
   limit: 429,
   tooLittle: 422,
+  busy: 503,
   failed: 502,
 };
 const answer = (data: WriteAnswer, status = 200) => Response.json(data, { status });
@@ -93,6 +94,6 @@ export async function POST(
   } catch (error) {
     // The message only: it holds no key, note or remark.
     console.error("Summary writing failed:", (error as { message?: unknown }).message);
-    return refuse("failed");
+    return refuse(error instanceof AiBusyError ? "busy" : "failed");
   }
 }

@@ -1636,6 +1636,7 @@
       "notConfigured": "The AI service is not set up",
       "limit": "Daily limit reached. Try again tomorrow.",
       "tooLittle": "Not enough is recorded yet to write a summary",
+      "busy": "The AI service is overloaded. Try again in a few minutes.",
       "failed": "The summary could not be written. Please try again.",
       "save": "Failed to save the summary",
       "picture": "This picture could not be loaded.",

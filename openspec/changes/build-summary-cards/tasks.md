@@ -34,3 +34,4 @@
 - [x] 6.1 Fake Gemini in the end-to-end tests: write, edit, reload and download on a desktop and a phone (`pnpm test:e2e`)
 - [ ] 6.2 Write summaries of a real build in both languages with a real key and read them against the spec; needs the owner's key
 - [x] 6.3 Document the variables in `.env.example`, look at the page in both themes and languages, and run `pnpm check`
+- [x] 6.4 Ask an overloaded AI service again within the time limit, and say so when it stays overloaded; verify with unit, route and end-to-end tests

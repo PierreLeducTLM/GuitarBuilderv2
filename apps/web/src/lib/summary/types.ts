@@ -13,7 +13,7 @@ export interface StoredSummary {
 }
 
 /** Why a summary could not be written; the messages are `summary.errors.<code>`. */
-export const WRITE_ERRORS = ["notConfigured", "limit", "tooLittle", "failed"] as const;
+export const WRITE_ERRORS = ["notConfigured", "limit", "tooLittle", "busy", "failed"] as const;
 export type WriteError = (typeof WRITE_ERRORS)[number];
 
 export type WriteAnswer = { summary: StoredSummary } | { error: WriteError };

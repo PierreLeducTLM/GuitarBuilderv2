@@ -40,7 +40,7 @@ Each card is drawn on the server with `next/og`, and the page shows that same pi
 ### Gemini
 
 - `@google/genai`, with a JSON schema for the answer. Google's examples (read 2027-01-01) use `interactions.create`. The installed version's types decide the exact fields, and the request must turn off storage at Google if that API stores requests by default.
-- Default model `gemini-3.8-flash`, listed as stable on that date; `GEMINI_MODEL` replaces it. A request stops after 60 seconds.
+- Default model `gemini-3.8-flash`, listed as stable on that date; `GEMINI_MODEL` replaces it. A request stops after 60 seconds. Only an overloaded model (HTTP 503) is asked again, after 2, 4, 8 and 16 seconds: seen in production on the first day, and Google calls it temporary.
 - Notes and remarks are data: the prompt says to ignore instructions in them. The worst result is poor text, which the owner reads first.
 
 ## Risks / Trade-offs

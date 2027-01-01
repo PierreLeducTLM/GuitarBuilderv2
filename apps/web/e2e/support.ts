@@ -83,7 +83,7 @@ export const fakeSupabase = {
     failPartDelete?: boolean;
     failShareDesign?: boolean;
     failSummaryUpdate?: boolean;
-    ai?: "good" | "number" | "error";
+    ai?: "good" | "number" | "busyOnce" | "error";
     aiDelayMs?: number;
   }) {
     await fetch(`${FAKE_SUPABASE}/__test/config`, { method: "POST", body: JSON.stringify(config) });

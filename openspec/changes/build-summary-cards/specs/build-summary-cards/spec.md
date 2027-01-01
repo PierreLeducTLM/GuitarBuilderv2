@@ -196,7 +196,12 @@ The server SHALL accept at most 20 summary requests per account and per day (UTC
 - **THEN** it is refused and the AI service is not called
 
 ### Requirement: AI Configuration and Failures
-The system SHALL read the Google AI key and the optional model name from server-side configuration, and never send the key to the browser. Without a key, writing shows "The AI service is not set up". An error, or no answer within 60 seconds, shows "The summary could not be written. Please try again."
+The system SHALL read the Google AI key and the optional model name from server-side configuration, and never send the key to the browser. Without a key, writing shows "The AI service is not set up". An error, or no answer within 60 seconds, shows "The summary could not be written. Please try again." An overloaded AI service is asked again within those 60 seconds; if it stays overloaded, "The AI service is overloaded. Try again in a few minutes." is shown.
+
+#### Scenario: Overloaded for a moment
+- **GIVEN** the AI service answers once that it is overloaded, then works
+- **WHEN** the owner presses "Write the summary"
+- **THEN** the summary is written, and it counts as one request of the day
 
 #### Scenario: Missing key
 - **GIVEN** no key is configured

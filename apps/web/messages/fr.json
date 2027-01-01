@@ -1636,6 +1636,7 @@
       "notConfigured": "Le service d’IA n’est pas configuré",
       "limit": "Limite quotidienne atteinte. Réessayez demain.",
       "tooLittle": "Pas encore assez d’informations pour rédiger un résumé",
+      "busy": "Le service d’IA est surchargé. Réessayez dans quelques minutes.",
       "failed": "Le résumé n’a pas pu être rédigé. Veuillez réessayer.",
       "save": "Échec de l’enregistrement du résumé",
       "picture": "Cette image n’a pas pu être chargée.",

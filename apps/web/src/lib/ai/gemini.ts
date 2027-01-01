@@ -1,4 +1,5 @@
 import "server-only";
+import { setTimeout as wait } from "node:timers/promises";
 import { GoogleGenAI } from "@google/genai";
 
 /** A current Gemini Flash model; the operator can name another (GEMINI_MODEL). */
@@ -29,12 +30,45 @@ export interface GeminiQuestion {
   schema: Record<string, unknown>;
 }
 
+/** The model was overloaded (HTTP 503) each time it was asked. */
+export class AiBusyError extends Error {
+  override name = "AiBusyError";
+}
+
+/** The pauses before asking an overloaded model again: about 30 seconds together. */
+const BUSY_WAITS_MS = [2_000, 4_000, 8_000, 16_000];
+
+const isOverloaded = (error: unknown) => (error as { status?: unknown } | null)?.status === 503;
+
 /**
  * Asks for a JSON answer and returns its text. Google is told not to keep the exchange
- * (`store: false`), and a failed request is not repeated. Throws when the service
- * refuses, fails, stops early or `signal` ends the wait.
+ * (`store: false`), and only an overloaded model is asked again. Throws an
+ * AiBusyError when it stays overloaded, and another error when the service refuses, fails,
+ * stops early or `signal` ends the wait.
  */
 export async function askGemini(
+  config: GeminiConfig,
+  question: GeminiQuestion,
+  signal: AbortSignal,
+  busyWaitsMs: readonly number[] = BUSY_WAITS_MS,
+): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await askOnce(config, question, signal);
+    } catch (error) {
+      if (!isOverloaded(error)) throw error;
+      const pause = busyWaitsMs[attempt];
+      const busy = new AiBusyError((error as Error).message);
+      if (pause === undefined) throw busy;
+      // Up to a quarter longer, so that requests refused together do not return together.
+      await wait(pause * (1 + Math.random() / 4), undefined, { signal }).catch(() => {
+        throw busy;
+      });
+    }
+  }
+}
+
+async function askOnce(
   config: GeminiConfig,
   { system, input, schema }: GeminiQuestion,
   signal: AbortSignal,
