@@ -179,7 +179,7 @@ interface Config {
   /** Refuse summary saves (build-summary-cards: Editing a Summary). */
   failSummaryUpdate: boolean;
   /** How the AI service answers: well, with a number of its own, or with an error. */
-  ai: "good" | "number" | "error";
+  ai: "good" | "number" | "busyOnce" | "error";
   /** Delay before the AI service answers, to observe "Writing…". */
   aiDelayMs: number;
 }
@@ -1598,6 +1598,10 @@ async function handleAi(request: IncomingMessage, response: ServerResponse) {
   aiRequests.push(question);
   if (config.aiDelayMs > 0) await delay(config.aiDelayMs);
   if (config.ai === "error") {
+    return send(response, 500, { error: { message: "fake-supabase: the AI failed" } });
+  }
+  if (config.ai === "busyOnce") {
+    config.ai = "good";
     return send(response, 503, { error: { message: "fake-supabase: the AI is overloaded" } });
   }
   const { possibleCards } = JSON.parse(String(question.input)) as {
