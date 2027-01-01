@@ -1,17 +1,31 @@
 // A build's step state on the client and the queue that saves it (build-sequence: Step
-// State Persistence, Step Notes, Step Save Failures).
+// State Persistence, Step Notes, Step Save Failures; step-technical-record: Technical
+// Record Autosave).
 //
 // The view is the server-confirmed state with every queued change applied on top, then
-// the notes being typed. Changes are sent one at a time, in order, through
-// update_build_step, so a completion sent after notes always lands after them. Notes are
-// saved a moment after typing stops, and immediately before any other change to the same
-// step, when the dialog closes or when the page is hidden.
-import type { StepChange, StepEntry } from "@gb/db";
-import { EMPTY_STEP_STATE, type StepState, type StepStates, stepState, toStepState } from "./state";
+// the drafts: the text being typed in each field. Changes are sent one at a time, in
+// order, through update_build_step, so a completion sent after notes always lands after
+// them. A draft is saved a moment after typing stops in its field, and immediately before
+// any other change to the same step, when the step is left or when the page is hidden.
+import type { StepChange, StepEntry, StepRecord } from "@gb/db";
+import {
+  compactRecord,
+  EMPTY_RECORD,
+  type StepState,
+  type StepStates,
+  stepState,
+  toStepState,
+} from "./state";
 import type { StepKey } from "./template";
 
-/** Delay after the last keystroke before notes are saved, ms. */
-export const NOTES_SAVE_DELAY_MS = 500;
+/** Delay after the last keystroke in a field before it is saved, ms. */
+export const DRAFT_SAVE_DELAY_MS = 500;
+
+function withRecord(state: StepState, change: (record: StepRecord) => StepRecord): StepState {
+  const { record = EMPTY_RECORD, ...rest } = state;
+  const next = compactRecord(change(record));
+  return next ? { ...rest, record: next } : rest;
+}
 
 /** One step's state after a change, as update_build_step computes it. */
 export function applyStepChange(state: StepState, change: StepChange): StepState {
@@ -46,7 +60,49 @@ export function applyStepChange(state: StepState, change: StepChange): StepState
         ...state,
         measurements: state.measurements.filter((measurement) => measurement.id !== change.id),
       };
+    case "set_record_value":
+      return withRecord(state, (record) => {
+        const { [change.field]: _, ...values } = record.values;
+        if (change.value === null) return { ...record, values };
+        const value = typeof change.value === "string" ? change.value.trim() : change.value;
+        return { ...record, values: { ...record.values, [change.field]: value } };
+      });
+    case "put_record_other":
+      return withRecord(state, (record) => {
+        const known = record.others.some((other) => other.id === change.other.id);
+        return {
+          ...record,
+          others: known
+            ? record.others.map((other) => (other.id === change.other.id ? change.other : other))
+            : [...record.others, change.other],
+        };
+      });
+    case "remove_record_other":
+      return withRecord(state, (record) => ({
+        ...record,
+        others: record.others.filter((other) => other.id !== change.id),
+      }));
+    case "set_record_remarks":
+      return withRecord(state, (record) => ({ ...record, remarks: change.remarks }));
   }
+}
+
+/** A change typed into a field: saved once typing stops. */
+export type TypedChange = Extract<
+  StepChange,
+  { op: "set_notes" | "set_record_value" | "set_record_remarks" }
+>;
+
+interface Draft {
+  key: StepKey;
+  change: TypedChange;
+}
+
+/** Identifies the field a typed change belongs to, so each field has its own draft. */
+function draftId(key: StepKey, change: TypedChange): string {
+  return change.op === "set_record_value"
+    ? `${key} ${change.op} ${change.field}`
+    : `${key} ${change.op}`;
 }
 
 interface QueuedChange {
@@ -65,7 +121,7 @@ export interface StepStoreOptions {
   onSaveFailed: () => void;
   /** Called after each change the server saved. */
   onSaved?: () => void;
-  notesDelayMs?: number;
+  draftDelayMs?: number;
   /** Timer functions, replaceable in tests. */
   setTimer?: (callback: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
@@ -74,19 +130,19 @@ export interface StepStoreOptions {
 export class StepStore {
   private confirmed: StepStates;
   private readonly queue: QueuedChange[] = [];
-  private readonly drafts = new Map<StepKey, string>();
-  private readonly timers = new Map<StepKey, unknown>();
+  private readonly drafts = new Map<string, Draft>();
+  private readonly timers = new Map<string, unknown>();
   private readonly listeners = new Set<() => void>();
   private sending = false;
   private snapshot: StepStates;
   private readonly options: Required<
-    Pick<StepStoreOptions, "notesDelayMs" | "setTimer" | "clearTimer">
+    Pick<StepStoreOptions, "draftDelayMs" | "setTimer" | "clearTimer">
   > &
     StepStoreOptions;
 
   constructor(options: StepStoreOptions) {
     this.options = {
-      notesDelayMs: NOTES_SAVE_DELAY_MS,
+      draftDelayMs: DRAFT_SAVE_DELAY_MS,
       setTimer: (callback, ms) => setTimeout(callback, ms),
       clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       ...options,
@@ -101,7 +157,7 @@ export class StepStore {
     return () => this.listeners.delete(listener);
   };
 
-  /** The state to display: confirmed, plus queued changes, plus notes being typed. */
+  /** The state to display: confirmed, plus queued changes, plus drafts. */
   getSnapshot = (): StepStates => this.snapshot;
 
   /** Whether changes are waiting to be saved. */
@@ -114,42 +170,59 @@ export class StepStore {
    * which case the change is no longer shown.
    */
   change(key: StepKey, change: StepChange, { silent = false } = {}): Promise<boolean> {
-    this.flushNotes(key);
+    this.flushDrafts(key);
     return this.enqueue(key, change, silent);
   }
 
   /** Shows typed notes at once and saves them shortly after typing stops. */
   setNotes(key: StepKey, notes: string): void {
-    this.drafts.set(key, notes);
-    const timer = this.timers.get(key);
-    if (timer !== undefined) this.options.clearTimer(timer);
+    this.type(key, { op: "set_notes", notes });
+  }
+
+  /** Shows what is typed in a field at once and saves it shortly after typing stops. */
+  type(key: StepKey, change: TypedChange): void {
+    const id = draftId(key, change);
+    this.drafts.set(id, { key, change });
+    this.stopTimer(id);
     this.timers.set(
-      key,
-      this.options.setTimer(() => this.flushNotes(key), this.options.notesDelayMs),
+      id,
+      this.options.setTimer(() => this.saveDraft(id), this.options.draftDelayMs),
     );
     this.emit();
   }
 
-  /** Saves pending notes now: of one step, or of every step. */
-  flushNotes(key?: StepKey): void {
-    const keys = key ? [key] : [...this.timers.keys()];
-    for (const current of keys) {
-      const timer = this.timers.get(current);
-      if (timer === undefined) continue;
-      this.options.clearTimer(timer);
-      this.timers.delete(current);
-      const notes = this.drafts.get(current);
-      this.drafts.delete(current);
-      if (notes !== undefined) {
-        void this.enqueue(current, { op: "set_notes", notes }, false).then((saved) => {
-          // Keep text that could not be saved in the field; the next edit sends it again.
-          if (!saved && !this.drafts.has(current)) {
-            this.drafts.set(current, notes);
-            this.emit();
-          }
-        });
-      }
+  /** Forgets what was typed in a suggested value's field and is not being saved yet. */
+  discardValue(key: StepKey, field: string): void {
+    const id = draftId(key, { op: "set_record_value", field, value: null });
+    this.stopTimer(id);
+    if (this.drafts.delete(id)) this.emit();
+  }
+
+  /** Saves pending drafts now: of one step, or of every step. */
+  flushDrafts(key?: StepKey): void {
+    for (const id of [...this.timers.keys()]) {
+      if (!key || this.drafts.get(id)?.key === key) this.saveDraft(id);
     }
+  }
+
+  private stopTimer(id: string): void {
+    const timer = this.timers.get(id);
+    if (timer !== undefined) this.options.clearTimer(timer);
+    this.timers.delete(id);
+  }
+
+  private saveDraft(id: string): void {
+    const draft = this.drafts.get(id);
+    this.stopTimer(id);
+    if (!draft) return;
+    this.drafts.delete(id);
+    void this.enqueue(draft.key, draft.change, false).then((saved) => {
+      // Keep text that could not be saved in the field; the next edit sends it again.
+      if (!saved && !this.drafts.has(id)) {
+        this.drafts.set(id, draft);
+        this.emit();
+      }
+    });
   }
 
   private enqueue(key: StepKey, change: StepChange, silent: boolean): Promise<boolean> {
@@ -187,8 +260,8 @@ export class StepStore {
     for (const queued of this.queue) {
       view[queued.key] = applyStepChange(stepState(view, queued.key), queued.change);
     }
-    for (const [key, notes] of this.drafts) {
-      view[key] = { ...(view[key] ?? EMPTY_STEP_STATE), notes };
+    for (const { key, change } of this.drafts.values()) {
+      view[key] = applyStepChange(stepState(view, key), change);
     }
     return view;
   }

@@ -59,6 +59,22 @@ export interface StepMeasurement {
   roles?: MeasurementRoles;
 }
 
+/** A value the builder added to a step's technical record; `unit` may be empty. */
+export interface StepRecordOther {
+  id: string;
+  name: string;
+  value: string;
+  unit: string;
+}
+
+/** The private technical record of a step (step-technical-record). */
+export interface StepRecord {
+  /** Suggested values by field key. */
+  values: Record<string, number | string>;
+  others: StepRecordOther[];
+  remarks: string;
+}
+
 /** One step's stored state, as returned by update_build_step. */
 export interface StepEntry {
   key: string;
@@ -66,6 +82,8 @@ export interface StepEntry {
   notes: string;
   photos: StepPhoto[];
   measurements: StepMeasurement[];
+  /** Absent while nothing is recorded. Never part of the public story. */
+  record?: StepRecord;
 }
 
 /** One change applied by update_build_step. */
@@ -76,7 +94,11 @@ export type StepChange =
   | { op: "remove_photo"; name: string }
   | { op: "add_measurement"; measurement: StepMeasurement }
   | { op: "set_measurement_description"; id: string; description: string }
-  | { op: "remove_measurement"; id: string };
+  | { op: "remove_measurement"; id: string }
+  | { op: "set_record_value"; field: string; value: number | string | null }
+  | { op: "put_record_other"; other: StepRecordOther }
+  | { op: "remove_record_other"; id: string }
+  | { op: "set_record_remarks"; remarks: string };
 
 /** Name of the public storage bucket holding step photos. */
 export const STEP_PHOTOS_BUCKET = "step-photos";

@@ -20,6 +20,8 @@ export {
   type StepEntry,
   type StepMeasurement,
   type StepPhoto,
+  type StepRecord,
+  type StepRecordOther,
   stepPhotoPath,
   toGuitarType,
 } from "./steps.ts";

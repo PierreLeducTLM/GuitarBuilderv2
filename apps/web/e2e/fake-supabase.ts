@@ -40,6 +40,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { StepRecord, StepRecordOther } from "@gb/db";
 import { woodProperties } from "@gb/dsp";
 import {
   type BodyShapeId,
@@ -441,15 +442,39 @@ function applyStepChange(build: Build, key: string, change: Record<string, unkno
     notes: typeof stored.notes === "string" ? stored.notes : "",
     photos: Array.isArray(stored.photos) ? [...stored.photos] : [],
     measurements: Array.isArray(stored.measurements) ? [...stored.measurements] : [],
+    ...(stored.record ? { record: structuredClone(stored.record) } : {}),
   } as {
     key: string;
     completed: boolean;
     notes: string;
     photos: unknown[];
     measurements: Record<string, unknown>[];
+    record?: StepRecord;
+  };
+  // The limits of a technical record are left to the database's own tests.
+  const record = () => {
+    entry.record ??= { values: {}, others: [], remarks: "" };
+    return entry.record;
   };
 
   switch (change.op) {
+    case "set_record_value":
+      if (change.value === null) delete record().values[String(change.field)];
+      else record().values[String(change.field)] = change.value as number | string;
+      break;
+    case "put_record_other": {
+      const other = change.other as StepRecordOther;
+      const at = record().others.findIndex((o) => o.id === other.id);
+      if (at >= 0) record().others[at] = other;
+      else record().others.push(other);
+      break;
+    }
+    case "remove_record_other":
+      record().others = record().others.filter((o) => o.id !== change.id);
+      break;
+    case "set_record_remarks":
+      record().remarks = String(change.remarks);
+      break;
     case "set_completed":
       if (typeof change.completed !== "boolean") throw new Error("completed must be a boolean");
       entry.completed = change.completed;
@@ -1906,7 +1931,9 @@ const server = createServer(async (request, response) => {
           boboNeck: build.bobo_neck,
           createdAt: build.created_at,
           steps: build.sequence_state.map((entry) =>
-            entry.completed === true ? entry : { key: entry.key, completed: false },
+            entry.completed === true
+              ? { ...entry, record: undefined }
+              : { key: entry.key, completed: false },
           ),
         });
       }

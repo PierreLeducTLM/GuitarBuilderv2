@@ -34,7 +34,7 @@ async function saveStepChange(buildId: string, key: StepKey, change: StepChange)
 
 /**
  * The build's step store, created once per build: shows changes at once, saves them in
- * order, and shows "Failed to save changes" when a save fails. Pending notes are saved
+ * order, and shows "Failed to save changes" when a save fails. Pending drafts are saved
  * when the page is hidden or left.
  */
 export function useStepStore(buildId: string, storedState: unknown) {
@@ -66,15 +66,15 @@ export function useStepStore(buildId: string, storedState: unknown) {
 
   useEffect(() => {
     const flushWhenHidden = () => {
-      if (document.visibilityState === "hidden") store.flushNotes();
+      if (document.visibilityState === "hidden") store.flushDrafts();
     };
-    const flush = () => store.flushNotes();
+    const flush = () => store.flushDrafts();
     document.addEventListener("visibilitychange", flushWhenHidden);
     window.addEventListener("pagehide", flush);
     return () => {
       document.removeEventListener("visibilitychange", flushWhenHidden);
       window.removeEventListener("pagehide", flush);
-      store.flushNotes();
+      store.flushDrafts();
     };
   }, [store]);
 

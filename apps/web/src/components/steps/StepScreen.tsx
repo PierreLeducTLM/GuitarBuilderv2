@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId } from "react";
 import { StepMeasurements } from "@/components/sequence/StepMeasurements";
 import { StepPhotos } from "@/components/sequence/StepPhotos";
+import { StepTechnicalRecord } from "@/components/sequence/StepTechnicalRecord";
 import { type GroupKey, groupByKey, groupOf } from "@/lib/sequence/groups";
 import {
   type ContextLink,
@@ -84,7 +85,7 @@ function ContextList({
 
 /**
  * build-sequence: Step Screen, Step Context, Step Navigation and Step Completion
- * Tracking. Notes save while typing; leaving the screen saves what is still pending.
+ * Tracking. Text saves while typing; leaving the screen saves what is still pending.
  */
 export function StepScreen({
   buildId,
@@ -108,7 +109,7 @@ export function StepScreen({
   const stepHref = (key: StepKey) =>
     `/builds/${buildId}/steps/${key}${origin ? `?from=${origin.key}` : ""}`;
 
-  useEffect(() => () => store.flushNotes(stepKey), [store, stepKey]);
+  useEffect(() => () => store.flushDrafts(stepKey), [store, stepKey]);
 
   function done() {
     void store.change(stepKey, { op: "set_completed", completed: true });
@@ -182,6 +183,15 @@ export function StepScreen({
           className="min-h-24 w-full resize-y rounded-xl border border-line bg-panel px-3.5 py-2.5 text-base text-fg outline-none placeholder:text-fg-faint focus:border-amber focus:shadow-[0_0_0_3px_var(--gb-glow-amber)]"
         />
       </section>
+
+      {/* Keyed by step: its fields hold what is being typed. */}
+      <StepTechnicalRecord
+        key={stepKey}
+        stepKey={stepKey}
+        record={state.record}
+        store={store}
+        canEdit={canEdit}
+      />
 
       <section aria-label={t("sequence.photos")} className="flex flex-col gap-2">
         <h3 className="text-base font-semibold text-fg">{t("sequence.photos")}</h3>
