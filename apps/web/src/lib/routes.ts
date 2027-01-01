@@ -86,6 +86,8 @@ export function classifyPath(pathname: string): RouteKind {
   if (BUILD_PATH.test(path)) return "section";
   // Called by the owner's app, never opened (build-story-sharing: Story Update Notifications).
   if (/^\/builds\/[^/]+\/announce$/.test(path)) return "section";
+  // Called by the summary page (build-summary-cards: Writing a Summary, Card Pictures).
+  if (/^\/builds\/[^/]+\/summary\/(write|card\/[1-9])$/.test(path)) return "section";
   if (DESIGN_PATH.test(path)) return "section";
   if (PART_PATH.test(path)) return "section";
   if (TOP_LEVEL_SECTIONS.has(path)) return "section";
@@ -93,11 +95,11 @@ export function classifyPath(pathname: string): RouteKind {
 }
 
 /**
- * `/builds`, a build and its views, part flows and steps (guitar-builds: Build Deep
+ * `/builds`, a build and its views, summary, part flows and steps (guitar-builds: Build Deep
  * Links). Keys are checked by shape only; the build pages check them against the template.
  */
 const BUILD_PATH =
-  /^\/builds(\/[^/]+(\/map(\/[a-z-]{1,40})?|\/overview|\/steps\/[A-Za-z0-9]{1,64})?)?$/;
+  /^\/builds(\/[^/]+(\/map(\/[a-z-]{1,40})?|\/overview|\/summary|\/steps\/[A-Za-z0-9]{1,64})?)?$/;
 
 /**
  * `/designs`, one design and its print page (guitar-design: Designs Library Access,

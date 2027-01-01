@@ -26,6 +26,13 @@ export {
   toGuitarType,
 } from "./steps.ts";
 export {
+  SUMMARY_LIMITS,
+  type SummaryCards,
+  type SummaryDrawing,
+  type SummaryFigureCard,
+  type SummaryValue,
+} from "./summary.ts";
+export {
   WOOD_SPECTRUM_KEYS,
   type WoodPanelSpectra,
   type WoodSpectrumKey,

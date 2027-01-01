@@ -1594,5 +1594,101 @@
         }
       }
     }
+  },
+  "summary": {
+    "section": {
+      "title": "Technical summary",
+      "none": "No summary yet",
+      "noneHint": "Picture cards about this guitar, written by AI from what you recorded.",
+      "create": "Create the summary",
+      "open": "Open",
+      "details": "{count, plural, one {# card} other {# cards}} · written {date}"
+    },
+    "page": {
+      "intro": "Picture cards to post, with one figure of this guitar on each.",
+      "none": "No summary yet",
+      "language": "Summary language",
+      "write": "Write the summary",
+      "writeAgain": "Write again",
+      "writing": "Writing…",
+      "notice": "Your figures, notes and remarks are sent to Google to write the text.",
+      "check": "Read every text before you post it: the AI can explain a figure wrongly.",
+      "replaceTitle": "Write again",
+      "replaceMessage": "Replace this summary? Your changes to it will be lost.",
+      "replaceConfirm": "Replace",
+      "back": "Overview"
+    },
+    "missing": {
+      "title": "Not enough is recorded yet to write a summary",
+      "intro": "Add some of these to this build:",
+      "records": "Numbers in the technical records of its steps",
+      "measurement": "A tap-tone measurement of the assembled guitar, in a step",
+      "design": "A linked design",
+      "panel": "A wood panel linked to the top of the design"
+    },
+    "errors": {
+      "notConfigured": "The AI service is not set up",
+      "limit": "Daily limit reached. Try again tomorrow.",
+      "tooLittle": "Not enough is recorded yet to write a summary",
+      "failed": "The summary could not be written. Please try again.",
+      "save": "Failed to save the summary",
+      "picture": "This picture could not be loaded.",
+      "load": "Failed to load the summary",
+      "share": "The pictures could not be shared"
+    },
+    "edit": {
+      "workshop": "Workshop name on the cards",
+      "cover": "Cover",
+      "card": "Card {number}",
+      "closing": "Last card",
+      "figure": "Figure",
+      "title": "Title",
+      "text": "Text",
+      "box": "Box",
+      "post": "Text to post",
+      "save": "Save",
+      "saving": "Saving…",
+      "unsaved": "Unsaved changes",
+      "moveUp": "Move card {number} up",
+      "moveDown": "Move card {number} down",
+      "remove": "Remove card {number}",
+      "pictureOutdated": "The picture changes when you save."
+    },
+    "pictures": {
+      "loading": "Drawing the picture…",
+      "retry": "Try again",
+      "download": "Download",
+      "downloadCard": "Download card {number}",
+      "downloadAll": "Download all",
+      "share": "Share",
+      "copy": "Copy the text",
+      "copied": "Copied!",
+      "saveFirst": "Save your changes first",
+      "cover": "Cover: {title}",
+      "card": "{figure}: {title}",
+      "closing": "Last card: {title}"
+    },
+    "cards": {
+      "calculated": "Calculated",
+      "made": "Made",
+      "top": "Top",
+      "back": "Back",
+      "air": "Air",
+      "first": "First",
+      "last": "Last",
+      "density": "Density",
+      "along": "Stiffness along the grain",
+      "across": "Stiffness across the grain",
+      "bodyLength": "Body length",
+      "lowerBoutWidth": "Lower bout width",
+      "airVolume": "Air volume",
+      "soundholeArea": "Sound hole area"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "message": "This summary has unsaved changes.",
+      "confirm": "Discard",
+      "cancel": "Keep editing"
+    }
   }
 }

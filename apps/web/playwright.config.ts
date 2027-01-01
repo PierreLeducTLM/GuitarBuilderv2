@@ -62,6 +62,9 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e-anon-key",
         // Server-only: signs a shared guitar's part photos (story-guitar), as the fake server expects.
         SUPABASE_SECRET_KEY: "e2e-secret-key",
+        // Server-only: the AI that writes summaries, answered by the fake server.
+        GEMINI_API_KEY: "e2e-gemini-key",
+        GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${FAKE_SUPABASE_PORT}/gemini`,
         NEXT_TELEMETRY_DISABLED: "1",
       },
     },

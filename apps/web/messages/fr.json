@@ -1594,5 +1594,101 @@
         }
       }
     }
+  },
+  "summary": {
+    "section": {
+      "title": "Résumé technique",
+      "none": "Aucun résumé pour l’instant",
+      "noneHint": "Des cartes illustrées sur cette guitare, rédigées par l’IA à partir de ce que vous avez noté.",
+      "create": "Créer le résumé",
+      "open": "Ouvrir",
+      "details": "{count, plural, one {# carte} other {# cartes}} · rédigé le {date}"
+    },
+    "page": {
+      "intro": "Des cartes illustrées à publier, avec un chiffre de cette guitare sur chacune.",
+      "none": "Aucun résumé pour l’instant",
+      "language": "Langue du résumé",
+      "write": "Rédiger le résumé",
+      "writeAgain": "Rédiger à nouveau",
+      "writing": "Rédaction…",
+      "notice": "Vos chiffres, notes et remarques sont envoyés à Google pour rédiger le texte.",
+      "check": "Relisez chaque texte avant de le publier : l’IA peut mal expliquer un chiffre.",
+      "replaceTitle": "Rédiger à nouveau",
+      "replaceMessage": "Remplacer ce résumé ? Vos modifications seront perdues.",
+      "replaceConfirm": "Remplacer",
+      "back": "Aperçu"
+    },
+    "missing": {
+      "title": "Pas encore assez d’informations pour rédiger un résumé",
+      "intro": "Ajoutez-en à cette construction :",
+      "records": "Des nombres dans les fiches techniques de ses étapes",
+      "measurement": "Une mesure sonore de la guitare assemblée, dans une étape",
+      "design": "Un modèle lié",
+      "panel": "Un panneau de bois lié à la table du modèle"
+    },
+    "errors": {
+      "notConfigured": "Le service d’IA n’est pas configuré",
+      "limit": "Limite quotidienne atteinte. Réessayez demain.",
+      "tooLittle": "Pas encore assez d’informations pour rédiger un résumé",
+      "failed": "Le résumé n’a pas pu être rédigé. Veuillez réessayer.",
+      "save": "Échec de l’enregistrement du résumé",
+      "picture": "Cette image n’a pas pu être chargée.",
+      "load": "Échec du chargement du résumé",
+      "share": "Les images n’ont pas pu être partagées"
+    },
+    "edit": {
+      "workshop": "Nom de l’atelier sur les cartes",
+      "cover": "Couverture",
+      "card": "Carte {number}",
+      "closing": "Dernière carte",
+      "figure": "Chiffre",
+      "title": "Titre",
+      "text": "Texte",
+      "box": "Encadré",
+      "post": "Texte à publier",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "unsaved": "Modifications non enregistrées",
+      "moveUp": "Monter la carte {number}",
+      "moveDown": "Descendre la carte {number}",
+      "remove": "Retirer la carte {number}",
+      "pictureOutdated": "L’image change à l’enregistrement."
+    },
+    "pictures": {
+      "loading": "Dessin de l’image…",
+      "retry": "Réessayer",
+      "download": "Télécharger",
+      "downloadCard": "Télécharger la carte {number}",
+      "downloadAll": "Tout télécharger",
+      "share": "Partager",
+      "copy": "Copier le texte",
+      "copied": "Copié !",
+      "saveFirst": "Enregistrez d’abord vos modifications",
+      "cover": "Couverture : {title}",
+      "card": "{figure} : {title}",
+      "closing": "Dernière carte : {title}"
+    },
+    "cards": {
+      "calculated": "Calculée",
+      "made": "Réalisée",
+      "top": "Table",
+      "back": "Fond",
+      "air": "Air",
+      "first": "Première",
+      "last": "Dernière",
+      "density": "Masse volumique",
+      "along": "Rigidité dans le fil",
+      "across": "Rigidité en travers du fil",
+      "bodyLength": "Longueur de caisse",
+      "lowerBoutWidth": "Largeur des hanches",
+      "airVolume": "Volume d’air",
+      "soundholeArea": "Surface de la rosace"
+    },
+    "discard": {
+      "title": "Abandonner les modifications ?",
+      "message": "Ce résumé a des modifications non enregistrées.",
+      "confirm": "Abandonner",
+      "cancel": "Continuer l’édition"
+    }
   }
 }

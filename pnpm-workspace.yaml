@@ -18,3 +18,4 @@ catalog:
 ignoredBuiltDependencies:
   - "@parcel/watcher"
   - "@swc/core"
+  - protobufjs

@@ -3,8 +3,8 @@
 import { LedProgress, Panel } from "@gb/ui";
 import { ArrowRight, CircleCheck } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
+import { GuardedLink as Link } from "@/components/shell/NavigationGuard";
 import { latestMeasurement, nextUp, progress, type StepStates } from "@/lib/sequence/state";
 import type { DisplayGraph } from "@/lib/sequence/variant";
 

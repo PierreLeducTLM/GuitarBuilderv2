@@ -82,6 +82,9 @@ export const fakeSupabase = {
     partUpdateDelayMs?: number;
     failPartDelete?: boolean;
     failShareDesign?: boolean;
+    failSummaryUpdate?: boolean;
+    ai?: "good" | "number" | "error";
+    aiDelayMs?: number;
   }) {
     await fetch(`${FAKE_SUPABASE}/__test/config`, { method: "POST", body: JSON.stringify(config) });
   },
@@ -168,6 +171,11 @@ export const fakeSupabase = {
   /** "<METHOD> <table>" of every REST request since the last reset, the server's included. */
   async restLog(): Promise<string[]> {
     return (await (await fetch(`${FAKE_SUPABASE}/__test/rest_log`)).json()) as string[];
+  },
+  /** What the AI service received since the last reset. */
+  async aiRequests(): Promise<Record<string, unknown>[]> {
+    const response = await fetch(`${FAKE_SUPABASE}/__test/ai_requests`);
+    return (await response.json()) as Record<string, unknown>[];
   },
   /** Every stored photo file path. */
   async objects(): Promise<string[]> {

@@ -4,9 +4,12 @@ import { viewBox } from "./TemplateDrawing";
 /** Characters that file systems refuse in a name (design-outputs: SVG Download). */
 const REFUSED = /[\\/:*?"<>|]/g;
 
+/** A name with the characters file systems refuse replaced by "-". */
+export const fileName = (name: string): string => name.replace(REFUSED, "-");
+
 /** "<design name> - body.svg", with refused characters replaced by "-". */
 export function svgFileName(name: string, kind: "body" | "neck"): string {
-  return `${name.replace(REFUSED, "-")} - ${kind}.svg`;
+  return `${fileName(name)} - ${kind}.svg`;
 }
 
 /**
@@ -27,12 +30,12 @@ export function fullSizeSvg(svg: SVGSVGElement, box: Box): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(clone)}\n`;
 }
 
-/** Saves text as a file through a temporary link. */
-export function saveFile(text: string, fileName: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+/** Saves text or data as a file through a temporary link. */
+export function saveFile(data: BlobPart, name: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = fileName;
+  link.download = name;
   document.body.append(link);
   link.click();
   link.remove();
